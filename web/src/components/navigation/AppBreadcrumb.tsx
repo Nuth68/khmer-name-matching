@@ -22,16 +22,6 @@ const routeAliases: Record<string, { label: string; labelKm: string; groupKey?: 
     labelKm: "ការសរសេរជាអក្សរឡាតាំង",
     groupKey: "language",
   },
-  "Smart Search": {
-    label: "Smart Name Search",
-    labelKm: "ស្វែងរកឈ្មោះឆ្លាតវៃ",
-    groupKey: "matching",
-  },
-  "Review & Merge": {
-    label: "Manual Review",
-    labelKm: "ការពិនិត្យដោយដៃ",
-    groupKey: "matching",
-  },
   "Import & Export": {
     label: "Import Data",
     labelKm: "នាំចូលទិន្នន័យ",

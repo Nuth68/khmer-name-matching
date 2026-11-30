@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import SearchInput from "../../components/common/SearchInput";
 import MetricCard from "../../components/common/MetricCard";
+import ReviewMergePage from "./ReviewMergePage";
 
 export type DuplicateCase = {
   id: string;
@@ -63,7 +64,7 @@ export type DuplicateCase = {
   createdAt: string;
 };
 
-const initialCases: DuplicateCase[] = [
+export const initialCases: DuplicateCase[] = [
   {
     id: "KID-008421",
     aKhmer: "សុខ ដារ៉ា",
@@ -278,11 +279,19 @@ const initialCases: DuplicateCase[] = [
 
 type SortField = "id" | "aKhmer" | "score" | "status";
 
+type DuplicateDetectionPageProps = {
+  reviewCaseId?: string | null;
+  onReviewCase: (caseId: string) => void;
+  onBackToList: () => void;
+  onPendingCountChange?: (count: number) => void;
+};
+
 export default function DuplicateDetectionPage({
-  navigate,
-}: {
-  navigate: (route: string) => void;
-}) {
+  reviewCaseId,
+  onReviewCase,
+  onBackToList,
+  onPendingCountChange,
+}: DuplicateDetectionPageProps) {
   const [cases, setCases] = useState<DuplicateCase[]>(initialCases);
   const [query, setQuery] = useState("");
   const [statusTab, setStatusTab] = useState<"All" | "Pending" | "In review" | "Resolved">("All");
@@ -292,8 +301,6 @@ export default function DuplicateDetectionPage({
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const [showColumnsPopover, setShowColumnsPopover] = useState(false);
   const [actionMenuRowId, setActionMenuRowId] = useState<string | null>(null);
-  const [detailModalCase, setDetailModalCase] = useState<DuplicateCase | null>(null);
-  const [isDetailClosing, setIsDetailClosing] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
 
@@ -318,6 +325,10 @@ export default function DuplicateDetectionPage({
   const [showRowsDropdown, setShowRowsDropdown] = useState(false);
   const rowsDropdownRef = useRef<HTMLDivElement>(null);
   const selectDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onPendingCountChange?.(cases.filter((duplicateCase) => duplicateCase.status === "Pending").length);
+  }, [cases, onPendingCountChange]);
   const leaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -477,24 +488,33 @@ export default function DuplicateDetectionPage({
     }, 900);
   };
 
-  const closeDetailDrawer = () => {
-    if (!detailModalCase || isDetailClosing) return;
-    setIsDetailClosing(true);
-  };
-
-  const openDetailDrawer = (duplicateCase: DuplicateCase) => {
-    setIsDetailClosing(false);
-    setDetailModalCase(duplicateCase);
-  };
+  if (reviewCaseId) {
+    const selectedCase = cases.find((duplicateCase) => duplicateCase.id === reviewCaseId) ?? null;
+    return (
+      <ReviewMergePage
+        key={reviewCaseId}
+        duplicateCase={selectedCase}
+        requestedCaseId={reviewCaseId}
+        onBack={onBackToList}
+        onCaseStatusChange={(status) => {
+          setCases((currentCases) =>
+            currentCases.map((duplicateCase) =>
+              duplicateCase.id === reviewCaseId ? { ...duplicateCase, status } : duplicateCase,
+            ),
+          );
+        }}
+      />
+    );
+  }
 
   return (
-    <div className="records-page duplicate-detection-page">
+    <div className="records-page-container duplicate-detection-page">
       {/* Page Header */}
-      <div className="records-header-section">
-        <div className="records-header-text">
-          <h1 className="records-title">Duplicate Detection</h1>
+      <div className="page-header">
+        <div>
+          <h1>Duplicate Detection</h1>
         </div>
-        <div className="records-header-actions">
+        <div className="page-actions">
           <button className="btn btn-secondary" onClick={exportCSV} type="button">
             <Download size={15} />
             <span>Export results</span>
@@ -520,7 +540,13 @@ export default function DuplicateDetectionPage({
           icon={Fingerprint}
           tone="amber"
         />
-        <MetricCard label="High confidence" value="386" trend="+12" icon={AlertCircle} tone="red" />
+        <MetricCard
+          label="High confidence"
+          value={String(cases.filter((duplicateCase) => duplicateCase.score >= 90).length)}
+          trend="Live"
+          icon={AlertCircle}
+          tone="red"
+        />
         <MetricCard label="Under review" value="74" trend="+8" icon={FileSearch} tone="blue" />
         <MetricCard
           label="Resolved this month"
@@ -532,7 +558,7 @@ export default function DuplicateDetectionPage({
       </div>
 
       {/* Main Toolbar & Table Container */}
-      <div className="records-table-container">
+      <section className="card records-card">
         {/* Status Filter Tabs & Controls */}
         <div className="records-toolbar-card">
           <div className="status-filter-tabs">
@@ -946,7 +972,11 @@ export default function DuplicateDetectionPage({
                     </button>
                   </th>
                 )}
-                <th className="records-sticky-actions" aria-hidden="true" />
+                <th
+                  className="records-sticky-actions"
+                  style={{ width: 0, padding: 0 }}
+                  aria-label="Actions"
+                />
               </tr>
             </thead>
             <tbody>
@@ -961,7 +991,7 @@ export default function DuplicateDetectionPage({
                       if (isSelectMode) {
                         toggleSelectRow(row.id);
                       } else {
-                        openDetailDrawer(row);
+                        onReviewCase(row.id);
                       }
                     }}
                   >
@@ -1119,25 +1149,11 @@ export default function DuplicateDetectionPage({
                             onClick={(e) => {
                               e.stopPropagation();
                               setActionMenuRowId(null);
-                              openDetailDrawer(row);
-                            }}
-                          >
-                            <Eye size={15} />
-                            <span>View comparison</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className="row-action-item"
-                            role="menuitem"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActionMenuRowId(null);
-                              navigate("Review & Merge");
+                              onReviewCase(row.id);
                             }}
                           >
                             <ArrowLeftRight size={15} />
-                            <span>Compare & Merge</span>
+                            <span>Review pair</span>
                           </button>
 
                           <button
@@ -1194,7 +1210,7 @@ export default function DuplicateDetectionPage({
         </div>
 
         {/* Pagination Controls */}
-        <div className="pagination-bar">
+        <div className="records-pagination">
           <div className="pagination-left">
             <span className="pagination-info">
               Showing{" "}
@@ -1250,205 +1266,36 @@ export default function DuplicateDetectionPage({
             <button
               className="pagination-btn"
               disabled={page === 1}
-              onClick={() => setPage(page - 1)}
+              onClick={() => setPage((currentPage) => Math.max(1, currentPage - 1))}
               type="button"
               aria-label="Previous page"
             >
               <ChevronLeft size={16} />
-              <span>Previous</span>
             </button>
 
-            <div className="pagination-numbers">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-                if (totalPages > 7) {
-                  if (p !== 1 && p !== totalPages && Math.abs(p - page) > 1) {
-                    if (p === 2 || p === totalPages - 1) {
-                      return (
-                        <span key={p} className="pagination-ellipsis">
-                          …
-                        </span>
-                      );
-                    }
-                    return null;
-                  }
-                }
-                return (
-                  <button
-                    key={p}
-                    className={`pagination-number ${page === p ? "is-active" : ""}`}
-                    onClick={() => setPage(p)}
-                    type="button"
-                  >
-                    {p}
-                  </button>
-                );
-              })}
-            </div>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNumber) => (
+              <button
+                key={pageNumber}
+                className={`pagination-num ${page === pageNumber ? "active" : ""}`}
+                onClick={() => setPage(pageNumber)}
+                type="button"
+              >
+                {pageNumber}
+              </button>
+            ))}
 
             <button
               className="pagination-btn"
               disabled={page === totalPages || totalPages === 0}
-              onClick={() => setPage(page + 1)}
+              onClick={() => setPage((currentPage) => Math.min(totalPages, currentPage + 1))}
               type="button"
               aria-label="Next page"
             >
-              <span>Next</span>
               <ChevronRight size={16} />
             </button>
           </div>
         </div>
-      </div>
-
-      {/* Citizen Identity Duplicate Comparison Right Side Drawer */}
-      {detailModalCase && (
-        <div
-          className={`drawer-backdrop duplicate-dossier-backdrop${isDetailClosing ? " is-closing" : ""}`}
-          onClick={closeDetailDrawer}
-        >
-          <button
-            type="button"
-            className="drawer-edge-close duplicate-drawer-edge-close"
-            onClick={closeDetailDrawer}
-            aria-label="Close duplicate comparison"
-            title="Close duplicate comparison"
-          >
-            <ChevronRight size={19} />
-          </button>
-          <aside
-            className={`record-detail-drawer record-detail-dialog duplicate-detail-drawer${isDetailClosing ? " is-closing" : ""}`}
-            onClick={(e) => e.stopPropagation()}
-            onAnimationEnd={() => {
-              if (isDetailClosing) {
-                setDetailModalCase(null);
-                setIsDetailClosing(false);
-              }
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Duplicate Comparison Dossier"
-          >
-            <div className="dialog-header">
-              <div className="dialog-header-left">
-                <div className="dialog-title-row">
-                  <UserRound aria-hidden="true" />
-                  <h2>Duplicate Comparison</h2>
-                </div>
-                <span className="dialog-record-id">{detailModalCase.id}</span>
-              </div>
-              <div className="dialog-header-actions">
-                <button
-                  type="button"
-                  className="dialog-close-btn duplicate-mobile-close"
-                  onClick={closeDetailDrawer}
-                  title="Close"
-                  aria-label="Close duplicate comparison"
-                >
-                  <X size={19} />
-                </button>
-              </div>
-            </div>
-
-            <div className="duplicate-pair-comparison">
-              <div className="duplicate-pair-side">
-                <span className="side-tag">RECORD A</span>
-                <h3 className="profile-khmer-name">{detailModalCase.aKhmer}</h3>
-                <span className="profile-latin-name">{detailModalCase.aLatin}</span>
-              </div>
-              <div className="duplicate-pair-vs">VS</div>
-              <div className="duplicate-pair-side" style={{ textAlign: "right" }}>
-                <span className="side-tag">RECORD B</span>
-                <h3 className="profile-khmer-name">{detailModalCase.bKhmer}</h3>
-                <span className="profile-latin-name">{detailModalCase.bLatin}</span>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div
-                className={`duplicate-score-badge ${
-                  detailModalCase.score >= 90
-                    ? "duplicate-score-high"
-                    : detailModalCase.score >= 80
-                      ? "duplicate-score-medium"
-                      : "duplicate-score-low"
-                }`}
-              >
-                <Sparkles size={14} />
-                <span>{detailModalCase.score}% Similarity Match</span>
-              </div>
-              <span
-                className={`record-status-pill ${
-                  detailModalCase.status === "Resolved"
-                    ? "pill-verified"
-                    : detailModalCase.status === "In review"
-                      ? "pill-review"
-                      : "pill-incomplete"
-                }`}
-              >
-                {detailModalCase.status === "Resolved" && <CheckCircle2 size={14} />}
-                {detailModalCase.status === "In review" && <Clock size={14} />}
-                {detailModalCase.status === "Pending" && <CircleAlert size={14} />}
-                {detailModalCase.status}
-              </span>
-            </div>
-
-            <div className="dialog-details-grid">
-              <div className="detail-item">
-                <span className="detail-label"><Fingerprint />CASE ID</span>
-                <span className="detail-value">{detailModalCase.id}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><ShieldCheck />STATUS</span>
-                <span className="detail-value">{detailModalCase.status}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><Calendar />RECORD A DATE OF BIRTH</span>
-                <span className="detail-value">{detailModalCase.dobA}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><Calendar />RECORD B DATE OF BIRTH</span>
-                <span className="detail-value">{detailModalCase.dobB}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><Phone />RECORD A PHONE</span>
-                <span className="detail-value">{detailModalCase.phoneA}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><Phone />RECORD B PHONE</span>
-                <span className="detail-value">{detailModalCase.phoneB}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><MapPin />RECORD A PROVINCE</span>
-                <span className="detail-value">{detailModalCase.provinceA}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><MapPin />RECORD B PROVINCE</span>
-                <span className="detail-value">{detailModalCase.provinceB}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><FileText />RECORD A DOCUMENT</span>
-                <span className="detail-value">{detailModalCase.docIdA} ({detailModalCase.docType})</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><FileText />RECORD B DOCUMENT</span>
-                <span className="detail-value">{detailModalCase.docIdB} ({detailModalCase.docType})</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><Database />SYSTEM SOURCE</span>
-                <span className="detail-value">{detailModalCase.source}</span>
-              </div>
-              <div className="detail-item">
-                <span className="detail-label"><Calendar />CREATED AT</span>
-                <span className="detail-value">{detailModalCase.createdAt}</span>
-              </div>
-              <div className="detail-item detail-item-wide">
-                <span className="detail-label"><Sparkles />MATCHING SIGNALS</span>
-                <span className="detail-value">{detailModalCase.signals}</span>
-              </div>
-            </div>
-
-          </aside>
-        </div>
-      )}
+      </section>
 
       {/* Toast Notification */}
       {toastMessage && (

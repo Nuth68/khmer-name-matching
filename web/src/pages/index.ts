@@ -1,7 +1,6 @@
 export { default as CompleteDashboard } from "./dashboard/CompleteDashboard";
 export { default as RecordsPage } from "./records/RecordsPage";
 export { default as RecordDetailPage } from "./records/RecordDetailPage";
-export { default as SmartSearchPage } from "./search/SmartSearchPage";
 export { default as ImportExportPage } from "./import-export/ImportExportPage";
 export { default as NameComparisonPage } from "./matching/NameComparisonPage";
 export { default as DuplicateDetectionPage } from "./matching/DuplicateDetectionPage";

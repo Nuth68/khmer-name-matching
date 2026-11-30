@@ -24,7 +24,7 @@ const NOTIFICATIONS = [
     id: 1,
     type: "critical",
     icon: AlertCircle,
-    title: "386 high-confidence duplicates",
+    title: "High-confidence duplicates need review",
     desc: "Pairs exceeding 90% similarity need review.",
     time: "2 min ago",
     read: false,
@@ -91,6 +91,7 @@ type Props = {
   onLanguageChange: (language: SidebarLanguage) => void;
   dark: boolean;
   onDarkChange: (dark: boolean) => void;
+  duplicatePendingCount?: number;
 };
 
 export default function AppSidebar({
@@ -105,6 +106,7 @@ export default function AppSidebar({
   onLanguageChange,
   dark,
   onDarkChange,
+  duplicatePendingCount,
 }: Props) {
   const availableGroups = useMemo(
     () =>
@@ -465,6 +467,8 @@ export default function AppSidebar({
           {group.items.map((item) => {
             const Icon = item.icon;
             const active = item.route === activeRoute;
+            const badge =
+              item.route === "Duplicate Detection" ? duplicatePendingCount : item.badge;
             return (
               <button
                 className={active ? "is-active" : ""}
@@ -474,7 +478,7 @@ export default function AppSidebar({
               >
                 <Icon size={20} />
                 <span>{localize(item.label, item.labelKm)}</span>
-                {item.badge !== undefined && <b>{item.badge}</b>}
+                {badge !== undefined && badge > 0 && <b>{badge}</b>}
               </button>
             );
           })}
