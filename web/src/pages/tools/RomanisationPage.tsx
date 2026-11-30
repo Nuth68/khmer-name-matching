@@ -11,7 +11,11 @@ const romanisationExamples = khmerRomanisationDictionary.flatMap((entry) => {
 });
 
 function getComparisonKey(value: string) {
-  return value.normalize("NFC").trim().replace(/\s+/gu, " ");
+  return value
+    .normalize("NFC")
+    .replace(/[\u200B\uFEFF]/gu, "")
+    .trim()
+    .replace(/\s+/gu, " ");
 }
 
 export default function RomanisationPage() {
