@@ -6,7 +6,6 @@ import {
   Code2,
   Database,
   FileClock,
-  FileSearch,
   FileText,
   Fingerprint,
   History,
@@ -41,7 +40,6 @@ export const groups: { label: string; items: { label: PageKey; icon: IconType }[
       { label: "Keyboard Error Detection", icon: Keyboard },
       { label: "Phonetic Matching", icon: Activity },
       { label: "Document Scanner", icon: ScanLine },
-      { label: "Smart Search", icon: FileSearch },
     ],
   },
   {

@@ -1,63 +1,8 @@
 import { useState } from "react";
-import {
-  Activity,
-  AlertCircle,
-  ArrowLeftRight,
-  ArrowRight,
-  Bell,
-  BookOpen,
-  Braces,
-  CalendarDays,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  CircleGauge,
-  ClipboardCheck,
-  Code2,
-  Copy,
-  Database,
-  Download,
-  Eye,
-  FileClock,
-  FileSearch,
-  FileSpreadsheet,
-  FileText,
-  Filter,
-  Fingerprint,
-  History,
-  Info,
-  KeyRound,
-  Keyboard,
-  Languages,
-  LayoutDashboard,
-  Menu,
-  Merge,
-  Moon,
-  MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  RefreshCw,
-  ScanLine,
-  Search,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  Trash2,
-  UploadCloud,
-  UserRound,
-  UserPlus,
-  Users,
-  X,
-  Zap,
-} from "lucide-react";
+import { Copy, Languages } from "lucide-react";
 import Button from "../../components/common/Button";
-import Badge from "../../components/common/Badge";
 import PageHeader from "../../components/common/PageHeader";
+import "./RomanisationPage.css";
 
 const romanisationExamples = [
   { khmer: "សុខ ដារ៉ា", latin: "Sok Dara" },
@@ -65,165 +10,110 @@ const romanisationExamples = [
   { khmer: "វណ្ណា", latin: "Vanna" },
 ];
 
-const normalizationRules = [
-  {
-    title: "Use Unicode NFC",
-    detail:
-      "Normalize canonically equivalent text to NFC before comparison. Do not use NFKC.",
-  },
-  {
-    title: "Preserve Khmer spelling",
-    detail:
-      "Keep vowels, diacritics, and other Khmer marks. Do not strip marks or rewrite character order by hand.",
-  },
-  {
-    title: "Keep coeng sequences intact",
-    detail:
-      "Preserve U+17D2 COENG and its following consonant; do not replace subscript sequences with lookalike characters.",
-  },
-  {
-    title: "Normalize spacing for matching only",
-    detail:
-      "Trim leading/trailing whitespace and collapse repeated whitespace in the comparison key. Retain the original value for display.",
-  },
-];
-
 function getComparisonKey(value: string) {
   return value.normalize("NFC").trim().replace(/\s+/gu, " ");
 }
 
 export default function RomanisationPage() {
-  const [source, setSource] = useState(romanisationExamples[0].khmer);
+  const [source, setSource] = useState("");
   const [copied, setCopied] = useState(false);
+  const [hasConverted, setHasConverted] = useState(false);
+  const [resultOpen, setResultOpen] = useState(false);
+  const containsEnglish = /[A-Za-z]/u.test(source);
   const selectedExample = romanisationExamples.find(
     (example) => getComparisonKey(example.khmer) === getComparisonKey(source),
   );
 
-  function selectExample(example: (typeof romanisationExamples)[number]) {
-    setSource(example.khmer);
-    setCopied(false);
+  async function copyResult() {
+    if (!selectedExample) return;
+    try {
+      await navigator.clipboard.writeText(selectedExample.latin);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
 
   return (
     <>
       <PageHeader
         title="Khmer Romanisation"
-        description="Review Khmer Unicode matching rules and common Latin name spellings"
-      >
-        <Button variant="secondary">
-          <History size={16} /> History
-        </Button>
-      </PageHeader>
-      <section className="card conversion-workspace">
-        <div className="conversion-toolbar">
-          <div>
-            <button className="active">Khmer</button>
-            <span aria-hidden="true">→</span>
-            <button>Latin</button>
-          </div>
-          <button type="button">
-            Common name spellings <ChevronDown size={14} />
-          </button>
-        </div>
-        <div className="conversion-panels">
-          <div>
-            <label>
-              KHMER INPUT <Badge tone="blue">Khmer</Badge>
-            </label>
-            <textarea
-              className="khmer"
-              value={source}
-              onChange={(event) => {
-                setSource(event.target.value);
+        description="Enter a Khmer name and convert it to Latin characters."
+      />
+      <section className="card kr-simple-conversion">
+        <label htmlFor="khmer-name-input">Khmer name</label>
+        <input
+          type="text"
+          id="khmer-name-input"
+          className="khmer kr-simple-input"
+          aria-invalid={containsEnglish}
+          aria-describedby={containsEnglish ? "khmer-name-error" : undefined}
+          value={source}
+          placeholder="បញ្ចូលឈ្មោះជាភាសាខ្មែរ"
+          onChange={(event) => {
+            setSource(event.target.value);
+            setCopied(false);
+            setHasConverted(false);
+            setResultOpen(false);
+          }}
+        />
+        <div className="kr-simple-input-footer">
+          <div className="kr-submit-stack">
+            <Button
+              disabled={!source.trim()}
+              onClick={() => {
+                if (containsEnglish) return;
+                setHasConverted(true);
+                setResultOpen(true);
                 setCopied(false);
               }}
-            />
-            <span>{source.length} characters</span>
-            <p className="normalization-preview">
-              Comparison key (NFC):{" "}
-              <b className="khmer">{getComparisonKey(source) || "—"}</b>
-            </p>
+            >
+              <Languages size={16} /> Convert to Latin
+            </Button>
           </div>
-          <div>
-            <label>
-              REFERENCE LATIN SPELLING{" "}
-              <Badge tone={selectedExample ? "success" : "neutral"}>
-                {selectedExample ? "Example" : "No example"}
-              </Badge>
-            </label>
-            <div className="conversion-output">
-              {selectedExample?.latin ?? "No matching example"}
-            </div>
+        </div>
+        <span className="kr-character-count">
+          {Array.from(source).length} characters · Unicode NFC
+        </span>
+        {containsEnglish && (
+          <p id="khmer-name-error" className="kr-input-error" role="alert">
+            Please enter the name using Khmer characters.
+          </p>
+        )}
+        {hasConverted && (
+          <div className="kr-result-dropdown">
             <button
               type="button"
-              disabled={!selectedExample}
-              onClick={() => setCopied(true)}
+              className="kr-result-dropdown-toggle"
+              aria-expanded={resultOpen}
+              onClick={() => setResultOpen((open) => !open)}
             >
-              <Copy size={15} /> {copied ? "Copied" : "Copy"}
+              <span>Romanisation result</span>
+              <span className="kr-dropdown-value">
+                {selectedExample?.latin ?? "No reference match"}
+              </span>
+              <span aria-hidden="true">{resultOpen ? "−" : "+"}</span>
             </button>
-          </div>
-        </div>
-      </section>
-      <section className="card romanisation-reference">
-        <div className="romanisation-section-heading">
-          <div>
-            <h2>Khmer Unicode normalization rules</h2>
-            <p>Apply these rules to comparison keys; preserve the source name.</p>
-          </div>
-          <Badge tone="blue">Draft v1</Badge>
-        </div>
-        <div className="normalization-rule-grid">
-          {normalizationRules.map((rule) => (
-            <article className="normalization-rule" key={rule.title}>
-              <CheckCircle2 size={17} />
-              <div>
-                <strong>{rule.title}</strong>
-                <p>{rule.detail}</p>
+            {resultOpen && (
+              <div className="kr-result-dropdown-content">
+                {selectedExample ? (
+                  <>
+                    <div>
+                      <small>Suggested Latin spelling</small>
+                      <strong>{selectedExample.latin}</strong>
+                    </div>
+                    <button type="button" onClick={copyResult}>
+                      <Copy size={14} /> {copied ? "Copied" : "Copy result"}
+                    </button>
+                    <p>This is an illustrative reference spelling. Confirm it against the person’s recorded name.</p>
+                  </>
+                ) : (
+                  <p>No reference spelling is available for this name.</p>
+                )}
               </div>
-            </article>
-          ))}
-        </div>
-        <div className="romanisation-caveat">
-          <Info size={17} />
-          <p>
-            NFC handles Unicode canonical equivalence; it does not make every
-            visually similar or historically variant Khmer spelling identical.
-            Keep those variants separate unless reviewed as an explicit alias.
-          </p>
-        </div>
-      </section>
-      <section className="card romanisation-reference">
-        <div className="romanisation-section-heading">
-          <div>
-            <h2>Starter romanisation examples</h2>
-            <p>
-              Common reference spellings, not a claim that one Latin form is
-              uniquely determined by the Khmer text.
-            </p>
+            )}
           </div>
-          <Badge>5 examples</Badge>
-        </div>
-        <div className="romanisation-examples">
-          <div className="romanisation-example-row romanisation-example-header">
-            <span>KHMER</span>
-            <span>COMMON LATIN SPELLING</span>
-            <span />
-          </div>
-          {romanisationExamples.map((example) => (
-            <div className="romanisation-example-row" key={example.khmer}>
-              <span className="khmer">{example.khmer}</span>
-              <span>{example.latin}</span>
-              <button type="button" onClick={() => selectExample(example)}>
-                Use example
-              </button>
-            </div>
-          ))}
-        </div>
-        <p className="romanisation-footnote">
-          Personal preference, official documents, and transliteration standards
-          may use different spellings. Confirm a person’s recorded spelling when
-          available.
-        </p>
+        )}
       </section>
     </>
   );

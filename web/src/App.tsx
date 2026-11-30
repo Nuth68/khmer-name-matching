@@ -8,11 +8,9 @@ import type { PageKey } from "./types";
 import {
   CompleteDashboard,
   RecordsPage,
-  SmartSearchPage,
   ImportExportPage,
   NameComparisonPage,
   DuplicateDetectionPage,
-  ReviewMergePage,
   RomanisationPage,
   RomanisationDictionaryPage,
   DataQualityPage,
@@ -20,9 +18,33 @@ import {
   SettingsPage,
   OperationalPage,
 } from "./pages";
+import { initialCases } from "./pages/matching/DuplicateDetectionPage";
+
+const DUPLICATE_CASE_QUERY_KEY = "duplicateCase";
+
+function getDuplicateCaseFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get(DUPLICATE_CASE_QUERY_KEY);
+}
+
+function writeDuplicateCaseToUrl(caseId: string | null, mode: "push" | "replace" = "push") {
+  const url = new URL(window.location.href);
+  if (caseId) {
+    url.searchParams.set(DUPLICATE_CASE_QUERY_KEY, caseId);
+  } else {
+    url.searchParams.delete(DUPLICATE_CASE_QUERY_KEY);
+  }
+  window.history[mode === "push" ? "pushState" : "replaceState"]({}, "", url);
+}
 
 function App() {
-  const [active, setActive] = useState<PageKey>("Dashboard");
+  const initialDuplicateCaseId = getDuplicateCaseFromUrl();
+  const [active, setActive] = useState<PageKey>(
+    initialDuplicateCaseId ? "Duplicate Detection" : "Dashboard",
+  );
+  const [duplicateCaseId, setDuplicateCaseId] = useState<string | null>(initialDuplicateCaseId);
+  const [duplicatePendingCount, setDuplicatePendingCount] = useState(
+    () => initialCases.filter((duplicateCase) => duplicateCase.status === "Pending").length,
+  );
   const [collapsed, setCollapsed] = useState(
     () => window.localStorage.getItem("km-sidebar-collapsed") === "true",
   );
@@ -33,7 +55,23 @@ function App() {
   );
 
   const handleNavigate = (route: string) => {
+    if (duplicateCaseId) {
+      setDuplicateCaseId(null);
+      writeDuplicateCaseToUrl(null);
+    }
     setActive(route);
+  };
+
+  const handleReviewDuplicate = (caseId: string) => {
+    setActive("Duplicate Detection");
+    setDuplicateCaseId(caseId);
+    writeDuplicateCaseToUrl(caseId);
+  };
+
+  const handleBackToDuplicates = () => {
+    setActive("Duplicate Detection");
+    setDuplicateCaseId(null);
+    writeDuplicateCaseToUrl(null);
   };
 
   useEffect(() => {
@@ -43,6 +81,16 @@ function App() {
   useEffect(() => {
     window.localStorage.setItem("km-sidebar-language", language);
   }, [language]);
+
+  useEffect(() => {
+    const handleHistoryChange = () => {
+      const caseId = getDuplicateCaseFromUrl();
+      setDuplicateCaseId(caseId);
+      if (caseId) setActive("Duplicate Detection");
+    };
+    window.addEventListener("popstate", handleHistoryChange);
+    return () => window.removeEventListener("popstate", handleHistoryChange);
+  }, []);
 
   // Each view owns the top of the content area. Do not carry a previous
   // page's scroll position into the next route (for example, opening
@@ -62,19 +110,17 @@ function App() {
       return <RecordsPage />;
     }
     if (active === "Duplicate Detection")
-      return <DuplicateDetectionPage navigate={handleNavigate} />;
-    if (active === "Review & Merge") return <ReviewMergePage />;
+      return (
+        <DuplicateDetectionPage
+          reviewCaseId={duplicateCaseId}
+          onReviewCase={handleReviewDuplicate}
+          onBackToList={handleBackToDuplicates}
+          onPendingCountChange={setDuplicatePendingCount}
+        />
+      );
     // Intelligent Tools
     if (active === "Name Comparison") return <NameComparisonPage />;
     if (active === "Khmer Romanisation") return <RomanisationPage />;
-    if (active === "Smart Search")
-      return (
-        <SmartSearchPage
-          onViewRecord={() => {
-            setActive("Identity Records");
-          }}
-        />
-      );
     // Data Management
     if (active === "Import & Export") return <ImportExportPage onNavigate={handleNavigate} />;
     if (active === "Data Quality") return <DataQualityPage />;
@@ -100,6 +146,7 @@ function App() {
         onLanguageChange={setLanguage}
         dark={dark}
         onDarkChange={setDark}
+        duplicatePendingCount={duplicatePendingCount}
       />
       {mobileOpen && <div className="mobile-overlay" onClick={() => setMobileOpen(false)} />}
       <div className="app-main">
@@ -108,6 +155,12 @@ function App() {
           onNavigate={handleNavigate}
           language={language}
           onMobileOpen={() => setMobileOpen(true)}
+          detailItem={
+            duplicateCaseId
+              ? { id: duplicateCaseId, label: `Case ${duplicateCaseId}` }
+              : null
+          }
+          onClearDetail={handleBackToDuplicates}
         />
         <main className="content">{content}</main>
       </div>

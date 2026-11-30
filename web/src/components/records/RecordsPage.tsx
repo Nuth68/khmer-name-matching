@@ -1420,48 +1420,78 @@ export default function RecordsPage({
 
             <div className="dialog-details-grid">
               <div className="detail-item">
-                <span className="detail-label"><Fingerprint size={17} />RECORD ID</span>
-                <span className="detail-value">{detailModalRecord.id}</span>
+                <div className="detail-icon-circle"><Fingerprint size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">RECORD ID</span>
+                  <span className="detail-value">{detailModalRecord.id}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><ShieldCheck size={17} />STATUS</span>
-                <span className="detail-value">{detailModalRecord.status}</span>
+                <div className="detail-icon-circle"><ShieldCheck size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">STATUS</span>
+                  <span className="detail-value">{detailModalRecord.status}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><Calendar size={17} />DATE OF BIRTH</span>
-                <span className="detail-value">{detailModalRecord.dob}</span>
+                <div className="detail-icon-circle"><Calendar size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">DATE OF BIRTH</span>
+                  <span className="detail-value">{detailModalRecord.dob}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><Users size={17} />GENDER</span>
-                <span className="detail-value">{detailModalRecord.gender}</span>
+                <div className="detail-icon-circle"><Users size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">GENDER</span>
+                  <span className="detail-value">{detailModalRecord.gender}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><Phone size={17} />PHONE NUMBER</span>
-                <span className="detail-value">{detailModalRecord.phone}</span>
+                <div className="detail-icon-circle"><Phone size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">PHONE NUMBER</span>
+                  <span className="detail-value">{detailModalRecord.phone}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><MapPin size={17} />PROVINCE</span>
-                <span className="detail-value">{detailModalRecord.province}</span>
+                <div className="detail-icon-circle"><MapPin size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">PROVINCE</span>
+                  <span className="detail-value">{detailModalRecord.province}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><FileText size={17} />NATIONAL DOC ID</span>
-                <span className="detail-value">
-                  {detailModalRecord.docId} ({detailModalRecord.docType})
-                </span>
+                <div className="detail-icon-circle"><FileText size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">NATIONAL DOC ID</span>
+                  <span className="detail-value">
+                    {detailModalRecord.docId} ({detailModalRecord.docType})
+                  </span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><Database size={17} />SYSTEM SOURCE</span>
-                <span className="detail-value">{detailModalRecord.source}</span>
+                <div className="detail-icon-circle"><Database size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">SYSTEM SOURCE</span>
+                  <span className="detail-value">{detailModalRecord.source}</span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><CheckCircle2 size={17} />MATCHING ACCURACY</span>
-                <span className="detail-value accuracy-score">
-                  {detailModalRecord.accuracy}% Confidence
-                </span>
+                <div className="detail-icon-circle"><CheckCircle2 size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">MATCHING ACCURACY</span>
+                  <span className="detail-value accuracy-score">
+                    {detailModalRecord.accuracy}% Confidence
+                  </span>
+                </div>
               </div>
               <div className="detail-item">
-                <span className="detail-label"><Calendar size={17} />CREATED AT</span>
-                <span className="detail-value">{detailModalRecord.createdAt}</span>
+                <div className="detail-icon-circle"><Calendar size={22} /></div>
+                <div className="detail-item-text">
+                  <span className="detail-label">CREATED AT</span>
+                  <span className="detail-value">{detailModalRecord.createdAt}</span>
+                </div>
               </div>
             </div>
           </aside>
