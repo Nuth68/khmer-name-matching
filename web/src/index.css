@@ -21282,8 +21282,8 @@ body {
 }
 
 .ncv2-inline-result {
-  margin-bottom: 0;
-  border-radius: 0;
+  margin-bottom: -22px;
+  border-radius: 0 0 14px 14px;
 }
 
 .ncv2-connected-results {
@@ -22012,7 +22012,7 @@ body {
   }
 
   .ncv2-inline-result {
-    margin-bottom: 0;
+    margin-bottom: -17px;
   }
 
   .ncv2-connected-results {

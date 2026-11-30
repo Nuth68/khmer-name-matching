@@ -87,4 +87,30 @@ export const khmerRomanisationDictionary: KhmerRomanisationEntry[] = [
       },
     ],
   },
+  {
+    id: "sokha-example",
+    khmer: "សុខា",
+    sourceNote:
+      "Synthetic UI example from the Romanisation prototype. This spelling is mock data, not an official or verified romanisation.",
+    variants: [
+      {
+        latin: "Sokha",
+        kind: "mock-reference",
+        note: "Illustrative output for the prototype; confirm spelling against an authorized source record.",
+      },
+    ],
+  },
+  {
+    id: "vanna-example",
+    khmer: "វណ្ណា",
+    sourceNote:
+      "Synthetic UI example from the Romanisation prototype. This spelling is mock data, not an official or verified romanisation.",
+    variants: [
+      {
+        latin: "Vanna",
+        kind: "mock-reference",
+        note: "Illustrative output for the prototype; confirm spelling against an authorized source record.",
+      },
+    ],
+  },
 ];

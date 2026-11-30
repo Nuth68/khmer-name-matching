@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   ArrowLeftRight,
-  CheckCircle2,
-  CircleAlert,
   Eraser,
   GitCompareArrows,
   Languages,
@@ -384,76 +382,6 @@ function resultTone(value: string): string {
   return "info";
 }
 
-function summaryContentFor(result: ComparisonResult): { title: string; description: string } {
-  if (result.exactInputMatch) {
-    return {
-      title: "The inputs are an exact match",
-      description: "Both names are identical before any normalization is applied.",
-    };
-  }
-
-  if (result.normalizedMatch) {
-    return {
-      title: "The names match after normalization",
-      description: "Differences in capitalization or spacing were removed during normalization.",
-    };
-  }
-
-  if (result.romanisationVariant === "Possible") {
-    const romanisedName = result.romanisedA ?? result.romanisedB ?? "the Khmer name";
-    const latinName = result.scriptA === "Latin" ? result.normalizedA : result.normalizedB;
-
-    return {
-      title: "Known romanisation variant found",
-      description: `The dictionary maps the Khmer name to “${romanisedName}”, a recognized spelling variant of “${latinName}”.`,
-    };
-  }
-
-  if (result.nameOrderDifference === "Detected") {
-    return {
-      title: "The same name parts appear in a different order",
-      description: "The normalized tokens match, but their sequence is different.",
-    };
-  }
-
-  if (result.partialName === "Detected") {
-    return {
-      title: "One name contains an extra or missing part",
-      description: "The shared name parts match, but one input includes additional information.",
-    };
-  }
-
-  return {
-    title: result.status,
-    description: `The deterministic comparison produced a similarity score of ${result.score}%. Review the detailed signals below before making a decision.`,
-  };
-}
-
-function MetricBar({ label, value }: { label: string; value: number | null }) {
-  return (
-    <div className="ncv2-metric">
-      <div className="ncv2-metric-head">
-        <span>{label}</span>
-        <strong>{value === null ? "Not evaluated" : `${value}%`}</strong>
-      </div>
-      {value === null ? (
-        <div className="ncv2-metric-unavailable">No Week 1 implementation</div>
-      ) : (
-        <div
-          className="ncv2-progress"
-          role="progressbar"
-          aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={value}
-        >
-          <span style={{ width: `${value}%` }} />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function KhmerLogoIcon({ size = 16 }: { size?: number }) {
   return (
     <svg
@@ -598,21 +526,6 @@ export default function NameComparisonPage() {
     setResult(null);
   };
 
-  const detectionRows = result
-    ? [
-        { label: "Writing System", value: result.writingSystem },
-        { label: "Exact Input Match", value: result.exactInputMatch ? "Yes" : "No" },
-        { label: "Normalized Match", value: result.normalizedMatch ? "Yes" : "No" },
-        { label: "Romanisation Variant", value: result.romanisationVariant },
-        { label: "Typing Error", value: result.typingError },
-        { label: "Name Order Difference", value: result.nameOrderDifference },
-        { label: "Formatting Difference", value: result.formattingDifference },
-        { label: "Partial Name", value: result.partialName },
-        { label: "Phonetic Similarity", value: result.phoneticSimilarity },
-      ]
-    : [];
-  const summaryContent = result ? summaryContentFor(result) : null;
-
   return (
     <div className="ncv2-page">
       <PageHeader
@@ -709,139 +622,6 @@ export default function NameComparisonPage() {
                 <ProgressBarHalfCircle size="md" min={0} max={100} value={result.score} />
               </div>
             </div>
-          </div>
-        )}
-
-        {result && (
-          <div className="ncv2-connected-results">
-            {/* Section 1: Normalized Names & Summary */}
-            <section className="ncv2-connected-section" aria-labelledby="normalized-names-title">
-              <div className="ncv2-section-head ncv2-summary-section-head">
-                <div>
-                  <h2 id="normalized-names-title">Normalized Names & Summary</h2>
-                  <p>See how each input was standardized before the similarity score was calculated.</p>
-                </div>
-              </div>
-
-              <div className={`ncv2-finding is-${resultTone(result.status)}`}>
-                <div className="ncv2-finding-main">
-                  <span className="ncv2-finding-icon" aria-hidden="true">
-                    <CheckCircle2 size={20} />
-                  </span>
-                  <div>
-                    <span className="ncv2-finding-label">Key finding</span>
-                    <h3>{summaryContent?.title}</h3>
-                    <p>{summaryContent?.description}</p>
-                  </div>
-                </div>
-                <div className="ncv2-finding-limits" aria-label="Comparison limitations">
-                  <div>
-                    <span>Phonetic check</span>
-                    <strong>Not evaluated</strong>
-                  </div>
-                  <div>
-                    <span>Identity decision</span>
-                    <strong>Manual review required</strong>
-                  </div>
-                </div>
-              </div>
-
-              <div className="ncv2-caution-note">
-                <CircleAlert size={16} aria-hidden="true" />
-                <p>Similarity is a review signal, not proof that both names belong to the same person.</p>
-              </div>
-
-              <div className="ncv2-normalized-grid">
-                <article className="ncv2-normalized-card">
-                  <div className="ncv2-norm-card-head">
-                    <span>Name A</span>
-                    <ScriptBadge script={scriptA} size={13} />
-                  </div>
-                  <div className="ncv2-original-name">
-                    <span>Original input</span>
-                    <strong className={scriptA === "Khmer" ? "khmer" : ""}>{nameA}</strong>
-                  </div>
-                  <dl className="ncv2-norm-details">
-                    <div className="ncv2-norm-row">
-                      <dt>Normalized</dt>
-                      <dd><code>{result.normalizedA}</code></dd>
-                    </div>
-                    <div className="ncv2-norm-row">
-                      <dt>Dictionary romanisation</dt>
-                      <dd className={result.romanisedA ? "ncv2-romanised-val" : "ncv2-not-applicable"}>
-                        {result.romanisedA ?? "Not applicable"}
-                      </dd>
-                    </div>
-                  </dl>
-                </article>
-
-                <article className="ncv2-normalized-card">
-                  <div className="ncv2-norm-card-head">
-                    <span>Name B</span>
-                    <ScriptBadge script={scriptB} size={13} />
-                  </div>
-                  <div className="ncv2-original-name">
-                    <span>Original input</span>
-                    <strong className={scriptB === "Khmer" ? "khmer" : ""}>{nameB}</strong>
-                  </div>
-                  <dl className="ncv2-norm-details">
-                    <div className="ncv2-norm-row">
-                      <dt>Normalized</dt>
-                      <dd><code>{result.normalizedB}</code></dd>
-                    </div>
-                    <div className="ncv2-norm-row">
-                      <dt>Dictionary romanisation</dt>
-                      <dd className={result.romanisedB ? "ncv2-romanised-val" : "ncv2-not-applicable"}>
-                        {result.romanisedB ?? "Not applicable"}
-                      </dd>
-                    </div>
-                  </dl>
-                </article>
-              </div>
-            </section>
-
-            {/* Section 2: Match Analysis */}
-            <section className="ncv2-connected-section" aria-labelledby="match-analysis-title">
-              <div className="ncv2-section-head">
-                <h2 id="match-analysis-title">Match Analysis</h2>
-              </div>
-
-              <div className="ncv2-analysis-grid">
-                <div className="ncv2-analysis-col">
-                  <h3 className="ncv2-sub-head">Algorithm Scores</h3>
-                  <div className="ncv2-metrics-stack">
-                    <MetricBar label="Character Similarity" value={result.characterSimilarity} />
-                    <MetricBar label="Token Similarity" value={result.tokenSimilarity} />
-                    <MetricBar label="Romanisation Similarity" value={result.romanisationSimilarity} />
-                    <MetricBar label="Phonetic Similarity" value={null} />
-                  </div>
-                </div>
-
-                <div className="ncv2-analysis-col">
-                  <h3 className="ncv2-sub-head">Detection Signals</h3>
-                  <div className="ncv2-signals-list">
-                    {detectionRows.map((row) => (
-                      <div key={row.label} className="ncv2-signal-row">
-                        <span className="ncv2-signal-label">{row.label}</span>
-                        {row.label === "Writing System" ? (
-                          <span className="ncv2-writing-system-val">
-                            <KhmerLogoIcon size={13} />
-                            <span>Khmer</span>
-                            <span className="ncv2-type-sep">↔</span>
-                            <span>Latin</span>
-                            <LatinLogoIcon size={13} />
-                          </span>
-                        ) : (
-                          <span className={`ncv2-result-badge is-${resultTone(row.value)}`}>
-                            {row.value}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </section>
           </div>
         )}
       </section>
