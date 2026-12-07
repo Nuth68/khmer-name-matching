@@ -25,6 +25,8 @@
 |---|---|---|---|
 | **Python NLP & FastAPI Unit Tests** | `matching-algorithm/.venv/bin/python -m unittest discover -s matching-algorithm -p "test_*.py"` | **PASS** — 14 tests in 0.120s | Covers `name_similarity.py` and FastAPI `api_server.py` standalone only. |
 | **NestJS Backend Unit Tests** | `npm --prefix backend test` | **PASS** — 1 file, 1 test (`AppController` root greeting) | Does not cover `/api/v1/*` contract endpoints (not yet implemented). |
+| **NestJS Backend Starter E2E** | `npm --prefix backend run test:e2e` | **PASS** — 1 file, 3 tests (`GET /`, `/api`, `/api-json`) | Starter greeting and Swagger only; `/api/v1/*` not yet implemented. |
+| **FastAPI `/api/v1/names/compare` (`TestClient`)** | `POST /api/v1/names/compare` (`E2E-INT-008`–`010`) & `GET /api/health` | **PASS** — `200 OK` (`78` kh-kh, `89` la-la, `100` dict-assisted, `None` unavailable) | Standalone FastAPI only (bypassing NestJS/Postgres). |
 | **Full E2E Integration Suite** | N/A | **BLOCKED** (0/19 executed) | Waiting on B02 (NestJS endpoints), B03 (Postgres migrations), B04 (React proxy/adapter). |
 
 ---
