@@ -9,6 +9,8 @@ This folder contains manual test cases prepared separately for **UI**, **API**, 
 | `T33_UI_manual_test_cases.md` | UI | Manual test cases for web UI flows, validation, navigation, and states. |
 | `T33_API_manual_test_cases.md` | API | Manual test cases for current backend endpoints and Swagger/OpenAPI behavior. |
 | `T33_Algorithm_manual_test_cases.md` | Algorithm | Manual test cases for name-matching/normalization algorithm behavior using Task52/53 dataset concepts. |
+| `T298_E2E_integration_test_cases.md` | E2E Integration | End-to-end integration test cases (`React → NestJS → FastAPI → PostgreSQL`) aligned with `API-CONTRACT-v1.md` and T299 B09. |
+| `T298_baseline_comparison_results.md` | Baseline Comparison | Baseline benchmark summary (T34/T35), live component verification, and before/after comparison matrix for T297/integration. |
 
 ## Scope Notes
 
