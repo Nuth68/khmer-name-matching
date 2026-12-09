@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: K-ID target API
-  version: 1.0.0-draft
-  description: T291 target contract; not deployed. ALL means active authenticated
-    users. See Markdown for behavioral rules and pending approvals.
+  version: 1.1.0-draft
+  description: T367 target contract. All public operations proposed; runtime implementation not verified.
+    See API-CONTRACT-v1.md.
 servers:
 - url: http://localhost:3000
 paths:
@@ -104,6 +104,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Register'
+      x-implementation-status: proposed
   /api/v1/auth/login:
     post:
       operationId: post_api_v1_auth_login
@@ -133,8 +134,7 @@ paths:
             Set-Cookie:
               schema:
                 type: string
-              description: Set/rotate or clear HttpOnly refresh cookie; never return
-                token in JSON.
+              description: Set/rotate or clear HttpOnly refresh cookie; never return token in JSON.
         '400':
           description: Invalid input
           content:
@@ -207,6 +207,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Login'
+      x-implementation-status: proposed
   /api/v1/auth/refresh:
     post:
       operationId: post_api_v1_auth_refresh
@@ -238,8 +239,7 @@ paths:
             Set-Cookie:
               schema:
                 type: string
-              description: Set/rotate or clear HttpOnly refresh cookie; never return
-                token in JSON.
+              description: Set/rotate or clear HttpOnly refresh cookie; never return token in JSON.
         '400':
           description: Invalid input
           content:
@@ -306,6 +306,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      x-implementation-status: proposed
   /api/v1/auth/logout:
     post:
       operationId: post_api_v1_auth_logout
@@ -337,8 +338,7 @@ paths:
             Set-Cookie:
               schema:
                 type: string
-              description: Set/rotate or clear HttpOnly refresh cookie; never return
-                token in JSON.
+              description: Set/rotate or clear HttpOnly refresh cookie; never return token in JSON.
         '400':
           description: Invalid input
           content:
@@ -405,6 +405,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      x-implementation-status: proposed
   /api/v1/auth/me:
     get:
       operationId: get_api_v1_auth_me
@@ -497,6 +498,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      x-implementation-status: proposed
   /api/v1/users:
     get:
       operationId: get_api_v1_users
@@ -625,13 +627,14 @@ paths:
           - desc
       - name: status
         in: query
-        schema: &id012
+        schema: &id015
           type: string
           enum:
           - PENDING
           - ACTIVE
           - REJECTED
           - SUSPENDED
+      x-implementation-status: proposed
   /api/v1/users/{id}:
     get:
       operationId: get_api_v1_users_id
@@ -731,6 +734,7 @@ paths:
         schema: &id001
           type: string
           format: uuid
+      x-implementation-status: proposed
   /api/v1/users/{id}/approve:
     post:
       operationId: post_api_v1_users_id_approve
@@ -834,6 +838,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Reason'
+      x-implementation-status: proposed
   /api/v1/users/{id}/reject:
     post:
       operationId: post_api_v1_users_id_reject
@@ -937,6 +942,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Reason'
+      x-implementation-status: proposed
   /api/v1/users/{id}/suspend:
     post:
       operationId: post_api_v1_users_id_suspend
@@ -1040,6 +1046,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Reason'
+      x-implementation-status: proposed
   /api/v1/users/{id}/reactivate:
     post:
       operationId: post_api_v1_users_id_reactivate
@@ -1143,6 +1150,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Reason'
+      x-implementation-status: proposed
   /api/v1/users/{id}/role:
     patch:
       operationId: patch_api_v1_users_id_role
@@ -1246,6 +1254,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RoleChange'
+      x-implementation-status: proposed
   /api/v1/names/compare:
     post:
       operationId: post_api_v1_names_compare
@@ -1344,6 +1353,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CompareRequest'
+      x-implementation-status: proposed
   /api/v1/identities:
     get:
       operationId: get_api_v1_identities
@@ -1448,8 +1458,9 @@ paths:
       - *id005
       - name: archived
         in: query
-        schema: &id017
+        schema: &id020
           type: boolean
+      x-implementation-status: proposed
     post:
       operationId: post_api_v1_identities
       summary: Create and check duplicates
@@ -1547,6 +1558,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/IdentityCreate'
+      x-implementation-status: proposed
   /api/v1/identities/search:
     get:
       operationId: get_api_v1_identities_search
@@ -1673,7 +1685,7 @@ paths:
           format: date
       - name: gender
         in: query
-        schema: &id013
+        schema: &id016
           type: string
           enum:
           - male
@@ -1692,6 +1704,7 @@ paths:
           minimum: 0
           maximum: 100
           nullable: true
+      x-implementation-status: proposed
   /api/v1/identities/{id}:
     get:
       operationId: get_api_v1_identities_id
@@ -1789,6 +1802,7 @@ paths:
         in: path
         required: true
         schema: *id001
+      x-implementation-status: proposed
     patch:
       operationId: patch_api_v1_identities_id
       summary: Update and recheck duplicates
@@ -1891,6 +1905,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/IdentityUpdate'
+      x-implementation-status: proposed
   /api/v1/identities/{id}/archive:
     post:
       operationId: post_api_v1_identities_id_archive
@@ -1988,6 +2003,7 @@ paths:
         in: path
         required: true
         schema: *id001
+      x-implementation-status: proposed
   /api/v1/identities/{id}/restore:
     post:
       operationId: post_api_v1_identities_id_restore
@@ -2085,6 +2101,7 @@ paths:
         in: path
         required: true
         schema: *id001
+      x-implementation-status: proposed
   /api/v1/identities/{id}/recheck:
     post:
       operationId: post_api_v1_identities_id_recheck
@@ -2182,6 +2199,7 @@ paths:
         in: path
         required: true
         schema: *id001
+      x-implementation-status: proposed
   /api/v1/duplicates/compare:
     post:
       operationId: post_api_v1_duplicates_compare
@@ -2280,6 +2298,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Pair'
+      x-implementation-status: proposed
   /api/v1/duplicates:
     post:
       operationId: post_api_v1_duplicates
@@ -2378,6 +2397,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Pair'
+      x-implementation-status: proposed
     get:
       operationId: get_api_v1_duplicates
       summary: List review candidates
@@ -2481,7 +2501,7 @@ paths:
       - *id005
       - name: status
         in: query
-        schema: &id023
+        schema: &id026
           type: string
           enum:
           - PENDING
@@ -2495,6 +2515,7 @@ paths:
       - name: assignedTo
         in: query
         schema: *id001
+      x-implementation-status: proposed
   /api/v1/duplicates/{id}:
     get:
       operationId: get_api_v1_duplicates_id
@@ -2592,6 +2613,7 @@ paths:
         in: path
         required: true
         schema: *id001
+      x-implementation-status: proposed
   /api/v1/duplicates/{id}/claim:
     post:
       operationId: post_api_v1_duplicates_id_claim
@@ -2695,6 +2717,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Version'
+      x-implementation-status: proposed
   /api/v1/duplicates/{id}/release:
     post:
       operationId: post_api_v1_duplicates_id_release
@@ -2798,6 +2821,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Version'
+      x-implementation-status: proposed
   /api/v1/duplicates/{id}/assign:
     post:
       operationId: post_api_v1_duplicates_id_assign
@@ -2901,6 +2925,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Assign'
+      x-implementation-status: proposed
   /api/v1/duplicates/{id}/reviews:
     post:
       operationId: post_api_v1_duplicates_id_reviews
@@ -3004,6 +3029,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReviewInput'
+      x-implementation-status: proposed
     get:
       operationId: get_api_v1_duplicates_id_reviews
       summary: Immutable candidate review history
@@ -3109,6 +3135,7 @@ paths:
       - *id003
       - *id004
       - *id005
+      x-implementation-status: proposed
   /api/v1/reviews:
     get:
       operationId: get_api_v1_reviews
@@ -3211,6 +3238,7 @@ paths:
       - *id003
       - *id004
       - *id005
+      x-implementation-status: proposed
   /api/v1/reviews/{id}:
     get:
       operationId: get_api_v1_reviews_id
@@ -3308,6 +3336,7 @@ paths:
         in: path
         required: true
         schema: *id001
+      x-implementation-status: proposed
   /api/v1/audit-logs:
     get:
       operationId: get_api_v1_audit_logs
@@ -3417,6 +3446,28 @@ paths:
       - name: actorId
         in: query
         schema: *id001
+      - name: resourceId
+        in: query
+        schema:
+          type: string
+      - name: outcome
+        in: query
+        schema:
+          type: string
+          enum:
+          - SUCCESS
+          - FAILURE
+      - name: from
+        in: query
+        schema: &id007
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        schema: *id007
+      x-implementation-status: proposed
+      description: Admin only; UTC inclusive from and exclusive to; stable timestamp descending then ID.
+        Reject unknown sort/filter fields.
   /api/v1/settings/thresholds:
     get:
       operationId: get_api_v1_settings_thresholds
@@ -3509,6 +3560,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      x-implementation-status: proposed
     put:
       operationId: put_api_v1_settings_thresholds
       summary: Create and activate approved threshold version
@@ -3606,6 +3658,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ThresholdInput'
+      x-implementation-status: proposed
   /api/v1/settings/thresholds/history:
     get:
       operationId: get_api_v1_settings_thresholds_history
@@ -3708,6 +3761,7 @@ paths:
       - *id003
       - *id004
       - *id005
+      x-implementation-status: proposed
   /api/health:
     get:
       operationId: get_api_health
@@ -3720,7 +3774,7 @@ paths:
           description: Success
           content:
             application/json:
-              schema: &id007
+              schema: &id008
                 type: object
                 additionalProperties: false
                 properties:
@@ -3791,13 +3845,14 @@ paths:
           description: Unhealthy
           content:
             application/json:
-              schema: *id007
+              schema: *id008
         '504':
           description: Upstream timeout
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      x-implementation-status: proposed
   /api/v1/system/health:
     get:
       operationId: get_api_v1_system_health
@@ -3811,7 +3866,7 @@ paths:
           description: Success
           content:
             application/json:
-              schema: &id008
+              schema: &id009
                 type: object
                 additionalProperties: false
                 properties:
@@ -3882,13 +3937,944 @@ paths:
           description: Unhealthy
           content:
             application/json:
-              schema: *id008
+              schema: *id009
         '504':
           description: Upstream timeout
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      x-implementation-status: proposed
+  /api/v1/identities/import:
+    post:
+      operationId: post_api_v1_identities_import
+      summary: Import UTF-8 identity CSV
+      x-roles: ADMIN
+      x-priority: P0
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    $ref: '#/components/schemas/ImportSummary'
+                required:
+                - success
+                - data
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      description: 'Proposed limits: 1 MiB, 1000 data rows. Reject malformed file before writes; reject
+        invalid/repeated/exact duplicate rows; commit accepted rows atomically or roll back all on unexpected
+        database error.'
+  /api/v1/identities/import/template:
+    get:
+      operationId: get_api_v1_identities_import_template
+      summary: Download CSV template
+      x-roles: ADMIN
+      x-priority: P0
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: Attachment filename
+  /api/v1/identities/export:
+    get:
+      operationId: get_api_v1_identities_export
+      summary: Export permitted identity records
+      x-roles: ADMIN
+      x-priority: P1
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: Attachment filename
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 150
+      - name: mode
+        in: query
+        schema:
+          type: string
+          enum:
+          - exact
+          - intelligent
+          default: exact
+      - name: referenceCode
+        in: query
+        schema:
+          type: string
+      - name: dateOfBirth
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: gender
+        in: query
+        schema:
+          type: string
+          enum:
+          - male
+          - female
+          - other
+          - unknown
+          nullable: true
+      - name: province
+        in: query
+        schema:
+          type: string
+      - name: minScore
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+  /api/v1/data-quality/summary:
+    get:
+      operationId: get_api_v1_data_quality_summary
+      summary: Read quality counts
+      x-roles: ADMIN
+      x-priority: P0
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    $ref: '#/components/schemas/QualityCounts'
+                required:
+                - success
+                - data
+  /api/v1/data-quality/issues:
+    get:
+      operationId: get_api_v1_data_quality_issues
+      summary: List quality issues
+      x-roles: ADMIN
+      x-priority: P0
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/QualityIssue'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                - meta
+      parameters:
+      - &id010
+        name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - &id011
+        name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: code
+        in: query
+        schema: &id035
+          type: string
+          enum:
+          - MISSING_REQUIRED
+          - INCOMPLETE_OPTIONAL
+          - INVALID_FORMAT
+          - POTENTIAL_DUPLICATE
+  /api/v1/dashboard:
+    get:
+      operationId: get_api_v1_dashboard
+      summary: Read dashboard statistics
+      x-roles: ADMIN
+      x-priority: P1
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    $ref: '#/components/schemas/DashboardSummary'
+                required:
+                - success
+                - data
+  /api/v1/settings/preferences:
+    get:
+      operationId: get_api_v1_settings_preferences
+      summary: Read application preferences
+      x-roles: ADMIN
+      x-priority: P1
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    $ref: '#/components/schemas/Preferences'
+                required:
+                - success
+                - data
+    put:
+      operationId: put_api_v1_settings_preferences
+      summary: Update application preferences
+      x-roles: ADMIN
+      x-priority: P1
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    $ref: '#/components/schemas/Preferences'
+                required:
+                - success
+                - data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesInput'
+  /api/v1/settings/preferences/history:
+    get:
+      operationId: get_api_v1_settings_preferences_history
+      summary: List preference versions
+      x-roles: ADMIN
+      x-priority: P1
+      x-implementation-status: proposed
+      security:
+      - bearerAuth: []
+      responses:
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Internal error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Invalid upstream response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Upstream timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                    - true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Preferences'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - success
+                - data
+                - meta
+      parameters:
+      - *id010
+      - *id011
 components:
   securitySchemes:
     bearerAuth:
@@ -3941,10 +4927,10 @@ components:
       type: object
       additionalProperties: false
       properties:
-        page: &id009
+        page: &id012
           type: integer
           minimum: 1
-        limit: *id009
+        limit: *id012
         total:
           type: integer
           minimum: 0
@@ -3960,7 +4946,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        fullName: &id010
+        fullName: &id013
           type: string
           minLength: 1
           maxLength: 150
@@ -3980,7 +4966,7 @@ components:
         organization:
           type: string
           maxLength: 150
-        requestedRole: &id011
+        requestedRole: &id014
           type: string
           enum:
           - ADMIN
@@ -4009,13 +4995,13 @@ components:
       additionalProperties: false
       properties:
         id: *id001
-        fullName: *id010
+        fullName: *id013
         email:
           type: string
           format: email
-        role: *id011
-        status: *id012
-        createdAt: &id016
+        role: *id014
+        status: *id015
+        createdAt: &id019
           type: string
           format: date-time
         organization:
@@ -4048,7 +5034,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        role: *id011
+        role: *id014
       required:
       - role
     Reason:
@@ -4073,8 +5059,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        firstName: *id010
-        secondName: *id010
+        firstName: *id013
+        secondName: *id013
       required:
       - firstName
       - secondName
@@ -4090,8 +5076,7 @@ components:
           - medium
           - high
           nullable: true
-          description: Similarity band, not probability; null if unavailable or thresholds
-            unvalidated.
+          description: Similarity band, not probability; null if unavailable or thresholds unvalidated.
         comparisonType:
           type: string
           enum:
@@ -4146,19 +5131,19 @@ components:
     IdentityCreate:
       type: object
       additionalProperties: false
-      properties: &id014
-        khmerName: *id010
-        latinName: &id015
+      properties: &id017
+        khmerName: *id013
+        latinName: &id018
           type: string
           minLength: 1
           maxLength: 150
           nullable: true
-        dateOfBirth: &id021
+        dateOfBirth: &id024
           type: string
           format: date
           nullable: true
-        gender: *id013
-        province: &id022
+        gender: *id016
+        province: &id025
           type: string
           maxLength: 150
           nullable: true
@@ -4167,24 +5152,24 @@ components:
     IdentityUpdate:
       type: object
       additionalProperties: false
-      properties: *id014
+      properties: *id017
     IdentityViewer:
       type: object
       additionalProperties: false
       properties:
         id: *id001
-        referenceCode: &id018
+        referenceCode: &id021
           type: string
           pattern: ^KID-[0-9]{6,}$
-        khmerName: *id010
-        latinName: *id015
-        birthYear: &id019
+        khmerName: *id013
+        latinName: *id018
+        birthYear: &id022
           type: integer
           nullable: true
-        createdAt: *id016
-        updatedAt: *id016
-        archived: *id017
-        duplicateCheckStatus: &id020
+        createdAt: *id019
+        updatedAt: *id019
+        archived: *id020
+        duplicateCheckStatus: &id023
           type: string
           enum:
           - PENDING
@@ -4203,17 +5188,17 @@ components:
       additionalProperties: false
       properties:
         id: *id001
-        referenceCode: *id018
-        khmerName: *id010
-        latinName: *id015
-        birthYear: *id019
-        createdAt: *id016
-        updatedAt: *id016
-        archived: *id017
-        duplicateCheckStatus: *id020
-        dateOfBirth: *id021
-        gender: *id013
-        province: *id022
+        referenceCode: *id021
+        khmerName: *id013
+        latinName: *id018
+        birthYear: *id022
+        createdAt: *id019
+        updatedAt: *id019
+        archived: *id020
+        duplicateCheckStatus: *id023
+        dateOfBirth: *id024
+        gender: *id016
+        province: *id025
       required:
       - id
       - referenceCode
@@ -4229,8 +5214,8 @@ components:
       oneOf:
       - $ref: '#/components/schemas/IdentityViewer'
       - $ref: '#/components/schemas/IdentityFull'
-      description: Viewer projection omits restricted fields; full projection includes
-        at least dateOfBirth, gender and province (nullable).
+      description: Viewer projection omits restricted fields; full projection includes at least dateOfBirth,
+        gender and province (nullable).
     SearchHit:
       type: object
       additionalProperties: false
@@ -4257,16 +5242,16 @@ components:
         id: *id001
         leftRecordId: *id001
         rightRecordId: *id001
-        status: *id023
+        status: *id026
         comparison:
           $ref: '#/components/schemas/CompareResult'
         assignedTo:
           type: string
           format: uuid
           nullable: true
-        version: *id009
-        createdAt: *id016
-        updatedAt: *id016
+        version: *id012
+        createdAt: *id019
+        updatedAt: *id019
       required:
       - id
       - leftRecordId
@@ -4280,7 +5265,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        expectedVersion: *id009
+        expectedVersion: *id012
       required:
       - expectedVersion
     Assign:
@@ -4288,7 +5273,7 @@ components:
       additionalProperties: false
       properties:
         reviewerId: *id001
-        expectedVersion: *id009
+        expectedVersion: *id012
       required:
       - reviewerId
       - expectedVersion
@@ -4296,7 +5281,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        decision: &id024
+        decision: &id027
           type: string
           enum:
           - CONFIRMED_MATCH
@@ -4306,7 +5291,7 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
-        expectedVersion: *id009
+        expectedVersion: *id012
       required:
       - decision
       - justification
@@ -4319,11 +5304,11 @@ components:
         candidateId: *id001
         leftRecordId: *id001
         rightRecordId: *id001
-        decision: *id024
+        decision: *id027
         justification:
           type: string
         reviewerId: *id001
-        createdAt: *id016
+        createdAt: *id019
         comparison:
           $ref: '#/components/schemas/CompareResult'
         supersedesId:
@@ -4354,7 +5339,7 @@ components:
         resourceId:
           type: string
           nullable: true
-        timestamp: *id016
+        timestamp: *id019
         outcome:
           type: string
           enum:
@@ -4372,19 +5357,19 @@ components:
       type: object
       additionalProperties: false
       properties:
-        mediumMin: &id025
+        mediumMin: &id028
           type: integer
           minimum: 0
           maximum: 100
-        highMin: &id026
+        highMin: &id029
           type: integer
           minimum: 0
           maximum: 100
-        duplicateMin: &id027
+        duplicateMin: &id030
           type: integer
           minimum: 0
           maximum: 100
-        reason: &id028
+        reason: &id031
           type: string
           minLength: 1
           maxLength: 2000
@@ -4397,14 +5382,14 @@ components:
       type: object
       additionalProperties: false
       properties:
-        mediumMin: *id025
-        highMin: *id026
-        duplicateMin: *id027
-        reason: *id028
+        mediumMin: *id028
+        highMin: *id029
+        duplicateMin: *id030
+        reason: *id031
         version:
           type: string
-        validated: *id017
-        createdAt: *id016
+        validated: *id020
+        createdAt: *id019
         actorId: *id001
       required:
       - mediumMin
@@ -4419,13 +5404,13 @@ components:
       type: object
       additionalProperties: false
       properties:
-        status: &id029
+        status: &id032
           type: string
           enum:
           - healthy
           - degraded
           - unhealthy
-        timestamp: *id016
+        timestamp: *id019
       required:
       - status
       - timestamp
@@ -4433,8 +5418,8 @@ components:
       type: object
       additionalProperties: false
       properties:
-        status: *id029
-        timestamp: *id016
+        status: *id032
+        timestamp: *id019
         dependencies:
           type: object
           additionalProperties: false
@@ -4472,3 +5457,158 @@ components:
       - status
       - timestamp
       - dependencies
+    ImportIssue:
+      type: object
+      additionalProperties: false
+      properties:
+        row:
+          type: integer
+          minimum: 2
+        code:
+          type: string
+          enum:
+          - INVALID_FIELD
+          - REPEATED_ROW
+          - EXACT_DUPLICATE
+          - INVALID_ROW
+        field:
+          type: string
+          nullable: true
+        message:
+          type: string
+      required:
+      - row
+      - code
+      - field
+      - message
+    ImportSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        importId: &id034
+          type: string
+          format: uuid
+        totalRows: &id033
+          type: integer
+          minimum: 0
+        acceptedRows: *id033
+        rejectedRows: *id033
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportIssue'
+      required:
+      - importId
+      - totalRows
+      - acceptedRows
+      - rejectedRows
+      - issues
+    QualityCounts:
+      type: object
+      additionalProperties: false
+      properties:
+        totalRecords: *id033
+        missingRequired: *id033
+        incompleteOptional: *id033
+        invalidFormat: *id033
+        potentialDuplicates: *id033
+        importAccepted: *id033
+        importRejected: *id033
+      required:
+      - totalRecords
+      - missingRequired
+      - incompleteOptional
+      - invalidFormat
+      - potentialDuplicates
+      - importAccepted
+      - importRejected
+    QualityIssue:
+      type: object
+      additionalProperties: false
+      properties:
+        recordId: *id034
+        code: *id035
+        field:
+          type: string
+          nullable: true
+      required:
+      - recordId
+      - code
+      - field
+    DashboardSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        totalRecords: *id033
+        activeRecords: *id033
+        archivedRecords: *id033
+        duplicateCandidates: *id033
+        pendingReviews: *id033
+        confirmedReviews: *id033
+        rejectedReviews: *id033
+        quality:
+          $ref: '#/components/schemas/QualityCounts'
+        recentActivity:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              action:
+                type: string
+              timestamp: *id007
+              outcome:
+                type: string
+                enum:
+                - SUCCESS
+                - FAILURE
+            required:
+            - action
+            - timestamp
+            - outcome
+      required:
+      - totalRecords
+      - activeRecords
+      - archivedRecords
+      - duplicateCandidates
+      - pendingReviews
+      - confirmedReviews
+      - rejectedReviews
+      - quality
+      - recentActivity
+    PreferencesInput:
+      type: object
+      additionalProperties: false
+      properties:
+        defaultPageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - defaultPageSize
+      - reason
+    Preferences:
+      type: object
+      additionalProperties: false
+      properties:
+        defaultPageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        version:
+          type: string
+        createdAt: *id007
+        actorId: *id034
+        reason:
+          type: string
+      required:
+      - defaultPageSize
+      - version
+      - createdAt
+      - actorId
+      - reason

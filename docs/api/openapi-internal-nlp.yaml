@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info:
+  title: K-ID internal NLP interface
+  version: 1.1.0-draft
+  description: Internal only; proposed target, existing standalone route reported but not runtime verified.
+servers:
+- url: http://localhost:8000
+paths:
+  /api/v1/names/compare:
+    post:
+      operationId: internalCompare
+      summary: Compare names
+      x-implementation-status: proposed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompareRequest'
+      responses:
+        '200':
+          description: Raw NLP evidence
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NlpResult'
+        '422':
+          description: Invalid request
+        '500':
+          description: Internal failure
+  /api/health:
+    get:
+      operationId: internalHealth
+      summary: Internal liveness
+      x-implementation-status: proposed
+      responses:
+        '200':
+          description: Liveness response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                required:
+                - status
+components:
+  schemas:
+    CompareRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        firstName: &id001
+          type: string
+          minLength: 1
+          maxLength: 150
+        secondName: *id001
+      required:
+      - firstName
+      - secondName
+    NlpResult:
+      type: object
+      additionalProperties: false
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        explanation:
+          type: string
+        distance:
+          type: integer
+          minimum: 0
+          nullable: true
+        maxLength:
+          type: integer
+          minimum: 0
+          nullable: true
+        method:
+          type: string
+          enum:
+          - levenshtein
+          - dictionary-assisted
+          - unavailable
+        matchedVariant:
+          type: string
+          nullable: true
+        variantType:
+          type: string
+          nullable: true
+        dictionaryEntry:
+          type: string
+          nullable: true
+      required:
+      - score
+      - explanation
+      - distance
+      - maxLength
+      - method
+      - matchedVariant
+      - variantType
+      - dictionaryEntry

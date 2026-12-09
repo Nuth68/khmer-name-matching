@@ -1,9 +1,9 @@
 # K-ID API contract v1
 
-**T291 | 2026-12-03 | 1.0.0-draft | PM requirements accepted; team approval pending**
+**T367 | 2026-12-09 | 1.1.0-draft | Proposed extension; team approval pending**
 
 ## Architecture and scope
-React → NestJS → internal FastAPI; NestJS alone accesses PostgreSQL. See [ADR-001](../architecture/ADR-001-main-api-architecture.md). Local manual setup first, Compose later, cloud after integration. All endpoints below are target requirements, not deployed capabilities. Only synthetic or authorized data; no merge endpoint or automatic merge. P0 required, P1 after P0 stable, P2 optional (Postman collection). Import/export, document scans, national IDs, phone, email on identity records, full database scanning and multi-tenant deployment are outside this contract. Single authorized dataset boundary only; real multi-organization deployment blocked until isolation is implemented.
+React → NestJS → internal FastAPI; NestJS alone accesses PostgreSQL. See [ADR-001](../architecture/ADR-001-main-api-architecture.md). Local manual setup first, Compose later, cloud after integration. All endpoints below are target requirements, not deployed capabilities. Only synthetic or authorized data; no merge endpoint or automatic merge. P0 required, P1 after P0 stable, P2 optional (Postman collection). Document scans, national IDs, phone, email on identity records, full database scanning and multi-tenant deployment are outside this contract. Single authorized dataset boundary only; real multi-organization deployment blocked until isolation is implemented.
 
 ## Transport and security
 JSON UTF-8, versioned `/api/v1`, public minimal `/api/health`; Swagger `/api/docs` local, restricted testing, disabled production. HTTPS production, explicit CORS origins, parameterized queries, encryption in transit/storage, secret management, safe rendering, rate limiting, backups and dependency scanning. Reject unknown fields, invalid types, malformed JSON, markup, prohibited controls, numeric-only names and unsupported scripts. Names 1–150 Unicode code points after trim; preserve Khmer combining marks, allow Latin accents, legitimate punctuation and mixed Khmer/Latin; Python normalizes. DOB valid and not future. HTTP 400 for field validation, 413 for oversized body. Do not expose stack traces or credentials.
@@ -74,4 +74,34 @@ NestJS calls internal FastAPI POST `/api/v1/names/compare`; legacy `/api/compare
 Append-only audit events: login success/failure, registration/approval/rejection/suspension, role changes, logout/session revocation, identity create/update/archive/restore, duplicate detection, review/correction, threshold changes, audit access and unauthorized access attempts. Actor where known, event ID, action, resource ID, timestamp, outcome, request ID. No ordinary search/comparison logging, raw names, credentials or unnecessary personal data. Admin read only. Preserve authorized correction/deletion policy; retention durations and production deletion/backup handling pending organization approval. No real data deployment before privacy approval.
 
 ## Approval and acceptance
-SOKHOM PANHA architecture/security/scope; PRAVE VINUTH React adapter; SOTH PICHPANHA NestJS/database; THOU LAIHENG NLP and threshold evaluation; YI MONIROM QA/dataset validation. All five approvals pending for T291. Verify schema and algorithm gaps in [compatibility report](API-COMPATIBILITY-REPORT.md). QA tests: valid Khmer/Latin/mixed, empty/oversize/markup, null score, role field leakage, token rotation/revocation, rate limits, duplicate pair concurrency, review correction, archive/restore, NLP outage and health, audit redaction. All runtime tests not executed. Commit Markdown/YAML together; breaking changes require team approval and version change; link T291 and T7. No tracker update or repository push performed.
+SOKHOM PANHA architecture/security/scope; PRAVE VINUTH React adapter; SOTH PICHPANHA NestJS/database; THOU LAIHENG NLP and threshold evaluation; YI MONIROM full-stack/dataset validation. T367 extension approval pending for all five members. PM owns formal QA; Monirom owns full-stack and dataset work. Verify schema and algorithm gaps in [compatibility report](API-COMPATIBILITY-REPORT.md). QA tests: valid Khmer/Latin/mixed, empty/oversize/markup, null score, role field leakage, token rotation/revocation, rate limits, duplicate pair concurrency, review correction, archive/restore, NLP outage and health, audit redaction. All runtime tests not executed. Commit Markdown/YAML together; breaking changes require team approval and version change; link T367, T291 and T7. No tracker update or repository push performed.
+
+## T367 extension — Week 4–7
+All public operations are target/proposed, not verified implemented. Existing T291 routes and schemas are preserved. New routes and policy defaults below require owner approval. No automatic merge.
+
+| Method | Route | Role | Priority | Owner/task |
+|---|---|---|---|---|
+| POST | `/api/v1/identities/import` | ADMIN | P0 | T333/T334 Monirom |
+| GET | `/api/v1/identities/import/template` | ADMIN | P0 | T333/T334 Monirom |
+| GET | `/api/v1/identities/export` | ADMIN | P1 | T380 Soth / T381 Vinuth |
+| GET | `/api/v1/data-quality/summary` | ADMIN | P0 | T335 Monirom |
+| GET | `/api/v1/data-quality/issues` | ADMIN | P0 | T335 Monirom |
+| GET | `/api/v1/dashboard` | ADMIN | P1 | T375 Monirom / T376 Vinuth |
+| GET | `/api/v1/settings/preferences` | ADMIN | P1 | T377 Soth / T378 Vinuth |
+| PUT | `/api/v1/settings/preferences` | ADMIN | P1 | T377 Soth / T378 Vinuth |
+| GET | `/api/v1/settings/preferences/history` | ADMIN | P1 | T377 Soth / T378 Vinuth |
+
+### CSV policy (proposed)
+Admin only initially. UTF-8 with optional BOM, comma-separated RFC 4180 quoting; header `khmerName,latinName,dateOfBirth,gender,province`; only khmerName required, optional blanks become null. Reject unknown/duplicate headers, malformed encoding or CSV, >1 MiB or >1000 data rows before writes. Row numbers are logical CSV record numbers starting at 2. Reuse identity validation; reject repeated rows and exact duplicates (same normalized names and optional attributes, null-safe); similar but non-identical rows follow normal candidate workflow, never merge. Commit accepted rows in one transaction with audit or roll back on unexpected failure. Counts reconcile; return one primary issue per rejected row, no raw names in error messages. Import ID and aggregate rejection counts persist for quality reporting. Export uses same permitted search filters, stable ordering, maximum 1000 rows; reject excess rather than silently truncate. UTF-8 BOM, attachment, header even when empty; escape formula-leading cells (including leading whitespace/control before =,+,-,@) with apostrophe, then CSV quote. No secrets or restricted fields; audit actor/count/outcome, not raw rows.
+
+### Dashboard and quality
+Admin-only initial proposal; no cross-dataset aggregates. Counts use active records unless explicitly archived; duplicate counts count distinct candidates; pending includes PENDING, IN_REVIEW, NEEDS_FURTHER_REVIEW; confirmed/rejected count latest decisions, not historical events. Import totals count committed batches. Quality counts are distinct affected records per rule and may overlap. Issues identify records by UUID and rule only; no raw values. Recent activity at most ten sanitized events. Zero for empty datasets; if a dependency is unavailable return 503 rather than fabricated zero.
+
+### Settings and audit
+Keep existing threshold endpoints and validated threshold policy. Preferences allow only defaultPageSize (proposed default 20), 1–100; reason required; versioned, atomic persistence and audit, no secrets. Audit filters actor/action/resource/outcome/from/to; stable timestamp and ID; UTC from inclusive, to exclusive; reject invalid ranges and unknown filters.
+
+### Parallel implementation and acceptance
+T340/T341/T342 auth; T315/T317 records; T373/T318 search (reuse existing search route, exact mode available without NLP); T304/T302 comparison; T324/T325 candidate retrieval via existing duplicate list; T326/T327 review; T343 audit. Use existing schemas and fictional fixtures. T367 does not certify runtime. Internal NLP YAML documents raw response separately; confirm dictionaryEntry type and health path with Laiheng before implementation. Preserve existing public method enum until hybrid model contract amendment approved; do not label hybrid output as Levenshtein. T310 verifies security, T313 environment, T383 final actual API documentation.
+
+### Approval checklist
+PM: scope, roles, limits, validation and QA; Soth: persistence, auth, settings/export; Vinuth: frontend DTOs; Laiheng: internal schema and model versioning; Monirom: CSV/quality/dashboard and dataset. All extension approvals pending. Requested deadline Dec 12; tracker screenshot Dec 11 due to calendar. No schedule changes.
