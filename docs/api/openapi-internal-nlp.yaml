@@ -5,6 +5,9 @@ info:
   description: Internal only; proposed target, existing standalone route reported but not runtime verified.
 servers:
 - url: http://localhost:8000
+
+security: []
+
 paths:
   /api/v1/names/compare:
     post:
