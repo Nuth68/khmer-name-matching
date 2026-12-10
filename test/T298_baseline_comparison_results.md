@@ -59,13 +59,16 @@ Evaluated on **741 total rows** (`data/samples/fictional_pairs.csv`: 156 rows ac
 
 > Fill the **Integrated / Post-T297** columns after B02–B06 are merged and `matching-algorithm/run_baseline_eval.py` + `test/T298_E2E_integration_test_cases.md` are executed.
 
-| Metric / Gate | Baseline (T34/T35) | Integrated / Post-T297 | Delta | Acceptance Target |
+| Metric / Gate | Baseline (T34/T35) | Hybrid XGBoost (T366) | Delta | Acceptance Target |
 |---|---:|---:|---:|---|
-| **Overall F1 @ T=80** | 0.7387 | _Pending B05_ | _TBD_ | Improve without inflating FP |
-| **Overall Unavailable Rate** | 38.55% (281/729) | _Pending B05_ | _TBD_ | Reduce cross-script unavailable |
-| **Fictional `khmer-latin` Unavail Rate** | 87.50% | _Pending B05_ | _TBD_ | Significant reduction via T297 |
-| **Splits `test.csv` Recall @ T=80** | 0.6049 | _Pending B05_ | _TBD_ | Improve cross-script/order recall |
-| **E2E Integration Pass Rate (`E2E-INT-001`–`019`)** | 0 / 19 (Blocked) | _Pending B02–B06_ | _TBD_ | 19 / 19 P0 gates passing |
+| **Overall F1 @ T=80 (729 rows)** | 0.7387 | **0.9163** | **+0.1776** | Improve without inflating FP |
+| **Overall Unavailable Rate** | 38.55% (281/729) | **0.00% (0/729)** | **-38.55 pp** | Reduce cross-script unavailable |
+| **`splits/test.csv` F1 @ T=80 (585 rows)** | 0.7538 | **0.9735** (AUC `0.9987`) | **+0.2197** | Improve cross-script/order recall |
+| **`splits/test.csv` `kh-la` Unavail Rate** | 100.00% | **0.00%** (`kh-la` F1 `0.9688` @ T=35) | **-100.00 pp** | Eliminate cross-script unavailability |
+| **`splits/test.csv` `order_or_format` Recall** | 44.0% | **100.0%** (109/109 @ T=35) | **+56.0 pp** | Resolve swapped order & spacing |
+| **`splits/test.csv` `hard_negative` Accuracy** | N/A | **97.62%** @ T=35 (`1` FP total @ T=80) | — | Suppress hard-negative FPs |
+| **Fictional `khmer-latin` Unavail Rate** | 87.50% | **0.00%** (`kh-la` F1 `0.7246` @ T=35) | **-87.50 pp** | Significant reduction via T297/T366 |
+| **E2E Integration Pass Rate (`E2E-INT-001`–`019`)** | 0 / 19 (Blocked) | _Pending B02–B04_ | _TBD_ | 19 / 19 P0 gates passing |
 | **Unavailable NLP Graceful Handling (`E2E-INT-012`–`014`)** | N/A (Direct Python only) | _Pending B02_ | _TBD_ | `503` / `PENDING`, zero fabricated scores |
 
 ---

@@ -14,6 +14,8 @@ import json
 import math
 import unicodedata
 from dataclasses import asdict, dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Optional
 
 
@@ -184,11 +186,62 @@ def _score_pair(
     )
 
 
-def compare_names(first: str, second: str) -> SimilarityResult:
-    """Compare two names and return a baseline score plus its explanation.
+MODEL_PATH = Path(__file__).resolve().parent / "models" / "xgb_name_matcher.joblib"
 
-    Empty input and unknown Khmer/Latin pairs return ``score=None`` rather
-    than a misleading cross-script score.
+
+@lru_cache(maxsize=1)
+def _load_xgb_artifact():
+    if not MODEL_PATH.exists():
+        return None
+    try:
+        import joblib
+
+        return joblib.load(MODEL_PATH)
+    except Exception:
+        return None
+
+
+def _score_with_xgboost(first: str, second: str) -> Optional[SimilarityResult]:
+    artifact = _load_xgb_artifact()
+    if artifact is None:
+        return None
+
+    import numpy as np
+
+    from features import extract_pair_features
+    from khmer_nlp import to_latin_representation
+
+    feats = extract_pair_features(first, second, dict_hit=False)
+    X = np.array([feats], dtype=np.float32)
+    prob = float(artifact["model"].predict_proba(X)[0, 1])
+    score = int(max(0, min(100, round(prob * 100))))
+
+    lat_a = to_latin_representation(first)
+    lat_b = to_latin_representation(second)
+    distance = levenshtein_distance(lat_a, lat_b)
+    compared_length = max(len(lat_a), len(lat_b), 1)
+
+    explanation = (
+        f"Hybrid XGBoost similarity is {score}% "
+        f"(romanized/normalized edit distance {distance} over {compared_length} chars). "
+        "This score combines Khmer normalization, romanization, phonetic, and token-order "
+        "signals for human review only and does not establish identity."
+    )
+    return SimilarityResult(
+        score=score,
+        explanation=explanation,
+        edit_distance=distance,
+        compared_length=compared_length,
+        method="hybrid-xgboost",
+    )
+
+
+def compare_names(first: str, second: str) -> SimilarityResult:
+    """Compare two names using the hybrid dictionary + XGBoost Khmer/Latin engine.
+
+    Empty input returns ``score=None``. Exact ``KHMER_VARIANTS`` cross-script
+    hits preserve dictionary-assisted evidence; all other scorable pairs use
+    the trained Hybrid XGBoost model (with Levenshtein fallback if unavailable).
     """
     left = normalize_name(first)
     right = normalize_name(second)
@@ -218,31 +271,41 @@ def compare_names(first: str, second: str) -> SimilarityResult:
             None,
         )
 
-        if dictionary_entry is None:
-            return SimilarityResult(
-                score=None,
-                explanation=(
-                    "No score available: the Khmer name has no exact entry "
-                    "in this demo dictionary. Add a reviewed romanisation "
-                    "candidate before comparing across scripts."
-                ),
-                edit_distance=None,
-                compared_length=None,
-                method="unavailable",
-            )
+        if dictionary_entry is not None:
+            candidates = [
+                _score_pair(
+                    normalize_name(variant.latin),
+                    latin_name,
+                    method="dictionary-assisted Levenshtein",
+                    matched_variant=variant.latin,
+                    variant_type=variant.kind,
+                    dictionary_entry=dictionary_entry,
+                )
+                for variant in dictionary_entry.variants
+            ]
+            best_dict = max(candidates, key=lambda result: result.score or 0)
+            if (best_dict.score or 0) >= 70:
+                return best_dict
 
-        candidates = [
-            _score_pair(
-                normalize_name(variant.latin),
-                latin_name,
-                method="dictionary-assisted Levenshtein",
-                matched_variant=variant.latin,
-                variant_type=variant.kind,
-                dictionary_entry=dictionary_entry,
-            )
-            for variant in dictionary_entry.variants
-        ]
-        return max(candidates, key=lambda result: result.score or 0)
+        ml_result = _score_with_xgboost(first, second)
+        if ml_result is not None:
+            return ml_result
+
+        return SimilarityResult(
+            score=None,
+            explanation=(
+                "No score available: the Khmer name has no exact entry "
+                "in this demo dictionary. Add a reviewed romanisation "
+                "candidate before comparing across scripts."
+            ),
+            edit_distance=None,
+            compared_length=None,
+            method="unavailable",
+        )
+
+    ml_result = _score_with_xgboost(first, second)
+    if ml_result is not None:
+        return ml_result
 
     return _score_pair(left, right, method="Levenshtein")
 

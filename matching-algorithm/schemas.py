@@ -15,7 +15,7 @@ RomanisationVariantKind = Literal[
     "name-order-candidate",
 ]
 
-CompareMethod = Literal["levenshtein", "dictionary-assisted", "unavailable"]
+CompareMethod = Literal["levenshtein", "dictionary-assisted", "hybrid-xgboost", "unavailable"]
 
 
 class RomanisationVariantSchema(BaseModel):

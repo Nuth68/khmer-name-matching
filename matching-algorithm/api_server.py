@@ -125,11 +125,13 @@ async def _compare_names(payload: CompareRequest, request: Request) -> CompareRe
         )
 
     result = asdict(compare_names(payload.firstName, payload.secondName))
-    method = (
-        "dictionary-assisted"
-        if result["method"] == "dictionary-assisted Levenshtein"
-        else result["method"].lower()
-    )
+    raw_method = result["method"]
+    if raw_method == "dictionary-assisted Levenshtein":
+        method = "dictionary-assisted"
+    elif raw_method == "hybrid-xgboost":
+        method = "hybrid-xgboost"
+    else:
+        method = raw_method.lower()
     return CompareResponse(
         score=result["score"],
         explanation=result["explanation"],
