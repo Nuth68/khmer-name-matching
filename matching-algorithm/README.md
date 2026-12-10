@@ -1,6 +1,6 @@
 # Matching Algorithm / Name Similarity API
 
-FastAPI service for Khmer name similarity comparison. It exposes the same contract used by the web app (`/api/health`, `/api/compare`) and reuses `name_similarity.py`.
+FastAPI service for Khmer name similarity comparison. It implements the internal NLP contract at `POST /api/v1/names/compare` and reuses `name_similarity.py`. The legacy `POST /api/compare` route remains available but is deprecated.
 
 ## Setup
 
@@ -25,7 +25,7 @@ Health check: `http://127.0.0.1:8000/api/health`
 
 ## API
 
-### `POST /api/compare`
+### `POST /api/v1/names/compare`
 
 Request:
 
@@ -33,7 +33,9 @@ Request:
 { "firstName": "សុខ ដារ៉ា", "secondName": "Sokh Dara" }
 ```
 
-Response fields: `score`, `explanation`, `distance`, `maxLength`, `method`, `matchedVariant`, `variantType`, `dictionaryEntry`.
+Both names must be non-empty strings of at most 150 characters. Invalid requests return HTTP 422; request bodies larger than 16 KiB return HTTP 413.
+
+Response fields: `score`, `explanation`, `distance`, `maxLength`, `method`, `matchedVariant`, `variantType`, `dictionaryEntry`. `dictionaryEntry` is the matched Khmer dictionary name or `null`. When cross-script matching is unavailable, `score`, `distance`, `maxLength`, `matchedVariant`, `variantType`, and `dictionaryEntry` are `null`, and `method` is `unavailable`.
 
 This is a baseline character-level similarity signal for review only. It does not establish identity.
 
@@ -47,4 +49,4 @@ cd matching-algorithm
 ## Notes
 
 - `name_similarity.py` contains the comparison logic and dictionary-assisted Khmer-Latin matching.
-- The web app proxies `/api` to `http://127.0.0.1:8000` during development (`web/vite.config.ts`).
+- The internal contract is documented in `docs/api/openapi-internal-nlp.yaml`.

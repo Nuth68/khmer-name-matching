@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
-
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -47,34 +45,39 @@ def _validation_error_response(exc: RequestValidationError) -> JSONResponse:
         if field in {"firstName", "secondName"}:
             if err_type in {"missing", "string_type"}:
                 return JSONResponse(
-                    status_code=400,
+                    status_code=422,
                     content={"error": "firstName and secondName must both be strings"},
+                )
+            if err_type == "string_too_short":
+                return JSONResponse(
+                    status_code=422,
+                    content={"error": "firstName and secondName must both be non-empty"},
                 )
             if err_type == "string_too_long":
                 return JSONResponse(
-                    status_code=413,
+                    status_code=422,
                     content={"error": f"Each name must be at most {MAX_NAME_LENGTH} characters"},
                 )
             if err_type == "extra_forbidden":
                 return JSONResponse(
-                    status_code=400,
+                    status_code=422,
                     content={"error": f"Unexpected field: {field}"},
                 )
             return JSONResponse(
-                status_code=400,
+                status_code=422,
                 content={"error": "firstName and secondName must both be strings"},
             )
 
         if err_type == "extra_forbidden" and isinstance(field, str):
             return JSONResponse(
-                status_code=400, content={"error": f"Unexpected field: {field}"}
+                status_code=422, content={"error": f"Unexpected field: {field}"}
             )
         if err_type == "json_invalid":
             return JSONResponse(
-                status_code=400, content={"error": "Request body must be valid UTF-8 JSON"}
+                status_code=422, content={"error": "Request body must be valid JSON"}
             )
 
-    return JSONResponse(status_code=400, content={"error": "Invalid request body"})
+    return JSONResponse(status_code=422, content={"error": "Invalid request body"})
 
 
 @app.exception_handler(RequestValidationError)
@@ -114,7 +117,7 @@ def health() -> HealthResponse:
 async def _compare_names(payload: CompareRequest, request: Request) -> CompareResponse:
     raw_body = await request.body()
     if not raw_body:
-        raise HTTPException(status_code=400, detail="Request body is required")
+        raise HTTPException(status_code=422, detail="Request body is required")
     if len(raw_body) > MAX_REQUEST_BYTES:
         raise HTTPException(status_code=413, detail="Request body is too large")
 
@@ -124,29 +127,30 @@ async def _compare_names(payload: CompareRequest, request: Request) -> CompareRe
             detail=f"Each name must be at most {MAX_NAME_LENGTH} characters",
         )
 
-    result = asdict(compare_names(payload.firstName, payload.secondName))
-    raw_method = result["method"]
-    if raw_method == "dictionary-assisted Levenshtein":
-        method = "dictionary-assisted"
-    elif raw_method == "hybrid-xgboost":
-        method = "hybrid-xgboost"
-    else:
-        method = raw_method.lower()
+    result = compare_names(payload.firstName, payload.secondName)
+    method = (
+        "dictionary-assisted"
+        if result.method == "dictionary-assisted Levenshtein"
+        else result.method.lower()
+    )
     return CompareResponse(
-        score=result["score"],
-        explanation=result["explanation"],
-        distance=result["edit_distance"],
-        maxLength=result["compared_length"],
+        score=result.score,
+        explanation=result.explanation,
+        distance=result.edit_distance,
+        maxLength=result.compared_length,
         method=method,
-        matchedVariant=result["matched_variant"],
-        variantType=result["variant_type"],
-        dictionaryEntry=result["dictionary_entry"],
+        matchedVariant=result.matched_variant,
+        variantType=result.variant_type,
+        dictionaryEntry=(
+            result.dictionary_entry.khmer if result.dictionary_entry is not None else None
+        ),
     )
 
 
 COMPARE_RESPONSES = {
-    400: {"model": ErrorResponse, "description": "Invalid request body or fields."},
-    413: {"model": ErrorResponse, "description": "Request body or name too large."},
+    413: {"model": ErrorResponse, "description": "Request body is too large."},
+    422: {"model": ErrorResponse, "description": "Invalid request body or fields."},
+    500: {"model": ErrorResponse, "description": "Internal server error."},
 }
 
 
@@ -156,6 +160,7 @@ COMPARE_RESPONSES = {
     responses=COMPARE_RESPONSES,
     tags=["names"],
     summary="Compare two names (legacy)",
+    deprecated=True,
     description="Legacy compare endpoint. Prefer /api/v1/names/compare for new clients.",
 )
 async def compare(payload: CompareRequest, request: Request) -> CompareResponse:

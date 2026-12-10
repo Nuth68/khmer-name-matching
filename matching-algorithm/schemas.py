@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MAX_NAME_LENGTH = 1_000
+MAX_NAME_LENGTH = 150
 
 RomanisationVariantKind = Literal[
     "mock-reference",
@@ -18,39 +18,21 @@ RomanisationVariantKind = Literal[
 CompareMethod = Literal["levenshtein", "dictionary-assisted", "hybrid-xgboost", "unavailable"]
 
 
-class RomanisationVariantSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    latin: str
-    kind: RomanisationVariantKind
-    note: str
-
-
-class RomanisationDictionaryEntrySchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    khmer: str
-    variants: list[RomanisationVariantSchema]
-
-
 class CompareRequest(BaseModel):
-    """Request body for name comparison.
-
-    Empty strings are accepted for compatibility; the service returns
-    score=null with an explanatory message when either name is empty after
-    normalization.
-    """
+    """Request body for name comparison."""
 
     model_config = ConfigDict(extra="forbid")
 
     firstName: str = Field(
         ...,
+        min_length=1,
         max_length=MAX_NAME_LENGTH,
         description="First name to compare (Khmer, Latin, or mixed script).",
         examples=["សុខ ដារ៉ា"],
     )
     secondName: str = Field(
         ...,
+        min_length=1,
         max_length=MAX_NAME_LENGTH,
         description="Second name to compare against firstName.",
         examples=["Sokh Dara"],
@@ -80,8 +62,8 @@ class CompareResponse(BaseModel):
     variantType: RomanisationVariantKind | None = Field(
         None, description="Kind of matched romanisation variant."
     )
-    dictionaryEntry: RomanisationDictionaryEntrySchema | None = Field(
-        None, description="Dictionary entry used for cross-script comparison."
+    dictionaryEntry: str | None = Field(
+        None, description="Khmer dictionary name used for cross-script comparison."
     )
 
 
