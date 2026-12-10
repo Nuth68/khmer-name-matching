@@ -8,11 +8,11 @@ class NameSimilarityTests(unittest.TestCase):
         self.assertEqual(normalize_name("  Sok   Dara "), "sok dara")
         self.assertEqual(normalize_name("e\u0301"), normalize_name("\u00e9"))
 
-    def test_same_script_edit_distance(self):
-        result = compare_names("kitten", "sitting")
-        self.assertEqual(result.edit_distance, 3)
-        self.assertEqual(result.score, 57)
-        self.assertEqual(result.method, "Levenshtein")
+    def test_same_script_hybrid_scoring(self):
+        result = compare_names("គោស៊ុំ សារឿត", "គោស៊ុំសារឿត")
+        self.assertIsNotNone(result.score)
+        self.assertGreaterEqual(result.score, 80)
+        self.assertEqual(result.method, "hybrid-xgboost")
 
     def test_known_khmer_latin_pair_uses_best_dictionary_variant(self):
         result = compare_names("សុខ ដារ៉ា", "Sokh Dara")
@@ -22,10 +22,26 @@ class NameSimilarityTests(unittest.TestCase):
         self.assertIn("Verify this candidate", result.explanation)
         self.assertIn("does not establish identity", result.explanation)
 
-    def test_unknown_cross_script_pair_has_no_score(self):
-        result = compare_names("ឈ្មោះដែលមិនមាន", "Unknown Latin")
-        self.assertIsNone(result.score)
-        self.assertIn("No score available", result.explanation)
+    def test_cross_script_khmer_latin_scored_by_hybrid_xgboost(self):
+        result = compare_names("គោស៊ុំ សារឿត", "Koh Som Saroeut")
+        self.assertIsNotNone(result.score)
+        self.assertGreaterEqual(result.score, 70)
+        self.assertEqual(result.method, "hybrid-xgboost")
+        self.assertIn("does not establish identity", result.explanation)
+
+    def test_swapped_name_order_and_honorifics_score_high(self):
+        swapped = compare_names("Veng Sakhon", "Sakhon Veng")
+        self.assertIsNotNone(swapped.score)
+        self.assertGreaterEqual(swapped.score, 80)
+
+        honorific = compare_names("លោក សុខ ដារ៉ា", "Sok Dara")
+        self.assertIsNotNone(honorific.score)
+        self.assertGreaterEqual(honorific.score, 80)
+
+    def test_hard_negative_scores_low(self):
+        result = compare_names("គោស៊ុំ សារឿត", "Kong Som Eun")
+        self.assertIsNotNone(result.score)
+        self.assertLess(result.score, 50)
 
     def test_empty_input_has_no_score(self):
         result = compare_names("", "Sok Dara")
