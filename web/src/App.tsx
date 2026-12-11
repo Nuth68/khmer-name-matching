@@ -14,13 +14,21 @@ import {
   RomanisationPage,
   RomanisationDictionaryPage,
   DataQualityPage,
-  DeveloperPage,
   SettingsPage,
   OperationalPage,
 } from "./pages";
 import { initialCases } from "./pages/matching/DuplicateDetectionPage";
 
 const DUPLICATE_CASE_QUERY_KEY = "duplicateCase";
+const HIDDEN_PAGE_ROUTES = new Set([
+  "Reports & Analytics",
+  "Users & Roles",
+  "Organization Settings",
+  "Audit Logs",
+  "API Documentation",
+  "API Playground",
+  "API Keys",
+]);
 
 function getDuplicateCaseFromUrl(): string | null {
   return new URLSearchParams(window.location.search).get(DUPLICATE_CASE_QUERY_KEY);
@@ -55,6 +63,7 @@ function App() {
   );
 
   const handleNavigate = (route: string) => {
+    if (HIDDEN_PAGE_ROUTES.has(route)) return;
     if (duplicateCaseId) {
       setDuplicateCaseId(null);
       writeDuplicateCaseToUrl(null);
@@ -104,6 +113,7 @@ function App() {
   }, [active]);
 
   const content = (() => {
+    if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard navigate={handleNavigate} />;
     if (active === "Dashboard") return <CompleteDashboard navigate={handleNavigate} />;
     // Identity Management
     if (active === "Identity Records") {
@@ -124,9 +134,6 @@ function App() {
     // Data Management
     if (active === "Import & Export") return <ImportExportPage onNavigate={handleNavigate} />;
     if (active === "Data Quality") return <DataQualityPage />;
-    // Developer
-    if (active === "API Documentation" || active === "API Playground" || active === "API Keys")
-      return <DeveloperPage title={active} />;
     // Settings
     if (active === "Settings") return <SettingsPage />;
     return <OperationalPage title={active} />;

@@ -299,6 +299,13 @@ export default function DataQualityPage() {
           </div>
 
           {/* Issue cards */}
+          <div className="dq-section-heading">
+            <div>
+              <h2>Issues to resolve</h2>
+              <p>Priority areas affecting identity record quality</p>
+            </div>
+            <span className="dq-section-count">4 categories</span>
+          </div>
           <div className="dq-issue-grid">
             {issues.map((issue) => {
               const Icon = issue.icon;
@@ -310,7 +317,7 @@ export default function DataQualityPage() {
               };
               const tc = toneColors[issue.tone];
               return (
-                <button className="dq-issue-card card" key={issue.label}>
+                <button className={`dq-issue-card dq-issue-card-${issue.tone} card`} key={issue.label}>
                   <div className="dq-issue-top">
                     <div className="dq-issue-icon" style={{ background: tc.bg, color: tc.color }}>
                       <Icon size={20} />
@@ -322,7 +329,9 @@ export default function DataQualityPage() {
                   <div className="dq-issue-count">{issue.count}</div>
                   <div className="dq-issue-label">{issue.label}</div>
                   <div className="dq-issue-pct">{issue.pct} of records</div>
-                  <div className="dq-issue-trend">{issue.trend}</div>
+                  <div className={`dq-issue-trend ${issue.trend.startsWith("▲") ? "negative" : issue.trend.startsWith("▼") ? "positive" : ""}`}>
+                    {issue.trend}
+                  </div>
                   <div className="dq-issue-cta">
                     Resolve <ArrowRight size={14} />
                   </div>
@@ -358,6 +367,13 @@ export default function DataQualityPage() {
 
       {activeTab === "issues" && (
         <>
+          <div className="dq-section-heading">
+            <div>
+              <h2>Issue categories</h2>
+              <p>Review the highest impact data quality problems</p>
+            </div>
+            <span className="dq-section-count">4 categories</span>
+          </div>
           <div className="dq-issue-grid">
             {issues.map((issue) => {
               const Icon = issue.icon;
@@ -369,7 +385,7 @@ export default function DataQualityPage() {
               };
               const tc = toneColors[issue.tone];
               return (
-                <button className="dq-issue-card card" key={issue.label}>
+                <button className={`dq-issue-card dq-issue-card-${issue.tone} card`} key={issue.label}>
                   <div className="dq-issue-top">
                     <div className="dq-issue-icon" style={{ background: tc.bg, color: tc.color }}>
                       <Icon size={20} />
@@ -381,7 +397,9 @@ export default function DataQualityPage() {
                   <div className="dq-issue-count">{issue.count}</div>
                   <div className="dq-issue-label">{issue.label}</div>
                   <div className="dq-issue-pct">{issue.pct} of records</div>
-                  <div className="dq-issue-trend">{issue.trend}</div>
+                  <div className={`dq-issue-trend ${issue.trend.startsWith("▲") ? "negative" : issue.trend.startsWith("▼") ? "positive" : ""}`}>
+                    {issue.trend}
+                  </div>
                   <div className="dq-issue-cta">
                     Resolve <ArrowRight size={14} />
                   </div>
