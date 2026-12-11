@@ -21248,6 +21248,16 @@ body {
   cursor: not-allowed;
 }
 
+.ncv2-api-status {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ncv2-api-status.is-error {
+  color: var(--danger, #b42318);
+}
+
 .ncv2-empty-result {
   display: flex;
   align-items: center;

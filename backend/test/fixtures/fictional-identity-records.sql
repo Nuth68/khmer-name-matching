@@ -11,11 +11,13 @@
 BEGIN;
 
 INSERT INTO organizations (id, code, display_name) VALUES
-    ('11111111-1111-4111-8111-111111111111', 'DEMO-SCH', 'Demo School');
+    ('11111111-1111-4111-8111-111111111111', 'DEMO-SCH', 'Demo School')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO app_users (id, organization_id, display_name, role) VALUES
     ('22222222-2222-4222-8222-222222222221', '11111111-1111-4111-8111-111111111111', 'Demo Operator', 'operator'),
-    ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'Demo Reviewer', 'reviewer');
+    ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'Demo Reviewer', 'reviewer')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO identity_records
     (id, organization_id, external_ref, status, date_of_birth, gender, created_by)
@@ -23,7 +25,8 @@ VALUES
     ('33333333-3333-4333-8333-333333333331', '11111111-1111-4111-8111-111111111111',
      'STU-0001', 'active', '2003-05-15', 'female', '22222222-2222-4222-8222-222222222221'),
     ('33333333-3333-4333-8333-333333333332', '11111111-1111-4111-8111-111111111111',
-     'STU-0002', 'review', '2004-01-12', 'female', '22222222-2222-4222-8222-222222222221');
+     'STU-0002', 'review', '2004-01-12', 'female', '22222222-2222-4222-8222-222222222221')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO identity_names
     (id, identity_record_id, script, name_type, full_name, normalized_full_name,
@@ -36,7 +39,8 @@ VALUES
     ('44444444-4444-4444-8444-444444444443', '33333333-3333-4333-8333-333333333332',
      'khmer', 'primary', 'សុខ ដារ៉ា', 'សុខ ដារ៉ា', NULL, true),
     ('44444444-4444-4444-8444-444444444444', '33333333-3333-4333-8333-333333333332',
-     'latin', 'transliteration', 'Sokh Dara', 'sokh dara', NULL, false);
+     'latin', 'transliteration', 'Sokh Dara', 'sokh dara', NULL, false)
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO name_comparison_results
     (id, left_identity_name_id, right_identity_name_id,
@@ -52,7 +56,8 @@ VALUES
      'Sokh', 'spelling-candidate',
      '{"khmer": "សុខ", "latin": ["Sok", "Sokh"]}'::jsonb,
      'Fictional demo evidence: Khmer សុខ matched Latin variant Sokh; spelling variant only.',
-     'v1', 'demo-trace-3001');
+     'v1', 'demo-trace-3001')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO identity_match_candidates
     (id, organization_id, left_record_id, right_record_id, comparison_result_id,
@@ -65,7 +70,8 @@ VALUES
      '55555555-5555-4555-8555-555555555555',
      'rejected', 93.00, '{"name": 93}'::jsonb,
      'Fictional demo pair: names are similar but dates of birth differ.',
-     '22222222-2222-4222-8222-222222222221');
+     '22222222-2222-4222-8222-222222222221')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO identity_review_decisions
     (id, organization_id, candidate_id, reviewer_id, decision, reason, decided_at)
@@ -76,6 +82,7 @@ VALUES
      '22222222-2222-4222-8222-222222222222',
      'rejected',
      'Fictional only: dates of birth conflict (2003-05-15 vs 2004-01-12). No merge.',
-     '2026-12-04T10:30:00Z');
+     '2026-12-04T10:30:00Z')
+ON CONFLICT (id) DO NOTHING;
 
 COMMIT;
