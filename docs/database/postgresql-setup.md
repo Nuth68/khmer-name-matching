@@ -10,6 +10,11 @@ small NestJS-side runner. `M004`/`M005` remain deferred as documented in
 > Never commit credentials. `backend/.env.example` documents variable names
 > only; `backend/.env` is git-ignored.
 
+> **Docker alternative.** To run PostgreSQL together with NestJS, React and
+> FastAPI, use the Compose stack in
+> [`../development/docker-compose.md`](../development/docker-compose.md). The
+> manual steps below remain useful for debugging individual services.
+
 ## 1. Prerequisites
 
 - PostgreSQL 15 or newer (server and client tools `psql`, `pg_dump`,
