@@ -9,7 +9,6 @@ import { ProgressBarHalfCircle } from "@/components/base/progress-indicators/pro
 import { compareNames as compareNamesWithApi } from "@/utils/nameSimilarity";
 import type { NameSimilarityResult } from "@/utils/nameSimilarity";
 import PageHeader from "../../components/common/PageHeader";
-import { compareNames as compareNamesWithApi } from "../../utils/nameSimilarity";
 
 export type ScriptType = "Khmer" | "Latin" | "Mixed" | "Unknown";
 type DetectionValue = "Detected" | "Not detected" | "Possible" | "Not evaluated";
