@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -24,10 +24,73 @@ type Props = {
   onNavigate?: (route: string) => void;
 };
 
-function LaptopVerificationAnimation({ label }: { label: string }) {
+function LaptopVerificationAnimation({
+  label,
+  progress,
+  onStop,
+  onCancel,
+}: {
+  label: string;
+  progress: number;
+  onStop: () => void;
+  onCancel: () => void;
+}) {
   return (
-    <div className="upload-processing-state" role="status" aria-label={label} aria-live="polite">
+    <div className="upload-processing-state validation-processing-state" role="status" aria-label={label} aria-live="polite">
       <div className="upload-laptop-sprite" aria-hidden="true" />
+      <div className="upload-progress-status">
+        <div className="upload-progress-heading">
+          <span>{label}</span>
+          <strong>{progress}%</strong>
+        </div>
+        <div
+          className="upload-progress-track"
+          role="progressbar"
+          aria-label="Validation progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
+          <span style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+      <div className="validation-scan-actions">
+        <button className="btn btn-secondary" onClick={onStop} type="button">Stop</button>
+        <button className="btn btn-secondary" onClick={onCancel} type="button">Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function ValidationPausedState({
+  progress,
+  onResume,
+  onCancel,
+}: {
+  progress: number;
+  onResume: () => void;
+  onCancel: () => void;
+}) {
+  const frame = Math.min(7, Math.floor((progress / 100) * 8));
+  const framePosition = `${(frame % 4) * (100 / 3)}% ${Math.floor(frame / 4) * 100}%`;
+
+  return (
+    <div className="upload-processing-state validation-processing-state validation-paused-state" role="status">
+      <div className="upload-laptop-sprite" style={{ backgroundPosition: framePosition }} aria-hidden="true" />
+      <h3>Validation paused</h3>
+      <div className="upload-progress-status">
+        <div className="upload-progress-heading">
+          <span>Scan progress</span>
+          <strong>{progress}%</strong>
+        </div>
+        <div className="upload-progress-track" role="progressbar" aria-label="Validation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+          <span style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+      <div className="validation-scan-actions">
+        <button className="btn btn-secondary" onClick={onResume} type="button">Resume scan</button>
+        <button className="btn btn-secondary" onClick={onCancel} type="button">Cancel</button>
+      </div>
     </div>
   );
 }
@@ -71,6 +134,24 @@ function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel
   );
 }
 
+function ImportStepActionFooter({
+  onClick,
+  children,
+  className = "step-footer-actions",
+}: {
+  onClick: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <button className="btn btn-primary" onClick={onClick} type="button">
+        {children}
+      </button>
+    </div>
+  );
+}
+
 export default function ImportExportPage({ onNavigate }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -85,6 +166,11 @@ export default function ImportExportPage({ onNavigate }: Props) {
   const uploadTimeoutRef = useRef<number | null>(null);
   const uploadProgressIntervalRef = useRef<number | null>(null);
   const [isValidating, setIsValidating] = useState(false);
+  const [validationPaused, setValidationPaused] = useState(false);
+  const [validationProgress, setValidationProgress] = useState(0);
+  const validationProgressValueRef = useRef(0);
+  const validationProgressIntervalRef = useRef<number | null>(null);
+  const validationTimeoutRef = useRef<number | null>(null);
   const [showFileInputError, setShowFileInputError] = useState(false);
   const selectedFile = selectedFiles[0] ?? null;
   const [showExportModal, setShowExportModal] = useState(false);
@@ -110,6 +196,8 @@ export default function ImportExportPage({ onNavigate }: Props) {
   useEffect(() => () => {
     if (uploadTimeoutRef.current !== null) window.clearTimeout(uploadTimeoutRef.current);
     if (uploadProgressIntervalRef.current !== null) window.clearInterval(uploadProgressIntervalRef.current);
+    if (validationTimeoutRef.current !== null) window.clearTimeout(validationTimeoutRef.current);
+    if (validationProgressIntervalRef.current !== null) window.clearInterval(validationProgressIntervalRef.current);
   }, []);
 
   const handleFileSelection = (files: File[], updateId?: string) => {
@@ -154,9 +242,84 @@ export default function ImportExportPage({ onNavigate }: Props) {
   };
 
   const handleStartValidation = () => {
+    if (validationTimeoutRef.current !== null) window.clearTimeout(validationTimeoutRef.current);
+    if (validationProgressIntervalRef.current !== null) window.clearInterval(validationProgressIntervalRef.current);
     setStep(3);
     setIsValidating(true);
-    window.setTimeout(() => setIsValidating(false), 3000);
+    setValidationPaused(false);
+    validationProgressValueRef.current = 0;
+    setValidationProgress(0);
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(".validation-processing-state")?.scrollIntoView({
+        block: "center",
+        behavior: "auto",
+      });
+    });
+    validationProgressIntervalRef.current = window.setInterval(() => {
+      const progress = Math.min(100, validationProgressValueRef.current + 2);
+      validationProgressValueRef.current = progress;
+      setValidationProgress(progress);
+      if (progress >= 100) {
+        if (validationProgressIntervalRef.current !== null) {
+          window.clearInterval(validationProgressIntervalRef.current);
+          validationProgressIntervalRef.current = null;
+        }
+        validationTimeoutRef.current = window.setTimeout(() => {
+          setIsValidating(false);
+          validationTimeoutRef.current = null;
+        }, 350);
+      }
+    }, 60);
+  };
+
+  const handleStopValidation = () => {
+    if (validationProgressIntervalRef.current !== null) {
+      window.clearInterval(validationProgressIntervalRef.current);
+      validationProgressIntervalRef.current = null;
+    }
+    if (validationTimeoutRef.current !== null) {
+      window.clearTimeout(validationTimeoutRef.current);
+      validationTimeoutRef.current = null;
+    }
+    setIsValidating(false);
+    setValidationPaused(true);
+  };
+
+  const handleResumeValidation = () => {
+    setValidationPaused(false);
+    setIsValidating(true);
+    validationProgressIntervalRef.current = window.setInterval(() => {
+      const progress = Math.min(100, validationProgressValueRef.current + 2);
+      validationProgressValueRef.current = progress;
+      setValidationProgress(progress);
+      if (progress >= 100) {
+        if (validationProgressIntervalRef.current !== null) {
+          window.clearInterval(validationProgressIntervalRef.current);
+          validationProgressIntervalRef.current = null;
+        }
+        validationTimeoutRef.current = window.setTimeout(() => {
+          setIsValidating(false);
+          setValidationPaused(false);
+          validationTimeoutRef.current = null;
+        }, 350);
+      }
+    }, 60);
+  };
+
+  const handleCancelValidation = () => {
+    if (validationProgressIntervalRef.current !== null) {
+      window.clearInterval(validationProgressIntervalRef.current);
+      validationProgressIntervalRef.current = null;
+    }
+    if (validationTimeoutRef.current !== null) {
+      window.clearTimeout(validationTimeoutRef.current);
+      validationTimeoutRef.current = null;
+    }
+    validationProgressValueRef.current = 0;
+    setValidationProgress(0);
+    setValidationPaused(false);
+    setIsValidating(false);
+    setStep(2);
   };
 
   const handleExecuteExport = () => {
@@ -211,6 +374,8 @@ export default function ImportExportPage({ onNavigate }: Props) {
                 onClick={() => {
                   if (st.num < step || (st.num === 2 && selectedFile)) {
                     setStep(st.num as any);
+                  } else if (st.num === 3 && step === 2 && selectedFile) {
+                    handleStartValidation();
                   }
                 }}
               >
@@ -358,62 +523,55 @@ export default function ImportExportPage({ onNavigate }: Props) {
               </span>
             </div>
 
-            <div className="mapping-table-wrap">
-              <table className="mapping-table">
-                <thead>
-                  <tr>
-                    <th>Source Column in File</th>
-                    <th style={{ width: 40 }} />
-                    <th>Target Field in K-ID</th>
-                    <th>Sample Data Value</th>
-                    <th>Match Confidence</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["full_name_kh", "Khmer Full Name (ឈ្មោះពេញ)", "សុខ ដារ៉ា", "100% exact"],
-                    ["full_name_en", "Latin Full Name", "Sok Dara", "100% exact"],
-                    ["id_card_no", "National Document ID", "091842761", "100% exact"],
-                    ["birth_date", "Date of Birth", "1992-03-12", "99% date format"],
-                    ["gender", "Gender", "Male", "100% exact"],
-                    ["phone_number", "Phone Number", "+855 12 345 678", "98% normalized"],
-                    ["province", "Province / Municipality", "Phnom Penh", "100% exact"],
-                  ].map(([src, trg, sample, conf]) => (
-                    <tr key={src}>
-                      <td>
-                        <span className="source-col-tag">{src}</span>
-                      </td>
-                      <td style={{ textAlign: "center", color: "#94a3b8" }}>
-                        <ArrowRight size={15} />
-                      </td>
-                      <td>
-                        <div className="target-select-btn">
-                          <CheckCircle2 size={15} className="text-success" />
-                          <span>{trg}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="sample-val-text">{sample}</span>
-                      </td>
-                      <td>
-                        <span className="badge-conf">
-                          <Check size={12} /> {conf}
-                        </span>
-                      </td>
+            <div className="mapping-table-section">
+              <div className="mapping-table-wrap">
+                <table className="mapping-table">
+                  <thead>
+                    <tr>
+                      <th>Source Column in File</th>
+                      <th className="mapping-arrow-heading">Maps to</th>
+                      <th>Target Field in K-ID</th>
+                      <th>Sample Data Value</th>
+                      <th>Match Confidence</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {[
+                      ["full_name_kh", "Khmer Full Name (ឈ្មោះពេញ)", "សុខ ដារ៉ា", "100% exact"],
+                      ["full_name_en", "Latin Full Name", "Sok Dara", "100% exact"],
+                      ["id_card_no", "National Document ID", "091842761", "100% exact"],
+                      ["birth_date", "Date of Birth", "1992-03-12", "99% date format"],
+                      ["gender", "Gender", "Male", "100% exact"],
+                      ["phone_number", "Phone Number", "+855 12 345 678", "98% normalized"],
+                      ["province", "Province / Municipality", "Phnom Penh", "100% exact"],
+                    ].map(([src, trg, sample, conf]) => (
+                      <tr key={src}>
+                        <td>
+                          <span className="source-col-tag">{src}</span>
+                        </td>
+                        <td className="mapping-arrow-cell">
+                          <ArrowRight size={15} />
+                        </td>
+                        <td>
+                          <div className="target-select-btn">
+                            <CheckCircle2 size={15} className="text-success" />
+                            <span>{trg}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className="sample-val-text">{sample}</span>
+                        </td>
+                        <td>
+                          <span className="badge-conf">
+                            <Check size={12} /> {conf}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            <div className="step-footer-actions">
-              <button className="btn btn-secondary" onClick={() => setStep(1)} type="button">
-                Back
-              </button>
-              <button className="btn btn-primary" onClick={handleStartValidation} type="button">
-                <span>Run Validation & Scan</span>
-                <ArrowRight size={16} />
-              </button>
             </div>
           </div>
         )}
@@ -421,7 +579,18 @@ export default function ImportExportPage({ onNavigate }: Props) {
         {/* Step 3: Validation & Duplicates */}
         {step === 3 && (
           isValidating ? (
-            <LaptopVerificationAnimation label="Searching and verifying your file" />
+            <LaptopVerificationAnimation
+              label="Searching and verifying your file"
+              progress={validationProgress}
+              onStop={handleStopValidation}
+              onCancel={handleCancelValidation}
+            />
+          ) : validationPaused ? (
+            <ValidationPausedState
+              progress={validationProgress}
+              onResume={handleResumeValidation}
+              onCancel={handleCancelValidation}
+            />
           ) : (
           <div className="step-content">
             <div className="step-head-banner">
@@ -510,15 +679,6 @@ export default function ImportExportPage({ onNavigate }: Props) {
               </div>
             </div>
 
-            <div className="step-footer-actions">
-              <button className="btn btn-secondary" onClick={() => setStep(2)} type="button">
-                Back
-              </button>
-              <button className="btn btn-primary" onClick={handleConfirmImport} type="button">
-                <CheckCircle2 size={16} />
-                <span>Confirm & Import 2,480 Records</span>
-              </button>
-            </div>
           </div>
           )
         )}
@@ -575,6 +735,20 @@ export default function ImportExportPage({ onNavigate }: Props) {
         )}
       </section>
       </div>
+
+      {step === 2 && (
+        <ImportStepActionFooter onClick={handleStartValidation} className="import-page-action-footer">
+          <span>Run Validation & Scan</span>
+          <ArrowRight size={16} />
+        </ImportStepActionFooter>
+      )}
+
+      {step === 3 && !isValidating && !validationPaused && (
+        <ImportStepActionFooter onClick={handleConfirmImport} className="import-page-action-footer">
+          <CheckCircle2 size={16} />
+          <span>Confirm & Import 2,480 Records</span>
+        </ImportStepActionFooter>
+      )}
 
       {step === 1 && (
         <div className={`upload-continue-wrap ${showFileInputError ? "has-error" : ""}`}>
