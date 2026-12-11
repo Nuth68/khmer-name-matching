@@ -1,6 +1,7 @@
 -- Identity record database design — T293 / T305
 -- Target: PostgreSQL 15+
--- Status: reviewed design ready for approval; NO migration has been applied.
+-- Status: applied as versioned migrations in backend/migrations/ (M001-M003);
+--         M004/M005 remain deferred. This file remains the design reference.
 --
 -- Apply in order:
 --   M001_core_identity.sql        (active below)

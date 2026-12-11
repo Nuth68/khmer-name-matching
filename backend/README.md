@@ -31,6 +31,24 @@
 $ npm install
 ```
 
+## Local database (identity records)
+
+The identity-record schema (T293/T305) is applied with versioned PostgreSQL
+migrations:
+
+```bash
+$ cp .env.example .env   # fill in local-only connection values
+$ npm run db:migrate     # applies M001-M003, recorded in schema_migrations
+$ npm run db:seed:demo   # optional fictional fixture for verification
+$ npm run db:acceptance  # disposable DB: migrations + seed + constraint checks
+```
+
+Full startup, environment-variable, migration and backup/restore instructions
+are in [`../docs/database/postgresql-setup.md`](../docs/database/postgresql-setup.md).
+Run `npm run db:backup-restore:test` to repeat the dump/restore count check.
+W4-03 acceptance evidence is in
+[`../docs/database/w4-03-acceptance-evidence.md`](../docs/database/w4-03-acceptance-evidence.md).
+
 ## Compile and run the project
 
 ```bash
