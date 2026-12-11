@@ -162,7 +162,9 @@ function App() {
           }
           onClearDetail={handleBackToDuplicates}
         />
-        <main className="content">{content}</main>
+        <main className={`content ${active === "Import & Export" ? "content-wide" : ""}`}>
+          {content}
+        </main>
       </div>
     </div>
   );

@@ -1,24 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Database,
   Download,
+  FilePlus2,
   FileSpreadsheet,
-  FileText,
-  Filter,
-  History,
-  MoreHorizontal,
+  MoreVertical,
   Plus,
   RefreshCw,
-  Search,
   ShieldCheck,
-  Sparkles,
+  Trash2,
   UploadCloud,
   Users,
   X,
@@ -29,74 +24,71 @@ type Props = {
   onNavigate?: (route: string) => void;
 };
 
-type ImportHistoryItem = {
-  id: string;
-  filename: string;
-  records: number;
-  validRecords: number;
-  duplicates: number;
-  date: string;
-  status: "Completed" | "Issues found" | "Processing";
-  operator: string;
-  size: string;
-};
+function LaptopVerificationAnimation({ label }: { label: string }) {
+  return (
+    <div className="upload-processing-state" role="status" aria-label={label} aria-live="polite">
+      <div className="upload-laptop-sprite" aria-hidden="true" />
+    </div>
+  );
+}
 
-const initialHistory: ImportHistoryItem[] = [
-  {
-    id: "IMP-8491",
-    filename: "citizen_registry_may.csv",
-    records: 2480,
-    validRecords: 2468,
-    duplicates: 12,
-    date: "22 May 2025, 10:45 AM",
-    status: "Completed",
-    operator: "Chenda Sok",
-    size: "1.8 MB",
-  },
-  {
-    id: "IMP-8490",
-    filename: "province_updates.xlsx",
-    records: 814,
-    validRecords: 810,
-    duplicates: 4,
-    date: "18 May 2025, 03:20 PM",
-    status: "Completed",
-    operator: "Dara Vann",
-    size: "640 KB",
-  },
-  {
-    id: "IMP-8489",
-    filename: "manual_review.json",
-    records: 126,
-    validRecords: 112,
-    duplicates: 14,
-    date: "12 May 2025, 09:15 AM",
-    status: "Issues found",
-    operator: "Sreypich Ly",
-    size: "95 KB",
-  },
-  {
-    id: "IMP-8488",
-    filename: "civil_status_q1.csv",
-    records: 5200,
-    validRecords: 5188,
-    duplicates: 12,
-    date: "04 May 2025, 04:30 PM",
-    status: "Completed",
-    operator: "Chenda Sok",
-    size: "3.9 MB",
-  },
-];
+function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel: () => void }) {
+  return (
+    <div className="upload-processing-state" aria-label="Uploading your file">
+      <div className="upload-transfer-scene" aria-hidden="true">
+        <svg className="upload-scene-folder" viewBox="0 0 512 512" fill="none">
+          <path d="M74 99h130l59 67h171a48 48 0 0 1 48 48v68H62V147a48 48 0 0 1 12-48Z" fill="#f59e0b" stroke="#101827" strokeWidth="22" strokeLinejoin="round" />
+          <path d="M124 183h295c38 0 61 36 49 72l-57 165c-8 23-28 37-52 37H88c-35 0-57-34-46-67l51-171c7-23 16-36 31-36Z" fill="#fcd34d" stroke="#101827" strokeWidth="22" strokeLinejoin="round" />
+        </svg>
+        <div className="upload-transfer-track">
+          <span className="upload-transfer-line" />
+          <div className="upload-running-sprite" />
+        </div>
+        <svg className="upload-scene-cloud" viewBox="0 0 512 512" fill="none">
+          <path d="M130 387h267a87 87 0 0 0 23-171 126 126 0 0 0-231-39 103 103 0 0 0-59 210Z" stroke="#1689df" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+      <div className="upload-progress-status">
+        <div className="upload-progress-heading">
+          <span>Uploading file</span>
+          <strong>{progress}%</strong>
+        </div>
+        <div
+          className="upload-progress-track"
+          role="progressbar"
+          aria-label="File upload progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
+          <span style={{ width: `${progress}%` }} />
+        </div>
+        <button className="upload-cancel-button" onClick={onCancel} type="button">
+          Cancel upload
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function ImportExportPage({ onNavigate }: Props) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [selectedFile, setSelectedFile] = useState<{
+  const [selectedFiles, setSelectedFiles] = useState<Array<{
+    id: string;
     name: string;
     size: string;
     records: number;
-  } | null>(null);
-  const [history, setHistory] = useState<ImportHistoryItem[]>(initialHistory);
+  }>>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const uploadTimeoutRef = useRef<number | null>(null);
+  const uploadProgressIntervalRef = useRef<number | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  const [showFileInputError, setShowFileInputError] = useState(false);
+  const selectedFile = selectedFiles[0] ?? null;
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showFileActions, setShowFileActions] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<"csv" | "xlsx" | "json">("csv");
   const [exportScope, setExportScope] = useState<"all" | "verified" | "review">("all");
@@ -106,29 +98,65 @@ export default function ImportExportPage({ onNavigate }: Props) {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleSelectSample = () => {
-    setSelectedFile({
-      name: "cambodia_civil_registry_sample_2025.csv",
-      size: "1.9 MB",
-      records: 2480,
-    });
-    showToast("Loaded sample dataset: 2,480 citizen records");
+  const cancelUpload = () => {
+    if (uploadTimeoutRef.current !== null) window.clearTimeout(uploadTimeoutRef.current);
+    if (uploadProgressIntervalRef.current !== null) window.clearInterval(uploadProgressIntervalRef.current);
+    uploadTimeoutRef.current = null;
+    uploadProgressIntervalRef.current = null;
+    setIsUploading(false);
+    setUploadProgress(0);
   };
 
-  const downloadTemplate = () => {
-    const csvContent =
-      "full_name_kh,full_name_en,id_card_no,birth_date,gender,phone,province\n" +
-      "សុខ ដារ៉ា,Sok Dara,091842761,1992-03-12,Male,+855 12 345 678,Phnom Penh\n" +
-      "ចាន់ សុភា,Chan Sophea,N1429810,1988-11-04,Female,+855 96 782 104,Battambang\n" +
-      "លី ស្រីពេជ្រ,Ly Sreypich,CR-88214,1995-07-21,Female,+855 10 443 821,Siem Reap\n";
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "k-id-import-template.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-    showToast("CSV Template downloaded.");
+  useEffect(() => () => {
+    if (uploadTimeoutRef.current !== null) window.clearTimeout(uploadTimeoutRef.current);
+    if (uploadProgressIntervalRef.current !== null) window.clearInterval(uploadProgressIntervalRef.current);
+  }, []);
+
+  const handleFileSelection = (files: File[], updateId?: string) => {
+    if (!files.length) return;
+    if (uploadTimeoutRef.current !== null) window.clearTimeout(uploadTimeoutRef.current);
+    if (uploadProgressIntervalRef.current !== null) window.clearInterval(uploadProgressIntervalRef.current);
+    const selected = files.map((file, index) => ({
+      id: updateId && index === 0 ? updateId : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
+      name: file.name,
+      size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+      records: 2480,
+    }));
+    setShowFileInputError(false);
+    setIsUploading(true);
+    setUploadProgress(0);
+    setShowFileActions(null);
+    const startedAt = Date.now();
+    uploadProgressIntervalRef.current = window.setInterval(() => {
+      setUploadProgress(Math.min(99, Math.floor(((Date.now() - startedAt) / 2800) * 100)));
+    }, 50);
+    uploadTimeoutRef.current = window.setTimeout(() => {
+      if (uploadProgressIntervalRef.current !== null) window.clearInterval(uploadProgressIntervalRef.current);
+      uploadProgressIntervalRef.current = null;
+      setUploadProgress(100);
+      setSelectedFiles((current) => {
+        const next = [...current];
+        selected.forEach((item, index) => {
+          if (updateId && index === 0) {
+            const existingIndex = next.findIndex((existing) => existing.id === updateId);
+            if (existingIndex >= 0) next[existingIndex] = item;
+            else next.push(item);
+          } else {
+            next.push(item);
+          }
+        });
+        return next;
+      });
+      setIsUploading(false);
+      uploadTimeoutRef.current = null;
+      showToast(selected.length === 1 ? `Selected ${selected[0].name}` : `Selected ${selected.length} files`);
+    }, 2800);
+  };
+
+  const handleStartValidation = () => {
+    setStep(3);
+    setIsValidating(true);
+    window.setTimeout(() => setIsValidating(false), 3000);
   };
 
   const handleExecuteExport = () => {
@@ -139,35 +167,20 @@ export default function ImportExportPage({ onNavigate }: Props) {
 
   const handleConfirmImport = () => {
     if (!selectedFile) return;
-    const newEntry: ImportHistoryItem = {
-      id: `IMP-${Math.floor(1000 + Math.random() * 9000)}`,
-      filename: selectedFile.name,
-      records: selectedFile.records,
-      validRecords: selectedFile.records - 12,
-      duplicates: 12,
-      date: "Just now",
-      status: "Completed",
-      operator: "Chenda Sok",
-      size: selectedFile.size,
-    };
-    setHistory([newEntry, ...history]);
     setStep(4);
-    showToast(`Successfully imported ${selectedFile.records.toLocaleString()} records!`);
+    const totalRecords = selectedFiles.reduce((total, file) => total + file.records, 0);
+    showToast(`Successfully imported ${totalRecords.toLocaleString()} records!`);
   };
 
   return (
-    <div className="import-page-container">
+    <div className={`import-page-container ${step === 1 ? "import-page-container-upload" : ""}`}>
       {/* Page Header */}
       <div className="page-header">
-        <div>
-          <h1>Import Data</h1>
+        <div className="import-page-heading">
+          <h1>Import &amp; Export</h1>
         </div>
 
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={downloadTemplate} type="button">
-            <FileSpreadsheet size={16} />
-            <span>Download template (.CSV)</span>
-          </button>
           <button
             className="btn btn-primary"
             onClick={() => setShowExportModal(true)}
@@ -179,69 +192,15 @@ export default function ImportExportPage({ onNavigate }: Props) {
         </div>
       </div>
 
-      {/* KPI Overview Cards */}
-      <div className="import-stats-grid">
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Total Processed Records</span>
-            <div className="stat-icon-wrap primary">
-              <Database size={16} />
-            </div>
-          </div>
-          <strong>142,850</strong>
-          <small className="stat-foot-note positive">
-            <CheckCircle2 size={12} /> Across 28 import batches
-          </small>
-        </article>
-
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Validation Success Rate</span>
-            <div className="stat-icon-wrap success">
-              <ShieldCheck size={16} />
-            </div>
-          </div>
-          <strong>99.4%</strong>
-          <small className="stat-foot-note positive">
-            <span>2,468 / 2,480 valid rows</span>
-          </small>
-        </article>
-
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Duplicates Flagged</span>
-            <div className="stat-icon-wrap warning">
-              <Zap size={16} />
-            </div>
-          </div>
-          <strong>1,284</strong>
-          <small className="stat-foot-note">
-            <span>Routed to manual review</span>
-          </small>
-        </article>
-
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Supported Schemas</span>
-            <div className="stat-icon-wrap info">
-              <FileText size={16} />
-            </div>
-          </div>
-          <strong>CSV, XLSX, JSON</strong>
-          <small className="stat-foot-note">
-            <span>Automatic column mapping</span>
-          </small>
-        </article>
-      </div>
-
+      <div className={`import-wizard-shell ${step === 1 ? "import-wizard-shell-upload" : ""}`}>
       {/* Modern Stepper Bar */}
       <div className="card import-stepper-card">
         <div className="import-stepper">
           {[
-            { num: 1, label: "Upload File", desc: "Select source dataset" },
-            { num: 2, label: "Map Columns", desc: "Align schema fields" },
-            { num: 3, label: "Validate & Scan", desc: "Check duplicates & errors" },
-            { num: 4, label: "Import Complete", desc: "Indexed into database" },
+            { num: 1, label: "Upload File", icon: UploadCloud },
+            { num: 2, label: "Map Columns", icon: FileSpreadsheet },
+            { num: 3, label: "Validate & Scan", icon: ShieldCheck },
+            { num: 4, label: "Import Complete", icon: Database },
           ].map((st) => {
             const isDone = step > st.num;
             const isCurrent = step === st.num;
@@ -255,12 +214,12 @@ export default function ImportExportPage({ onNavigate }: Props) {
                   }
                 }}
               >
-                <div className="step-circle">
-                  {isDone ? <Check size={14} strokeWidth={2.5} /> : st.num}
+                <div className="step-circle" aria-label={`Step ${st.num}: ${st.label}`}>
+                  {isDone ? <Check size={25} strokeWidth={2.5} /> : <st.icon size={26} strokeWidth={1.8} />}
+                  <span className="step-number-badge">{st.num}</span>
                 </div>
                 <div className="step-label-box">
                   <strong>{st.label}</strong>
-                  <span>{st.desc}</span>
                 </div>
               </div>
             );
@@ -269,85 +228,118 @@ export default function ImportExportPage({ onNavigate }: Props) {
       </div>
 
       {/* Main Interactive Workspace Card */}
-      <section className="card import-workspace-card">
+      <section className={`card import-workspace-card ${step === 1 ? "import-workspace-card-upload" : ""}`}>
         {/* Step 1: Upload Dropzone */}
         {step === 1 && (
-          <div className="step-content">
-            {!selectedFile ? (
-              <div className="upload-dropzone">
-                <div className="dropzone-icon">
-                  <UploadCloud size={38} />
-                </div>
-                <h3>Upload identity records dataset</h3>
-                <p>Drag and drop your spreadsheet file here, or browse files on your computer.</p>
-
-                <div className="dropzone-actions">
-                  <label className="btn btn-primary dropzone-browse-label">
-                    <UploadCloud size={16} />
-                    <span>Browse files</span>
-                    <input
-                      type="file"
-                      accept=".csv,.xlsx,.xls,.json"
-                      style={{ display: "none" }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          setSelectedFile({
-                            name: file.name,
-                            size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-                            records: 2480,
-                          });
-                          showToast(`Selected ${file.name}`);
-                        }
-                      }}
-                    />
-                  </label>
-
-                  <button className="btn btn-secondary" onClick={handleSelectSample} type="button">
-                    <Sparkles size={16} />
-                    <span>Try with sample dataset (2,480 records)</span>
-                  </button>
-                </div>
-
-                <div className="dropzone-footer">
-                  <span className="format-badge">.CSV</span>
-                  <span className="format-badge">.XLSX</span>
-                  <span className="format-badge">.JSON</span>
-                  <span className="format-limit">Max file size: 100 MB</span>
-                </div>
+          isUploading ? (
+            <UploadRunAnimation progress={uploadProgress} onCancel={cancelUpload} />
+          ) : (
+          <div className="step-content import-upload-layout">
+            <section className="upload-panel upload-panel-source" aria-label="Choose a file">
+              <div
+                className={`upload-dropzone upload-dropzone-compact ${selectedFile ? "has-selected-file" : ""}`}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  handleFileSelection(Array.from(event.dataTransfer.files));
+                }}
+              >
+                {selectedFile ? (
+                  <div className="upload-file-list" aria-label="Selected files">
+                    {selectedFiles.map((file) => (
+                      <article className="upload-file-item" key={file.id}>
+                        <div className="upload-file-icon">
+                          <FileSpreadsheet size={25} />
+                          <span>{file.name.split(".").pop()?.toUpperCase() || "FILE"}</span>
+                        </div>
+                        <strong title={file.name}>{file.name}</strong>
+                        <span className="upload-file-size">{file.size}</span>
+                        <button
+                          className="upload-file-menu-trigger"
+                          aria-label={`Actions for ${file.name}`}
+                          aria-expanded={showFileActions === file.id}
+                          onClick={() => setShowFileActions((open) => open === file.id ? null : file.id)}
+                          type="button"
+                        >
+                          <MoreVertical size={18} />
+                        </button>
+                        {showFileActions === file.id && (
+                          <div className="upload-file-actions">
+                            <label className="upload-file-action" title="Update file">
+                              <RefreshCw size={13} />
+                              <span>Update</span>
+                              <input
+                                type="file"
+                                accept=".csv,.xlsx,.xls,.json"
+                                style={{ display: "none" }}
+                                onChange={(event) => {
+                                  const replacement = event.target.files?.[0];
+                                  if (replacement) handleFileSelection([replacement], file.id);
+                                  setShowFileActions(false);
+                                  event.target.value = "";
+                                }}
+                              />
+                            </label>
+                            <button
+                              className="upload-file-action delete"
+                              onClick={() => {
+                                setSelectedFiles((current) => current.filter((item) => item.id !== file.id));
+                                setShowFileActions(false);
+                              }}
+                              title="Delete file"
+                              type="button"
+                            >
+                              <Trash2 size={13} />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                    <label className="upload-file-add" title="Upload another file">
+                      <FilePlus2 size={36} />
+                      <span>Upload file</span>
+                      <input
+                        type="file"
+                        accept=".csv,.xlsx,.xls,.json"
+                        multiple
+                        style={{ display: "none" }}
+                        onChange={(event) => {
+                          handleFileSelection(Array.from(event.target.files ?? []));
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <>
+                    <div className="dropzone-icon">
+                      <UploadCloud size={30} />
+                    </div>
+                    <h4>Drag files to upload</h4>
+                    <span className="upload-or">or</span>
+                    <label className="btn btn-primary dropzone-browse-label">
+                      <UploadCloud size={16} />
+                      <span>Browse file</span>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".csv,.xlsx,.xls,.json"
+                        multiple
+                        style={{ display: "none" }}
+                        onChange={(event) => {
+                          handleFileSelection(Array.from(event.target.files ?? []));
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
               </div>
-            ) : (
-              <div className="file-ready-box">
-                <div className="file-card-preview">
-                  <div className="file-icon-box">
-                    <FileSpreadsheet size={32} />
-                  </div>
-                  <div className="file-info-col">
-                    <strong>{selectedFile.name}</strong>
-                    <span>
-                      {selectedFile.size} · {selectedFile.records.toLocaleString()} detected records
-                    </span>
-                    <span className="badge-ready">
-                      <CheckCircle2 size={13} /> Schema detected successfully
-                    </span>
-                  </div>
-                  <div className="file-actions-col">
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setSelectedFile(null)}
-                      type="button"
-                    >
-                      Change file
-                    </button>
-                    <button className="btn btn-primary" onClick={() => setStep(2)} type="button">
-                      <span>Proceed to column mapping</span>
-                      <ArrowRight size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+
+            </section>
           </div>
+          )
         )}
 
         {/* Step 2: Column Mapping */}
@@ -418,7 +410,7 @@ export default function ImportExportPage({ onNavigate }: Props) {
               <button className="btn btn-secondary" onClick={() => setStep(1)} type="button">
                 Back
               </button>
-              <button className="btn btn-primary" onClick={() => setStep(3)} type="button">
+              <button className="btn btn-primary" onClick={handleStartValidation} type="button">
                 <span>Run Validation & Scan</span>
                 <ArrowRight size={16} />
               </button>
@@ -428,6 +420,9 @@ export default function ImportExportPage({ onNavigate }: Props) {
 
         {/* Step 3: Validation & Duplicates */}
         {step === 3 && (
+          isValidating ? (
+            <LaptopVerificationAnimation label="Searching and verifying your file" />
+          ) : (
           <div className="step-content">
             <div className="step-head-banner">
               <div>
@@ -525,6 +520,7 @@ export default function ImportExportPage({ onNavigate }: Props) {
               </button>
             </div>
           </div>
+          )
         )}
 
         {/* Step 4: Import Complete */}
@@ -566,7 +562,7 @@ export default function ImportExportPage({ onNavigate }: Props) {
               <button
                 className="btn btn-secondary"
                 onClick={() => {
-                  setSelectedFile(null);
+                  setSelectedFiles([]);
                   setStep(1);
                 }}
                 type="button"
@@ -578,75 +574,29 @@ export default function ImportExportPage({ onNavigate }: Props) {
           </div>
         )}
       </section>
+      </div>
 
-      {/* Recent Imports History Section */}
-      <section className="card import-history-card">
-        <div className="history-head-row">
-          <div>
-            <h3>Recent Imports History</h3>
-            <p>Audit trail of all dataset imports processed by your organization</p>
-          </div>
-          <span className="badge-count">{history.length} batches</span>
+      {step === 1 && (
+        <div className={`upload-continue-wrap ${showFileInputError ? "has-error" : ""}`}>
+          {showFileInputError && (
+            <div className="upload-input-error" role="alert">
+              <AlertCircle size={17} />
+              <span>Please input a file before continuing.</span>
+            </div>
+          )}
+          <button
+            className={`btn upload-continue-button ${selectedFile ? "is-ready" : ""}`}
+            onClick={() => {
+              if (selectedFile) setStep(2);
+              else setShowFileInputError(true);
+            }}
+            type="button"
+          >
+            <span>Continue</span>
+            <ArrowRight size={18} />
+          </button>
         </div>
-
-        <div className="table-scroll">
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>File Name</th>
-                <th>Records Processed</th>
-                <th>Validation Ratio</th>
-                <th>Processed At</th>
-                <th>Operator</th>
-                <th>Status</th>
-                <th style={{ width: 40 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <div className="file-name-cell">
-                      <FileSpreadsheet size={17} className="file-icon" />
-                      <div>
-                        <strong>{item.filename}</strong>
-                        <span>
-                          {item.size} · {item.id}
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <strong>{item.records.toLocaleString()}</strong> rows
-                  </td>
-                  <td>
-                    <span className="valid-ratio-pill">
-                      {Math.round((item.validRecords / item.records) * 100)}% valid
-                    </span>
-                  </td>
-                  <td className="text-muted">{item.date}</td>
-                  <td className="text-muted">{item.operator}</td>
-                  <td>
-                    <span
-                      className={`status-pill ${
-                        item.status === "Completed" ? "pill-completed" : "pill-issues"
-                      }`}
-                    >
-                      <i className="status-dot" />
-                      <span>{item.status}</span>
-                    </span>
-                  </td>
-                  <td>
-                    <button className="row-action-btn" title="More options" type="button">
-                      <MoreHorizontal size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      )}
 
       {/* Export Modal */}
       {showExportModal && (
