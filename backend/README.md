@@ -31,6 +31,50 @@
 $ npm install
 ```
 
+## Local database (identity records)
+
+The identity-record schema (T293/T305) is applied with versioned PostgreSQL
+migrations:
+
+```bash
+$ cp .env.example .env   # fill in local-only connection values
+$ npm run db:migrate     # applies M001-M003, recorded in schema_migrations
+$ npm run db:seed:demo   # optional fictional fixture for verification
+$ npm run db:acceptance  # disposable DB: migrations + seed + constraint checks
+```
+
+Full startup, environment-variable, migration and backup/restore instructions
+are in [`../docs/database/postgresql-setup.md`](../docs/database/postgresql-setup.md).
+Run `npm run db:backup-restore:test` to repeat the dump/restore count check.
+W4-03 acceptance evidence is in
+[`../docs/database/w4-03-acceptance-evidence.md`](../docs/database/w4-03-acceptance-evidence.md).
+
+## Full-stack Docker environment
+
+The complete React + NestJS + PostgreSQL + FastAPI stack runs from the
+repository root:
+
+```bash
+cp .env.example .env   # set a local-only POSTGRES_PASSWORD
+docker compose up --build
+```
+
+Open <http://localhost:8080>. The one-shot `migrate` service applies
+`M001`-`M003` and loads the fictional fixture. See
+[`../docs/development/docker-compose.md`](../docs/development/docker-compose.md).
+
+## Integrated API surface
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Minimal liveness |
+| `GET` | `/api/v1/system/health` | PostgreSQL + FastAPI dependency health |
+| `POST` | `/api/v1/names/compare` | Validate and forward a comparison to FastAPI |
+| `GET` | `/api/v1/identities` | Read seeded identity records from PostgreSQL |
+
+React calls only NestJS; FastAPI and PostgreSQL stay internal. A completion that
+FastAPI cannot serve returns 502/503/504 instead of an invented score.
+
 ## Compile and run the project
 
 ```bash

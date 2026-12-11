@@ -1,0 +1,162 @@
+import {
+  BadGatewayException,
+  BadRequestException,
+  GatewayTimeoutException,
+  Injectable,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { NlpConfig, readNlpConfig } from './nlp.config.js';
+
+export type NlpMethod = 'levenshtein' | 'dictionary-assisted' | 'hybrid-xgboost' | 'unavailable';
+
+export interface NlpRomanisationVariant {
+  latin: string;
+  kind: string;
+  note: string;
+}
+
+export interface NlpDictionaryEntry {
+  khmer: string;
+  variants: NlpRomanisationVariant[];
+}
+
+export interface NlpCompareResult {
+  score: number | null;
+  explanation: string;
+  distance: number | null;
+  maxLength: number | null;
+  method: NlpMethod;
+  matchedVariant: string | null;
+  variantType: string | null;
+  dictionaryEntry: NlpDictionaryEntry | null;
+}
+
+const NLP_METHODS: ReadonlySet<string> = new Set([
+  'levenshtein',
+  'dictionary-assisted',
+  'hybrid-xgboost',
+  'unavailable',
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isNullableInteger(value: unknown, minimum: number): boolean {
+  return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= minimum);
+}
+
+function isNullableString(value: unknown): boolean {
+  return value === null || typeof value === 'string';
+}
+
+function isCompareResult(value: unknown): value is NlpCompareResult {
+  return (
+    isRecord(value) &&
+    (value.score === null ||
+      (typeof value.score === 'number' &&
+        Number.isInteger(value.score) &&
+        value.score >= 0 &&
+        value.score <= 100)) &&
+    typeof value.explanation === 'string' &&
+    isNullableInteger(value.distance, 0) &&
+    isNullableInteger(value.maxLength, 0) &&
+    typeof value.method === 'string' &&
+    NLP_METHODS.has(value.method) &&
+    isNullableString(value.matchedVariant) &&
+    isNullableString(value.variantType) &&
+    (value.dictionaryEntry === null || isRecord(value.dictionaryEntry))
+  );
+}
+
+function upstreamMessage(body: unknown): string | undefined {
+  if (!isRecord(body)) {
+    return undefined;
+  }
+
+  if (typeof body.error === 'string' && body.error.trim()) {
+    return body.error;
+  }
+
+  if (typeof body.detail === 'string' && body.detail.trim()) {
+    return body.detail;
+  }
+
+  return undefined;
+}
+
+/**
+ * Client for the internal FastAPI name-similarity service.
+ *
+ * The service validates the upstream response shape instead of trusting it, and
+ * maps transport failures to gateway errors so the public API never invents a
+ * score when NLP is unavailable.
+ */
+@Injectable()
+export class NlpService {
+  private readonly config: NlpConfig;
+
+  constructor() {
+    this.config = readNlpConfig();
+  }
+
+  async compare(firstName: string, secondName: string): Promise<NlpCompareResult> {
+    const response = await this.request('/api/v1/names/compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ firstName, secondName }),
+    });
+
+    let body: unknown;
+
+    try {
+      body = await response.json();
+    } catch {
+      throw new BadGatewayException('The NLP service returned an invalid response.');
+    }
+
+    if (!response.ok) {
+      const message = upstreamMessage(body) ?? `The NLP service failed (${response.status}).`;
+
+      if (response.status === 413) {
+        throw new PayloadTooLargeException(message);
+      }
+
+      if (response.status >= 400 && response.status < 500) {
+        throw new BadRequestException(message);
+      }
+
+      throw new BadGatewayException(message);
+    }
+
+    if (!isCompareResult(body)) {
+      throw new BadGatewayException('The NLP service response has an unexpected format.');
+    }
+
+    return body;
+  }
+
+  async health(): Promise<void> {
+    const response = await this.request('/api/health', { method: 'GET' });
+
+    if (!response.ok) {
+      throw new ServiceUnavailableException('The NLP service health check failed.');
+    }
+  }
+
+  private async request(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(`${this.config.baseUrl}${path}`, {
+        ...init,
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+      });
+    } catch (error) {
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        throw new GatewayTimeoutException('The NLP service did not respond in time.');
+      }
+
+      throw new ServiceUnavailableException('The NLP service is unavailable.');
+    }
+  }
+}

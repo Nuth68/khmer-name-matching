@@ -20,7 +20,7 @@ export interface NameSimilarityResult {
   explanation: string;
   distance: number | null;
   maxLength: number | null;
-  method: "levenshtein" | "dictionary-assisted" | "unavailable";
+  method: "levenshtein" | "dictionary-assisted" | "hybrid-xgboost" | "unavailable";
   matchedVariant: string | null;
   variantType: RomanisationVariantKind | null;
   dictionaryEntry: RomanisationDictionaryEntry | null;
@@ -74,6 +74,7 @@ function isNameSimilarityResult(
         value.maxLength >= 0)) &&
     (value.method === "levenshtein" ||
       value.method === "dictionary-assisted" ||
+      value.method === "hybrid-xgboost" ||
       value.method === "unavailable") &&
     (value.matchedVariant === null ||
       typeof value.matchedVariant === "string") &&
@@ -92,7 +93,8 @@ export async function compareNames(
   secondName: string,
   signal?: AbortSignal,
 ): Promise<NameSimilarityResult> {
-  const response = await fetch("/api/compare", {
+  // Always go through NestJS (public API); NestJS forwards to FastAPI.
+  const response = await fetch("/api/v1/names/compare", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ firstName, secondName }),

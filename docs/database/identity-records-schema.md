@@ -2,7 +2,8 @@
 
 **Project:** K-ID (Khmer Intelligent Identity Resolution Platform)  
 **Target database:** PostgreSQL 15+  
-**Status:** Reviewed design ready for approval; **no migration has been applied**.  
+**Status:** Reviewed design; `M001`–`M003` implemented as versioned migrations in `backend/migrations/` and applied locally on 2026-12-11. `M004`/`M005` remain deferred.
+
 **Source tasks:** T21 initial sketch, T293 carry-over sketch, T305 reviewed design.  
 **Related inputs:** `docs/reports/WEEK_1_REVIEW.md` (T41), `docs/security/SECURITY_REQUIREMENTS.md` (T6), `data/schema/pairwise_schema.json`, `matching-algorithm/schemas.py`, `web/src/types/identity.ts`.
 
@@ -300,6 +301,41 @@ Deferred fields that would be **restricted/highly sensitive** if added later: `d
 
 Recommended release: apply **M001 → M002 → M003 in order, in one deployment window**. M004/M005 are not part of the initial persistence build.
 
+### Implementation record (2026-12-11)
+
+| Migration | Implemented file | Runner |
+|---|---|---|
+| `M001_core_identity.sql` | `backend/migrations/M001_core_identity.sql` | `npm run db:migrate` |
+| `M002_comparison_evidence.sql` | `backend/migrations/M002_comparison_evidence.sql` | `npm run db:migrate` |
+| `M003_review_workflow.sql` | `backend/migrations/M003_review_workflow.sql` | `npm run db:migrate` |
+
+The SQL bodies are copied from this design without changing constraint or index
+names. The runner records each version in `schema_migrations` with a SHA-256
+checksum, applies files in numeric order and runs each file in its own
+transaction. Setup, environment variables, fictional fixture and backup/restore
+instructions are in [`postgresql-setup.md`](./postgresql-setup.md); the captured
+dump/restore run is in
+[`backup-restore-evidence.md`](./backup-restore-evidence.md). M004/M005 remain
+deferred.
+
+### W4-03 gap-closing acceptance (2026-12-11)
+
+W4-03 verified the implemented schema against its acceptance criteria on a
+disposable clean database. No table, constraint or index name changed. The added
+harness is `backend/scripts/database-acceptance.sh` plus
+`backend/scripts/verify-database.sql`, run with `npm run db:acceptance`. It
+proves 8 tables, 15 foreign keys, 39 `CHECK` constraints, 6 unique constraints,
+30 indexes and 3 `updated_at` triggers, rejects 29 invalid-data cases with the
+expected SQLSTATE, verifies the record → candidate → decision cascades and the
+reviewer `RESTRICT` rule, asserts the fictional seed counts, and queries the
+schema through the NestJS `PG_POOL` provider. Captured output is in
+[`w4-03-acceptance-evidence.md`](./w4-03-acceptance-evidence.md).
+
+Audit logging and any dedicated audit-log table remain W6 work under T365. The
+current database stores the review audit fields and the append-only decision
+shape; a mutation-blocking trigger was not added because it would be new
+behaviour outside the approved `M001`–`M003` DDL.
+
 ### Approval record
 
 | Approver role | Name | Decision | Date |
@@ -308,7 +344,10 @@ Recommended release: apply **M001 → M002 → M003 in order, in one deployment 
 | Security owner (T6) |  | ☐ Approve field classification / ☐ Changes requested |  |
 | Project manager |  | ☐ Approve migration sequence / ☐ Changes requested |  |
 
-Implementation note: the SQL file uses plain PostgreSQL DDL. If the team selects a migration tool (Prisma/TypeORM/Drizzle/Alembic), translate these three migrations without changing the constraints or index names.
+Implementation note: the SQL file uses plain PostgreSQL DDL. The applied
+migrations keep that DDL verbatim and are executed by the versioned runner in
+`backend/src/database/migrate.ts`; a different migration tool can replace the
+runner without changing the constraints or index names.
 
 ## 10. T305 open items before implementation
 
@@ -316,4 +355,4 @@ Implementation note: the SQL file uses plain PostgreSQL DDL. If the team selects
 2. Confirm the auth provider mapping for `app_users`; this table is a minimal FK stub, not a full user-management design.
 3. Define retention periods and deletion/backup behavior for `name_comparison_results` and `identity_review_decisions` (PR-07).
 4. Confirm encryption at rest and least-privilege database roles (PR-05/SR-11) before any real records are loaded.
-5. Agree the migration tool and record the approval in section 9 before building persistence.
+5. ~~Agree the migration tool and record the approval in section 9 before building persistence.~~ Resolved for the prototype: plain versioned SQL migrations run by `backend/src/database/migrate.ts`; formal sign-off remains open.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Eraser,
@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { ProgressBarHalfCircle } from "@/components/base/progress-indicators/progress-circles";
 import PageHeader from "../../components/common/PageHeader";
+import { compareNames as compareNamesWithApi } from "../../utils/nameSimilarity";
 
 export type ScriptType = "Khmer" | "Latin" | "Mixed" | "Unknown";
 type DetectionValue = "Detected" | "Not detected" | "Possible" | "Not evaluated";
@@ -489,13 +490,19 @@ export default function NameComparisonPage() {
     compareNames("សុខ ដារ៉ា", "Sokh Dara"),
   );
   const [swapAnimationKey, setSwapAnimationKey] = useState(0);
+  const [apiState, setApiState] = useState<"idle" | "loading" | "error">("idle");
+  const [apiError, setApiError] = useState<string | null>(null);
+  const requestId = useRef(0);
 
   const scriptA = useMemo(() => detectScriptType(nameA), [nameA]);
   const scriptB = useMemo(() => detectScriptType(nameB), [nameB]);
   const canCompare = Boolean(nameA.trim() && nameB.trim());
 
   const markChanged = () => {
+    requestId.current += 1;
     setResult(null);
+    setApiState("idle");
+    setApiError(null);
   };
 
   const updateNameA = (value: string) => {
@@ -508,22 +515,57 @@ export default function NameComparisonPage() {
     markChanged();
   };
 
-  const handleCompare = () => {
+  const handleCompare = async () => {
     if (!canCompare) return;
-    setResult(compareNames(nameA, nameB));
+
+    const currentRequest = requestId.current + 1;
+    requestId.current = currentRequest;
+    const localResult = compareNames(nameA, nameB);
+    setResult(localResult);
+    setApiState("loading");
+    setApiError(null);
+
+    try {
+      const remote = await compareNamesWithApi(nameA, nameB);
+      if (requestId.current !== currentRequest) return;
+
+      setResult((current) => {
+        if (!current) return current;
+        const score = remote.score ?? current.score;
+        return {
+          ...current,
+          score,
+          status: similarityStatus(score),
+          explanation: remote.explanation || current.explanation,
+        };
+      });
+      setApiState("idle");
+    } catch (error) {
+      if (requestId.current !== currentRequest) return;
+      setApiState("error");
+      setApiError(
+        error instanceof Error ? error.message : "The comparison service is unavailable.",
+      );
+    }
   };
 
   const handleSwap = () => {
+    requestId.current += 1;
     setNameA(nameB);
     setNameB(nameA);
     setResult(null);
+    setApiState("idle");
+    setApiError(null);
     setSwapAnimationKey((current) => current + 1);
   };
 
   const handleClear = () => {
+    requestId.current += 1;
     setNameA("");
     setNameB("");
     setResult(null);
+    setApiState("idle");
+    setApiError(null);
   };
 
   return (
@@ -589,13 +631,30 @@ export default function NameComparisonPage() {
         </div>
 
         <div className="ncv2-actions">
-          <button className="ncv2-btn is-primary" type="button" onClick={handleCompare} disabled={!canCompare}>
-            <GitCompareArrows size={17} aria-hidden="true" /> Compare Names
+          <button
+            className="ncv2-btn is-primary"
+            type="button"
+            onClick={() => void handleCompare()}
+            disabled={!canCompare || apiState === "loading"}
+          >
+            <GitCompareArrows size={17} aria-hidden="true" />
+            {apiState === "loading" ? "Comparing…" : "Compare Names"}
           </button>
           <button className="ncv2-btn" type="button" onClick={handleClear} disabled={!nameA && !nameB}>
             <Eraser size={17} aria-hidden="true" /> Clear
           </button>
         </div>
+
+        {apiState === "error" && (
+          <p className="ncv2-api-status is-error" role="alert">
+            {apiError}
+          </p>
+        )}
+        {apiState === "loading" && (
+          <p className="ncv2-api-status" aria-live="polite">
+            Comparing through the matching API…
+          </p>
+        )}
 
         {!result ? (
           <div className="ncv2-empty-result ncv2-inline-empty-result" aria-live="polite">
