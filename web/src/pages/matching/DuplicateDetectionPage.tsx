@@ -496,13 +496,6 @@ export default function DuplicateDetectionPage({
         duplicateCase={selectedCase}
         requestedCaseId={reviewCaseId}
         onBack={onBackToList}
-        onCaseStatusChange={(status) => {
-          setCases((currentCases) =>
-            currentCases.map((duplicateCase) =>
-              duplicateCase.id === reviewCaseId ? { ...duplicateCase, status } : duplicateCase,
-            ),
-          );
-        }}
       />
     );
   }

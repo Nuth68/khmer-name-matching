@@ -1,20 +1,13 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 import {
   AlertCircle,
   ArrowLeft,
   Calendar,
   Check,
-  CheckCircle2,
-  CircleHelp,
   FileText,
   MapPin,
-  Merge,
   Phone,
-  ShieldCheck,
-  UserCheck,
   UserRound,
-  UserX,
 } from "lucide-react";
 import Button from "../../components/common/Button";
 import PageHeader from "../../components/common/PageHeader";
@@ -22,8 +15,6 @@ import type { DuplicateCase } from "./DuplicateDetectionPage";
 
 type Source = "a" | "b";
 type FieldStatus = "same" | "variant" | "conflict";
-type ReviewDecision = "same" | "different" | "unsure" | null;
-
 interface ReviewField {
   id: string;
   label: string;
@@ -39,7 +30,6 @@ type ReviewMergePageProps = {
   duplicateCase: DuplicateCase | null;
   requestedCaseId: string;
   onBack: () => void;
-  onCaseStatusChange: (status: DuplicateCase["status"]) => void;
 };
 
 const FIELD_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -49,12 +39,6 @@ const FIELD_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
   province: MapPin,
   document: FileText,
 };
-
-const DECISION_LABEL = {
-  same: "Same person",
-  different: "Different people",
-  unsure: "Unsure",
-} as const;
 
 function valuesMatch(first: string, second: string): boolean {
   return first.trim().toLocaleLowerCase() === second.trim().toLocaleLowerCase();
@@ -115,7 +99,6 @@ export default function ReviewMergePage({
   duplicateCase,
   requestedCaseId,
   onBack,
-  onCaseStatusChange,
 }: ReviewMergePageProps) {
   if (!duplicateCase) {
     return <MissingCase caseId={requestedCaseId} onBack={onBack} />;
@@ -124,8 +107,6 @@ export default function ReviewMergePage({
   return (
     <CaseReview
       duplicateCase={duplicateCase}
-      onBack={onBack}
-      onCaseStatusChange={onCaseStatusChange}
     />
   );
 }
@@ -155,29 +136,17 @@ function MissingCase({ caseId, onBack }: { caseId: string; onBack: () => void })
   );
 }
 
-function CaseReview({
-  duplicateCase,
-  onBack,
-  onCaseStatusChange,
-}: {
+function CaseReview({ duplicateCase }: {
   duplicateCase: DuplicateCase;
-  onBack: () => void;
-  onCaseStatusChange: (status: DuplicateCase["status"]) => void;
 }) {
   const fields = buildFields(duplicateCase);
-  const decisionFields = fields.filter((field) => field.status !== "same");
-  const [decision, setDecision] = useState<ReviewDecision>(null);
-  const [merged, setMerged] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
+  const selectableFields = fields.filter((field) => field.status !== "same");
   const [selections, setSelections] = useState<Record<string, Source | undefined>>(() =>
     Object.fromEntries(
-      decisionFields.map((field) => [field.id, field.status === "variant" ? "a" : undefined]),
+      selectableFields.map((field) => [field.id, field.status === "variant" ? "a" : undefined]),
     ),
   );
 
-  const pending = decisionFields.filter((field) => !selections[field.id]);
-  const canMerge = decision === "same" && confirmed && pending.length === 0 && !merged;
   const signals = [
     { label: "Name similarity", ok: duplicateCase.score >= 85 },
     { label: "Date of birth", ok: valuesMatch(duplicateCase.dobA, duplicateCase.dobB) },
@@ -187,11 +156,9 @@ function CaseReview({
 
   const chooseValue = (field: string, source: Source) => {
     setSelections((current) => ({ ...current, [field]: source }));
-    setMerged(false);
-    setSubmitted(false);
   };
 
-  const mergedValue = (field: ReviewField) => {
+  const selectedValue = (field: ReviewField) => {
     if (field.status === "same") return { value: field.a, khmer: field.khmerA };
     const source = selections[field.id];
     if (!source) return null;
@@ -200,55 +167,12 @@ function CaseReview({
       : { value: field.b, khmer: field.khmerB };
   };
 
-  const selectDecision = (nextDecision: Exclude<ReviewDecision, null>) => {
-    setDecision(nextDecision);
-    setMerged(false);
-    setSubmitted(false);
-    if (nextDecision !== "same") setConfirmed(false);
-  };
-
-  const handleMerge = () => {
-    setMerged(true);
-    onCaseStatusChange("Resolved");
-  };
-
-  const handleSaveDecision = () => {
-    if (!decision || decision === "same") return;
-    setSubmitted(true);
-    onCaseStatusChange(decision === "unsure" ? "In review" : "Resolved");
-  };
-
-  const blockedReason =
-    pending.length > 0
-      ? `Choose a value for ${pending.map((field) => field.label.toLowerCase()).join(", ")}.`
-      : !confirmed
-        ? "Confirm that both records belong to the same person."
-        : null;
-
   return (
     <div className="manual-review-page">
       <PageHeader
         title="Review duplicate pair"
-        description="Review the evidence, make an identity decision, and resolve conflicts before merging."
+        description="Review the evidence and compare conflicting record details."
       />
-
-      {(merged || submitted) && (
-        <div className="success-banner review-success" role="status">
-          <CheckCircle2 size={19} />
-          <div>
-            <strong>
-              {merged
-                ? "Records merged successfully"
-                : `Decision saved: ${decision ? DECISION_LABEL[decision] : "Review complete"}`}
-            </strong>
-            <span>
-              {merged
-                ? "The source records remain available in Identity History."
-                : "This prototype keeps the decision for the current review session."}
-            </span>
-          </div>
-        </div>
-      )}
 
       <div className="review-workspace">
         <section className="review-compare-card" aria-label="Record comparison">
@@ -286,7 +210,7 @@ function CaseReview({
           </div>
         </section>
 
-        <aside className="review-decision-panel" aria-label="Match summary and decision">
+        <aside className="review-summary-panel" aria-label="Match summary and selected values">
           <div className="review-panel-section">
             <span className="review-panel-label">Match confidence</span>
             <div className="review-score-line">
@@ -312,37 +236,10 @@ function CaseReview({
           </div>
 
           <div className="review-panel-section">
-            <span className="review-panel-label">Identity decision</span>
-            <div className="review-decision-options" role="radiogroup" aria-label="Identity decision">
-              <DecisionButton
-                selected={decision === "same"}
-                tone="same"
-                icon={<UserCheck size={17} />}
-                label="Same person"
-                onClick={() => selectDecision("same")}
-              />
-              <DecisionButton
-                selected={decision === "different"}
-                tone="different"
-                icon={<UserX size={17} />}
-                label="Different people"
-                onClick={() => selectDecision("different")}
-              />
-              <DecisionButton
-                selected={decision === "unsure"}
-                tone="unsure"
-                icon={<CircleHelp size={17} />}
-                label="Unsure"
-                onClick={() => selectDecision("unsure")}
-              />
-            </div>
-          </div>
-
-          <div className="review-panel-section">
             <span className="review-panel-label">Resolved record preview</span>
             <dl className="review-preview">
               {fields.map((field) => {
-                const result = mergedValue(field);
+                const result = selectedValue(field);
                 return (
                   <div key={field.id}>
                     <dt>{field.label}</dt>
@@ -355,41 +252,6 @@ function CaseReview({
             </dl>
           </div>
 
-          <div className="review-panel-section review-panel-actions">
-            {decision === "same" ? (
-              <>
-                <label className="review-confirm-check">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(event) => {
-                      setConfirmed(event.target.checked);
-                      setMerged(false);
-                    }}
-                  />
-                  <span>I confirm these records belong to the same person.</span>
-                </label>
-                <Button
-                  className="full-btn review-merge-button"
-                  onClick={handleMerge}
-                  disabled={!canMerge}
-                >
-                  <Merge size={16} /> Merge records
-                </Button>
-                {blockedReason && !merged && <p className="review-blocked">{blockedReason}</p>}
-              </>
-            ) : decision ? (
-              <Button className="full-btn" onClick={handleSaveDecision}>
-                <Check size={16} /> Save “{DECISION_LABEL[decision]}” decision
-              </Button>
-            ) : (
-              <p className="review-blocked">Choose an identity decision to continue.</p>
-            )}
-            <p className="review-preserve-note">
-              <ShieldCheck size={16} />
-              <span>Both source records are kept in the audit history.</span>
-            </p>
-          </div>
         </aside>
       </div>
     </div>
@@ -464,33 +326,6 @@ function ReviewFieldRow({
         </>
       )}
     </div>
-  );
-}
-
-function DecisionButton({
-  selected,
-  tone,
-  icon,
-  label,
-  onClick,
-}: {
-  selected: boolean;
-  tone: "same" | "different" | "unsure";
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      className={selected ? `is-selected is-${tone}` : ""}
-      onClick={onClick}
-    >
-      {icon}
-      <span>{label}</span>
-    </button>
   );
 }
 
