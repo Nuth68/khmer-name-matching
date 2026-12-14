@@ -18,6 +18,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Docker Desktop on Linux exposes its own socket; the default /var/run socket
+# can belong to root even when Desktop is running.
+if ! docker info >/dev/null 2>&1 && [[ -S "${HOME}/.docker/desktop/docker.sock" ]]; then
+  export DOCKER_HOST="unix://${HOME}/.docker/desktop/docker.sock"
+fi
+
 COMPOSE="${COMPOSE:-docker compose}"
 MARKER_REF="W4-02-PERSIST"
 MARKER_ORG="11111111-1111-4111-8111-111111111111"
@@ -48,7 +54,15 @@ cleanup_marker() {
     "DELETE FROM identity_records WHERE organization_id = '${MARKER_ORG}' AND external_ref = '${MARKER_REF}';" \
     >/dev/null 2>&1 || true
 }
-trap cleanup_marker EXIT
+
+NLP_STOPPED=0
+cleanup() {
+  cleanup_marker
+  if [[ "${NLP_STOPPED}" == "1" ]]; then
+    $COMPOSE start nlp >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
 
 wait_for_url() {
   local url="$1" label="$2"
@@ -125,15 +139,49 @@ assert_json "$(curl -fsS "${WEB_URL}/api/v1/identities")" \
 echo "== 5. Verify name comparison end-to-end"
 COMPARE_BODY='{"firstName":"សុខ ដារ៉ា","secondName":"Sokh Dara"}'
 assert_json "$(curl -fsS -X POST -H 'Content-Type: application/json' -d "${COMPARE_BODY}" "${WEB_URL}/api/v1/names/compare")" \
-  "data.score !== null && data.score >= 0 && data.score <= 100 && typeof data.explanation === 'string' && data.explanation.length > 0" \
-  "React -> NestJS -> FastAPI comparison returns a score"
+  "data.success === true && data.data.score !== null && data.data.score >= 0 && data.data.score <= 100 && data.data.confidenceLevel === null && data.data.comparisonType === 'khmer_latin' && typeof data.data.explanation === 'string' && data.data.explanation.length > 0 && data.data.details && typeof data.data.details === 'object'" \
+  "React -> NestJS -> FastAPI comparison returns the approved response shape"
 
+invalid_body="$(curl -sS -X POST -H 'Content-Type: application/json' -d '{"firstName":"","secondName":"B"}' "${WEB_URL}/api/v1/names/compare")"
 status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"firstName":"","secondName":"B"}' "${WEB_URL}/api/v1/names/compare")"
 if [[ "${status}" != "400" ]]; then
   echo "FAIL: empty name should return 400, got ${status}" >&2
   exit 1
 fi
-echo "PASS: invalid input is rejected by NestJS (HTTP 400)"
+assert_json "${invalid_body}" \
+  "data.success === false && data.error.code === 'VALIDATION_ERROR' && Array.isArray(data.error.details) && data.error.details.length > 0" \
+  "invalid input is rejected with the contract error envelope"
+
+unknown_body="$(curl -sS -X POST -H 'Content-Type: application/json' -d '{"firstName":"A","secondName":"B","role":"admin"}' "${WEB_URL}/api/v1/names/compare")"
+assert_json "${unknown_body}" \
+  "data.success === false && data.error.code === 'VALIDATION_ERROR' && data.error.details.some((item) => item.field === 'role')" \
+  "unknown fields are rejected with field details"
+
+echo "== 5b. Verify NLP outage is mapped to a contract error"
+$COMPOSE stop nlp >/dev/null
+NLP_STOPPED=1
+outage_file="$(mktemp "${TMPDIR:-/tmp}/w4-07-outage.XXXXXX")"
+outage_status="$(curl -s -o "${outage_file}" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "${COMPARE_BODY}" "${WEB_URL}/api/v1/names/compare")"
+if [[ ! "${outage_status}" =~ ^(502|503|504)$ ]]; then
+  echo "FAIL: NLP outage should return 502/503/504, got ${outage_status}" >&2
+  cat "${outage_file}" >&2 || true
+  rm -f "${outage_file}"
+  exit 1
+fi
+assert_json "$(cat "${outage_file}")" \
+  "data.success === false && ['NLP_BAD_RESPONSE', 'NLP_UNAVAILABLE', 'NLP_TIMEOUT'].includes(data.error.code)" \
+  "NLP outage returns a stable error code (HTTP ${outage_status})"
+rm -f "${outage_file}"
+$COMPOSE start nlp >/dev/null
+NLP_STOPPED=0
+for _ in $(seq 1 45); do
+  body="$(curl -fsS "${WEB_URL}/api/v1/system/health" 2>/dev/null || true)"
+  if printf '%s' "${body}" | grep -q '"nlp":"ok"'; then break; fi
+  sleep 2
+done
+assert_json "$(curl -fsS "${WEB_URL}/api/v1/system/health")" \
+  "data.status === 'ok' && data.dependencies.nlp === 'ok'" \
+  "NLP recovers after the outage check"
 
 echo "== 6. Verify PostgreSQL persistence"
 psql_db -c \

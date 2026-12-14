@@ -52,6 +52,7 @@ See [ADR-001](docs/architecture/ADR-001-main-api-architecture.md).
 - [PostgreSQL setup and migrations](docs/database/postgresql-setup.md)
 - [Identity records schema](docs/database/identity-records-schema.md)
 - [W4-03 database acceptance evidence](docs/database/w4-03-acceptance-evidence.md)
+- [W4-07 name matching API evidence](docs/reviews/W4-07-NAME-MATCHING-API-EVIDENCE.md)
 - [API contract](docs/api/API-CONTRACT-v1.md)
 
 ## Local development without Docker

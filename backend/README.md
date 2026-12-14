@@ -75,6 +75,13 @@ Open <http://localhost:8080>. The one-shot `migrate` service applies
 React calls only NestJS; FastAPI and PostgreSQL stay internal. A completion that
 FastAPI cannot serve returns 502/503/504 instead of an invented score.
 
+`POST /api/v1/names/compare` returns the approved envelope
+`{ "success": true, "data": { ... } }`; failures return
+`{ "success": false, "error": { "code", "message", "details" } }`. Validation
+runs before FastAPI is called, transient upstream failures get at most one
+retry, and a 10-second timeout maps to `NLP_TIMEOUT`. See
+[`../docs/reviews/W4-07-NAME-MATCHING-API-EVIDENCE.md`](../docs/reviews/W4-07-NAME-MATCHING-API-EVIDENCE.md).
+
 ## Compile and run the project
 
 ```bash
