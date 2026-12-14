@@ -21,7 +21,7 @@ Static inspection of the supplied `khmer-name-matching.zip` on 2026-12-03:
 | `web/vite.config.ts` | Development `/api` proxy targets `http://127.0.0.1:8000` (Python). |
 | `backend/src/main.ts` | NestJS bootstrap, Swagger setup, `PORT` or 3000. |
 | `backend/src/app.controller.ts` | Root GET greeting endpoint; no name-comparison controller in the inspected backend source. |
-| `matching-algorithm/api_server.py` | FastAPI application; default host 127.0.0.1 and port 8000; GET `/api/health`, POST `/api/compare` (legacy), POST `/api/v1/names/compare` (preferred). |
+| `matching-algorithm/api_server.py` | FastAPI application; default host 127.0.0.1 and port 8000; GET `/api/health`, POST `/api/compare`, POST `/api/romanize`, POST `/api/duplicates/check`. |
 | `matching-algorithm/schemas.py` | Pydantic request and response models; `firstName`, `secondName`, nullable similarity score and explanatory fields. |
 
 The frontend prototype and FastAPI response are not equivalent contracts. The current proxy does not implement the selected architecture. No runtime tests were executed for this ADR.
@@ -40,7 +40,7 @@ Option B remains useful for isolated development tests, not the approved applica
 
 ## 4. Accepted decision
 
-React communicates with NestJS for application API requests. NestJS exclusively manages PostgreSQL and calls FastAPI internally for Khmer NLP, normalization and similarity scoring. Preserve `POST /api/v1/names/compare` as the frontend-facing route and use the existing versioned Python route internally. Final payload, error and compatibility rules belong to T291.
+React communicates with NestJS for application API requests. NestJS exclusively manages PostgreSQL and calls FastAPI internally for Khmer NLP, normalization, similarity scoring and duplicate-candidate evidence. Keep the public NestJS route versioned; the standalone FastAPI service exposes `POST /api/compare`, `POST /api/romanize`, and `POST /api/duplicates/check`. Final public payload, error and compatibility rules belong to T291.
 
 ```mermaid
 flowchart LR

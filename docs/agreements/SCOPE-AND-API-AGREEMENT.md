@@ -24,7 +24,7 @@ flowchart LR
   N --> D[(PostgreSQL)]
 ```
 
-React calls NestJS exclusively; NestJS owns authorization, application workflows and PostgreSQL access; Python owns NLP normalization and matching. Both public and internal comparison routes use `POST /api/v1/names/compare` on their respective services. Direct React-to-FastAPI is rejected for application integration. Local manual setup precedes Compose and later cloud deployment.
+React calls NestJS exclusively; NestJS owns authorization, application workflows and PostgreSQL access; Python owns NLP normalization and matching. The public NestJS comparison route is versioned; the standalone FastAPI service uses `POST /api/compare`, `POST /api/romanize`, and `POST /api/duplicates/check`. Direct React-to-FastAPI is rejected for application integration. Local manual setup precedes Compose and later cloud deployment.
 
 ## 3. Use cases and priorities for team approval
 

@@ -51,8 +51,10 @@ const LATIN_PATTERN = /[a-z]/i;
 const ROMANISATION_DICTIONARY: Record<string, { canonical: string; variants: string[] }> = {
   "សុខ": { canonical: "sok", variants: ["sok", "sokh"] },
   "សុក": { canonical: "sok", variants: ["sok", "sokh"] },
+  "សុខា": { canonical: "sokha", variants: ["sokha"] },
   "ដារ៉ា": { canonical: "dara", variants: ["dara", "darah", "darra"] },
   "ដារា": { canonical: "dara", variants: ["dara", "darah", "darra"] },
+  "វណ្ណា": { canonical: "vanna", variants: ["vanna"] },
   "ចាន់": { canonical: "chan", variants: ["chan", "chann"] },
   "សុភា": { canonical: "sophea", variants: ["sophea", "sopha"] },
   "រតនា": { canonical: "rattana", variants: ["rattana", "rathana", "rotana"] },
@@ -72,7 +74,12 @@ export function detectScriptType(value: string): ScriptType {
 }
 
 export function normalizeName(value: string): string {
-  return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("en");
+  return value
+    .normalize("NFKC")
+    .replace(/[\u200B\uFEFF]/gu, "")
+    .trim()
+    .replace(/\s+/gu, " ")
+    .toLocaleLowerCase("en");
 }
 
 function splitTokens(value: string): string[] {

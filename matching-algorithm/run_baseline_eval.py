@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Run Task 34 baseline matching tests and record mistakes/limitations.
 
-Outputs:
-- test/T34_baseline/T34_baseline_results.csv
-- test/T34_baseline/T34_baseline_summary.json
-- test/T34_baseline/T34_baseline_report.md
-"""
 from __future__ import annotations
 
 import argparse
