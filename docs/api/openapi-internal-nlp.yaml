@@ -2,18 +2,18 @@ openapi: 3.0.3
 info:
   title: K-ID internal NLP interface
   version: 1.1.0-draft
-  description: Internal only; proposed target, existing standalone route reported but not runtime verified.
+  description: Internal standalone matching API.
 servers:
 - url: http://localhost:8000
 
 security: []
 
 paths:
-  /api/v1/names/compare:
+  /api/compare:
     post:
       operationId: internalCompare
       summary: Compare names
-      x-implementation-status: proposed
+      x-implementation-status: implemented
       requestBody:
         required: true
         content:
@@ -29,6 +29,52 @@ paths:
                 $ref: '#/components/schemas/NlpResult'
         '422':
           description: Invalid request
+        '500':
+          description: Internal failure
+  /api/romanize:
+    post:
+      operationId: internalRomanize
+      summary: Romanize a Khmer name
+      x-implementation-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RomanizeRequest'
+      responses:
+        '200':
+          description: Ordered dictionary spelling candidates when available; otherwise one approximate rule-based romanization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RomanizeResult'
+        '422':
+          description: Invalid request or name without Khmer characters
+        '500':
+          description: Internal failure
+  /api/duplicates/check:
+    post:
+      operationId: internalDuplicateCheck
+      summary: Compare a name against candidate names
+      x-implementation-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DuplicateCheckRequest'
+      responses:
+        '200':
+          description: Per-candidate comparison evidence without a duplicate decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DuplicateCheckResult'
+        '413':
+          description: Request body is too large
+        '422':
+          description: Invalid request or candidate list
         '500':
           description: Internal failure
   /api/health:
@@ -130,3 +176,127 @@ components:
       - matchedVariant
       - variantType
       - dictionaryEntry
+    RomanizeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        khmerName:
+          type: string
+          minLength: 1
+          maxLength: 150
+      required:
+      - khmerName
+    RomanizeResult:
+      type: object
+      additionalProperties: false
+      properties:
+        romanizedNames:
+          type: array
+          items:
+            type: string
+        method:
+          type: string
+          enum:
+          - dictionary
+          - rule-based
+        note:
+          type: string
+      required:
+      - romanizedNames
+      - method
+      - note
+    DuplicateCheckRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 150
+      required:
+      - name
+      - candidates
+    DuplicateCandidateResult:
+      type: object
+      additionalProperties: false
+      properties:
+        candidateName:
+          type: string
+        comparison:
+          $ref: '#/components/schemas/CompareEvidence'
+      required:
+      - candidateName
+      - comparison
+    CompareEvidence:
+      type: object
+      additionalProperties: false
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        explanation:
+          type: string
+        distance:
+          type: integer
+          minimum: 0
+          nullable: true
+        maxLength:
+          type: integer
+          minimum: 0
+          nullable: true
+        method:
+          type: string
+          enum:
+          - levenshtein
+          - dictionary-assisted
+          - hybrid-xgboost
+          - unavailable
+        matchedVariant:
+          type: string
+          nullable: true
+        variantType:
+          type: string
+          nullable: true
+        dictionaryEntry:
+          type: string
+          nullable: true
+      required:
+      - score
+      - explanation
+      - distance
+      - maxLength
+      - method
+      - matchedVariant
+      - variantType
+      - dictionaryEntry
+    DuplicateCheckResult:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DuplicateCandidateResult'
+        decision:
+          type: string
+          enum:
+          - not-performed
+        note:
+          type: string
+      required:
+      - name
+      - results
+      - decision
+      - note

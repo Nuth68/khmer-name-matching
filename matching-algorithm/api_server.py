@@ -6,13 +6,19 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from name_similarity import compare_names
+from khmer_nlp import detect_script, romanize_khmer
+from name_similarity import KHMER_VARIANTS, compare_names, normalize_name
 from schemas import (
+    MAX_DUPLICATE_CANDIDATES,
     MAX_NAME_LENGTH,
     CompareRequest,
     CompareResponse,
+    DuplicateCheckRequest,
+    DuplicateCheckResponse,
     ErrorResponse,
     HealthResponse,
+    RomanizeRequest,
+    RomanizeResponse,
 )
 
 MAX_REQUEST_BYTES = 16_384
@@ -21,12 +27,12 @@ app = FastAPI(
     title="Khmer Name Matching API",
     version="0.1.0",
     description=(
-        "Baseline Khmer/Latin name similarity API. Scores are character-level "
-        "signals for review only and do not establish identity."
+        "Khmer/Latin name comparison and duplicate-candidate evidence API. "
+        "Similarity scores are review signals only and do not establish identity."
     ),
     openapi_tags=[
         {"name": "health", "description": "Service health checks."},
-        {"name": "names", "description": "Name comparison operations."},
+        {"name": "names", "description": "Name comparison and duplicate-candidate operations."},
     ],
     responses={
         400: {"model": ErrorResponse, "description": "Invalid request."},
@@ -42,6 +48,68 @@ def _validation_error_response(exc: RequestValidationError) -> JSONResponse:
         field = loc[-1] if loc else None
         err_type = error.get("type", "")
 
+        if "candidates" in loc:
+            if err_type == "missing":
+                return JSONResponse(
+                    status_code=422, content={"error": "candidates is required"}
+                )
+            if field == "candidates" and err_type == "list_type":
+                return JSONResponse(
+                    status_code=422, content={"error": "candidates must be an array"}
+                )
+            if err_type == "too_short":
+                return JSONResponse(
+                    status_code=422,
+                    content={"error": "At least one candidate name is required"},
+                )
+            if err_type == "too_long":
+                return JSONResponse(
+                    status_code=422,
+                    content={
+                        "error": (
+                            f"At most {MAX_DUPLICATE_CANDIDATES} candidate names are allowed"
+                        )
+                    },
+                )
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "error": (
+                        f"Each candidate must be a non-empty string of at most "
+                        f"{MAX_NAME_LENGTH} characters"
+                    )
+                },
+            )
+        if field == "name":
+            if err_type in {"missing", "string_type"}:
+                return JSONResponse(
+                    status_code=422, content={"error": "name must be a string"}
+                )
+            if err_type == "string_too_short":
+                return JSONResponse(
+                    status_code=422, content={"error": "name must be non-empty"}
+                )
+            if err_type == "string_too_long":
+                return JSONResponse(
+                    status_code=422,
+                    content={"error": f"name must be at most {MAX_NAME_LENGTH} characters"},
+                )
+        if field == "khmerName":
+            if err_type in {"missing", "string_type"}:
+                return JSONResponse(
+                    status_code=422,
+                    content={"error": "khmerName must be a string"},
+                )
+            if err_type == "string_too_short":
+                return JSONResponse(
+                    status_code=422,
+                    content={"error": "khmerName must be non-empty"},
+                )
+            if err_type == "string_too_long":
+                return JSONResponse(
+                    status_code=422,
+                    content={"error": f"khmerName must be at most {MAX_NAME_LENGTH} characters"},
+                )
         if field in {"firstName", "secondName"}:
             if err_type in {"missing", "string_type"}:
                 return JSONResponse(
@@ -127,7 +195,11 @@ async def _compare_names(payload: CompareRequest, request: Request) -> CompareRe
             detail=f"Each name must be at most {MAX_NAME_LENGTH} characters",
         )
 
-    result = compare_names(payload.firstName, payload.secondName)
+    return _comparison_response(payload.firstName, payload.secondName)
+
+
+def _comparison_response(first_name: str, second_name: str) -> CompareResponse:
+    result = compare_names(first_name, second_name)
     method = (
         "dictionary-assisted"
         if result.method == "dictionary-assisted Levenshtein"
@@ -153,22 +225,21 @@ COMPARE_RESPONSES = {
     500: {"model": ErrorResponse, "description": "Internal server error."},
 }
 
+ROMANIZE_RESPONSES = {
+    413: {"model": ErrorResponse, "description": "Request body is too large."},
+    422: {"model": ErrorResponse, "description": "Invalid request body or Khmer name."},
+    500: {"model": ErrorResponse, "description": "Internal server error."},
+}
+
+DUPLICATE_CHECK_RESPONSES = {
+    413: {"model": ErrorResponse, "description": "Request body is too large."},
+    422: {"model": ErrorResponse, "description": "Invalid request or candidate list."},
+    500: {"model": ErrorResponse, "description": "Internal server error."},
+}
+
 
 @app.post(
     "/api/compare",
-    response_model=CompareResponse,
-    responses=COMPARE_RESPONSES,
-    tags=["names"],
-    summary="Compare two names (legacy)",
-    deprecated=True,
-    description="Legacy compare endpoint. Prefer /api/v1/names/compare for new clients.",
-)
-async def compare(payload: CompareRequest, request: Request) -> CompareResponse:
-    return await _compare_names(payload, request)
-
-
-@app.post(
-    "/api/v1/names/compare",
     response_model=CompareResponse,
     responses=COMPARE_RESPONSES,
     tags=["names"],
@@ -179,8 +250,104 @@ async def compare(payload: CompareRequest, request: Request) -> CompareResponse:
         "Scores are review signals, not identity evidence."
     ),
 )
-async def compare_names_v1(payload: CompareRequest, request: Request) -> CompareResponse:
+async def compare(payload: CompareRequest, request: Request) -> CompareResponse:
     return await _compare_names(payload, request)
+
+
+@app.post(
+    "/api/duplicates/check",
+    response_model=DuplicateCheckResponse,
+    responses=DUPLICATE_CHECK_RESPONSES,
+    tags=["names"],
+    summary="Compare a name against candidate names",
+    description=(
+        "Returns comparison evidence for each candidate in input order. It does not "
+        "classify candidates as duplicates because no duplicate threshold is configured."
+    ),
+)
+async def check_duplicates(
+    payload: DuplicateCheckRequest, request: Request
+) -> DuplicateCheckResponse:
+    raw_body = await request.body()
+    if not raw_body:
+        raise HTTPException(status_code=422, detail="Request body is required")
+    if len(raw_body) > MAX_REQUEST_BYTES:
+        raise HTTPException(status_code=413, detail="Request body is too large")
+
+    return DuplicateCheckResponse(
+        name=payload.name,
+        results=[
+            {
+                "candidateName": candidate_name,
+                "comparison": _comparison_response(payload.name, candidate_name),
+            }
+            for candidate_name in payload.candidates
+        ],
+        decision="not-performed",
+        note=(
+            "Similarity scores are review evidence only. No duplicate threshold or "
+            "duplicate/not-duplicate decision is applied."
+        ),
+    )
+
+
+@app.post(
+    "/api/romanize",
+    response_model=RomanizeResponse,
+    responses=ROMANIZE_RESPONSES,
+    tags=["names"],
+    summary="Romanize a Khmer name",
+    description=(
+        "Returns known dictionary spelling candidates when available; otherwise returns "
+        "an approximate rule-based romanization. Verify results against a trusted record."
+    ),
+)
+async def romanize_name(
+    payload: RomanizeRequest, request: Request
+) -> RomanizeResponse:
+    raw_body = await request.body()
+    if not raw_body:
+        raise HTTPException(status_code=422, detail="Request body is required")
+    if len(raw_body) > MAX_REQUEST_BYTES:
+        raise HTTPException(status_code=413, detail="Request body is too large")
+    if detect_script(payload.khmerName) not in {"khmer", "mixed"}:
+        raise HTTPException(status_code=422, detail="khmerName must contain Khmer characters")
+
+    normalized_name = normalize_name(payload.khmerName)
+    dictionary_entry = next(
+        (
+            entry
+            for name, entry in KHMER_VARIANTS.items()
+            if normalize_name(name) == normalized_name
+        ),
+        None,
+    )
+    if dictionary_entry is not None:
+        romanized_names = list(
+            dict.fromkeys(
+                variant.latin
+                for variant in dictionary_entry.variants
+                if variant.kind != "name-order-candidate"
+            )
+        )
+        method = "dictionary"
+    else:
+        romanized_name = romanize_khmer(payload.khmerName).title()
+        romanized_names = [romanized_name] if romanized_name else []
+        method = "rule-based"
+
+    if not romanized_names:
+        raise HTTPException(status_code=422, detail="Could not romanize khmerName")
+
+    return RomanizeResponse(
+        romanizedNames=romanized_names,
+        method=method,
+        note=(
+            "Spelling suggestions only; dictionary candidates are not authoritative, "
+            "and Khmer names can have multiple valid Latin spellings. Verify against a "
+            "trusted record."
+        ),
+    )
 
 
 @app.exception_handler(HTTPException)

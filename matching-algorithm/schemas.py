@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_NAME_LENGTH = 150
+MAX_DUPLICATE_CANDIDATES = 50
 
 RomanisationVariantKind = Literal[
     "mock-reference",
@@ -39,6 +40,55 @@ class CompareRequest(BaseModel):
     )
 
 
+class RomanizeRequest(BaseModel):
+    """Request body for Khmer name romanization."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    khmerName: str = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_NAME_LENGTH,
+        description="Khmer name to romanize.",
+        examples=["សុខ ដារ៉ា"],
+    )
+
+
+class RomanizeResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    romanizedNames: list[str] = Field(
+        ..., description="Possible Latin spellings, in preferred-candidate order."
+    )
+    method: Literal["dictionary", "rule-based"] = Field(
+        ..., description="Romanization method used."
+    )
+    note: str = Field(..., description="Limitation of the generated spelling.")
+
+
+class DuplicateCheckRequest(BaseModel):
+    """Request body for comparing one name against candidate names."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_NAME_LENGTH,
+        description="Name to compare against each candidate.",
+        examples=["សុខ ដារ៉ា"],
+    )
+    candidates: list[
+        Annotated[str, Field(min_length=1, max_length=MAX_NAME_LENGTH)]
+    ] = Field(
+        ...,
+        min_length=1,
+        max_length=MAX_DUPLICATE_CANDIDATES,
+        description=f"Candidate names to compare (1–{MAX_DUPLICATE_CANDIDATES}).",
+        examples=[["Sokh Dara", "Sok Dara"]],
+    )
+
+
 class CompareResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -65,6 +115,24 @@ class CompareResponse(BaseModel):
     dictionaryEntry: str | None = Field(
         None, description="Khmer dictionary name used for cross-script comparison."
     )
+
+
+class DuplicateCandidateResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidateName: str
+    comparison: CompareResponse
+
+
+class DuplicateCheckResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    results: list[DuplicateCandidateResult]
+    decision: Literal["not-performed"] = Field(
+        ..., description="No duplicate classification is made by this endpoint."
+    )
+    note: str = Field(..., description="Similarity evidence is for review only.")
 
 
 class HealthResponse(BaseModel):
