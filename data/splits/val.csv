@@ -567,3 +567,27 @@ P03271,ងួន ញ៉ិល,ណុប ណែម,kh-kh,0,hard_negative,val,High
 P03272,Nguon Nhel,Nop Nem,la-la,0,hard_negative,val,High-similarity different person
 P03273,ងួន ញ៉ិល,Nop Nem,kh-la,0,hard_negative,val,Cross-script: high-similarity different person
 P03274,ងួន ញ៉ិល,ហោ មុនីរ័ត្ន,kh-kh,0,easy_negative,val,Unrelated Khmer names
+P03980,យូ ពិសិដ្ឋ,យូ ពិសិទ្ធ,kh-kh,1,phonetic_variant,val,Khmer spelling/diacritic variant
+P03981,យូ ពិសិដ្ឋ,យូពិសិដ្ឋ,kh-kh,1,order_or_format,val,Khmer unspaced format variant
+P03982,យូ ពិសិដ្ឋ,លោក យូ ពិសិដ្ឋ,kh-kh,1,order_or_format,val,Khmer honorific prefix variant
+P03983,យូ ពិសិដ្ឋ,យូ​ ពិសិដ្ឋ,kh-kh,1,order_or_format,val,Khmer zero-width space noise
+P03984,You Piseth,Yu Piset,la-la,1,romanisation_variant,val,Latin romanisation spelling variant
+P03985,You Piseth,Piseth You,la-la,1,order_or_format,val,Latin swapped name order
+P03986,You Piseth,Mr. You Piseth,la-la,1,order_or_format,val,Latin honorific prefix variant
+P03987,យូ ពិសិដ្ឋ,You Piseth,kh-la,1,transliteration,val,Cross-script canonical match
+P03988,យូ ពិសិដ្ឋ,Yu Piset,kh-la,1,phonetic_variant,val,Cross-script phonetic romanisation variant
+P03989,លោក យូ ពិសិដ្ឋ,You Piseth,kh-la,1,order_or_format,val,Cross-script with Khmer honorific
+P03990,យូ ពិសិដ្ឋ,យូ ពិសាល,kh-kh,0,hard_negative,val,"Same Khmer family name, different given name"
+P03991,You Piseth,You Pisal,la-la,0,hard_negative,val,"Same Latin family name, different given name"
+P03992,ខៀវ មករា,ខៀវ មករារ,kh-kh,1,phonetic_variant,val,Khmer spelling/diacritic variant
+P03993,ខៀវ មករា,ខៀវមករា,kh-kh,1,order_or_format,val,Khmer unspaced format variant
+P03994,ខៀវ មករា,បណ្ឌិត ខៀវ មករា,kh-kh,1,order_or_format,val,Khmer honorific prefix variant
+P03995,ខៀវ មករា,ខៀវ​ មករា,kh-kh,1,order_or_format,val,Khmer zero-width space noise
+P03996,Khiev Makara,Kiev Makarra,la-la,1,romanisation_variant,val,Latin romanisation spelling variant
+P03997,Khiev Makara,Makara Khiev,la-la,1,order_or_format,val,Latin swapped name order
+P03998,Khiev Makara,Dr. Khiev Makara,la-la,1,order_or_format,val,Latin honorific prefix variant
+P03999,ខៀវ មករា,Khiev Makara,kh-la,1,transliteration,val,Cross-script canonical match
+P04000,ខៀវ មករា,Kiev Makarra,kh-la,1,phonetic_variant,val,Cross-script phonetic romanisation variant
+P04001,បណ្ឌិត ខៀវ មករា,Khiev Makara,kh-la,1,order_or_format,val,Cross-script with Khmer honorific
+P04002,ខៀវ មករា,ខៀវ ម៉ារ៉ា,kh-kh,0,hard_negative,val,"Same Khmer family name, different given name"
+P04003,Khiev Makara,Khiev Mara,la-la,0,hard_negative,val,"Same Latin family name, different given name"

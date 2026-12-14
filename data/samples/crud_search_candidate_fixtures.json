@@ -1,0 +1,65 @@
+{
+  "task": "T320",
+  "description": "Repeatable fictional CRUD, search, and duplicate-candidate fixtures with expected outcomes and cleanup steps.",
+  "synthetic_only": true,
+  "records": [
+    {
+      "external_ref": "FIX-T320-001",
+      "khmer_name": "សែម ភារុណ",
+      "latin_name": "Saem Phearun",
+      "date_of_birth": "1991-04-12",
+      "gender": "male"
+    },
+    {
+      "external_ref": "FIX-T320-002",
+      "khmer_name": "សែមភារុណ",
+      "latin_name": "Sem Phirun",
+      "date_of_birth": "1991-04-12",
+      "gender": "male"
+    },
+    {
+      "external_ref": "FIX-T320-003",
+      "khmer_name": "សែម ភារម្យ",
+      "latin_name": "Saem Phearom",
+      "date_of_birth": "1994-09-20",
+      "gender": "male"
+    },
+    {
+      "external_ref": "FIX-T320-004",
+      "khmer_name": "កែវ សុវណ្ណារី",
+      "latin_name": "Keo Sovannary",
+      "date_of_birth": "1989-02-08",
+      "gender": "female"
+    }
+  ],
+  "expected_outcomes": [
+    {
+      "case_id": "CRUD-SEARCH-01",
+      "action": "exact_search",
+      "query": "FIX-T320-001",
+      "expected": "Returns 1 active record (សែម ភារុណ / Saem Phearun)."
+    },
+    {
+      "case_id": "CANDIDATE-MATCH-01",
+      "pair": ["FIX-T320-001", "FIX-T320-002"],
+      "expected_label": 1,
+      "expected_behavior": "High similarity score across unspaced Khmer and phonetic Latin variant; flagged as review candidate without auto-merge."
+    },
+    {
+      "case_id": "CANDIDATE-HARD-NEG-01",
+      "pair": ["FIX-T320-001", "FIX-T320-003"],
+      "expected_label": 0,
+      "expected_behavior": "Hard negative sharing surname សែម / Saem; lower similarity score and different DOB."
+    },
+    {
+      "case_id": "CANDIDATE-UNCERTAIN-01",
+      "pair": ["FIX-T320-001", "FIX-T320-004"],
+      "expected_label": 0,
+      "expected_behavior": "Clear non-match; zero false candidate creation."
+    }
+  ],
+  "cleanup": {
+    "policy": "Archive or delete only synthetic FIX-T320-* records in local test DB after verification; never mutate production data.",
+    "sql_hint": "DELETE FROM identity_records WHERE external_ref LIKE 'FIX-T320-%';"
+  }
+}
