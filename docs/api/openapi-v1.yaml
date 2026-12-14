@@ -5090,6 +5090,7 @@ components:
           enum:
           - levenshtein
           - dictionary-assisted
+          - hybrid-xgboost
           - unavailable
         explanation:
           type: string

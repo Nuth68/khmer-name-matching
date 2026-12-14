@@ -491,8 +491,6 @@ export default function NameComparisonPage() {
   const [isComparing, setIsComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [swapAnimationKey, setSwapAnimationKey] = useState(0);
-  const [apiState, setApiState] = useState<"idle" | "loading" | "error">("idle");
-  const [apiError, setApiError] = useState<string | null>(null);
   const requestId = useRef(0);
 
   const scriptA = useMemo(() => detectScriptType(nameA), [nameA]);
@@ -670,6 +668,8 @@ export default function NameComparisonPage() {
               <div className="ncv2-result-explanation">
                 <p>{result.explanation}</p>
                 <p>Method: {result.method}</p>
+                <p>Comparison type: {result.comparisonType}</p>
+                {result.confidenceLevel && <p>Confidence band: {result.confidenceLevel}</p>}
                 {result.distance !== null && result.maxLength !== null && (
                   <p>Edit distance: {result.distance} of {result.maxLength}</p>
                 )}

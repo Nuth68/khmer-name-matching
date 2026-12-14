@@ -171,12 +171,15 @@ bash scripts/docker-acceptance.sh
 ```
 
 It builds and starts the stack, checks the React build, proxies through nginx,
-queries PostgreSQL and FastAPI through NestJS, compares names, writes a marker
-row, restarts the database, recreates the containers, and confirms the row
-survives. It removes the marker at the end and leaves the stack running.
+queries PostgreSQL and FastAPI through NestJS, compares names, verifies the
+success and validation envelopes, stops NLP to prove a stable 502/503/504 error
+code, restarts NLP, writes a marker row, restarts the database, recreates the
+containers, and confirms the row survives. It removes the marker at the end and
+leaves the stack running.
 
 Captured results are in
-[`W4-02-DOCKER-ACCEPTANCE-EVIDENCE.md`](../reviews/W4-02-DOCKER-ACCEPTANCE-EVIDENCE.md).
+[`W4-02-DOCKER-ACCEPTANCE-EVIDENCE.md`](../reviews/W4-02-DOCKER-ACCEPTANCE-EVIDENCE.md)
+and [`W4-07-NAME-MATCHING-API-EVIDENCE.md`](../reviews/W4-07-NAME-MATCHING-API-EVIDENCE.md).
 
 ## 8. Local development without Docker
 

@@ -6,7 +6,8 @@ import {
   PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { NlpConfig, readNlpConfig } from './nlp.config.js';
+import { readNlpConfig } from './nlp.config.js';
+import type { NlpConfig } from './nlp.config.js';
 
 export type NlpMethod = 'levenshtein' | 'dictionary-assisted' | 'hybrid-xgboost' | 'unavailable';
 
@@ -38,6 +39,9 @@ const NLP_METHODS: ReadonlySet<string> = new Set([
   'hybrid-xgboost',
   'unavailable',
 ]);
+
+/** One transient retry after the first attempt, per the approved contract. */
+const MAX_ATTEMPTS = 2;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -90,8 +94,9 @@ function upstreamMessage(body: unknown): string | undefined {
  * Client for the internal FastAPI name-similarity service.
  *
  * The service validates the upstream response shape instead of trusting it, and
- * maps transport failures to gateway errors so the public API never invents a
- * score when NLP is unavailable.
+ * maps transport failures to contract errors so the public API never invents a
+ * score when NLP is unavailable. One retry is allowed for transient failures
+ * (timeout, connection failure, upstream 5xx); validation errors are not retried.
  */
 @Injectable()
 export class NlpService {
@@ -102,7 +107,7 @@ export class NlpService {
   }
 
   async compare(firstName: string, secondName: string): Promise<NlpCompareResult> {
-    const response = await this.request('/api/v1/names/compare', {
+    const response = await this.requestWithRetry('/api/v1/names/compare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ firstName, secondName }),
@@ -123,6 +128,14 @@ export class NlpService {
         throw new PayloadTooLargeException(message);
       }
 
+      if (response.status === 503) {
+        throw new ServiceUnavailableException(message);
+      }
+
+      if (response.status === 504) {
+        throw new GatewayTimeoutException(message);
+      }
+
       if (response.status >= 400 && response.status < 500) {
         throw new BadRequestException(message);
       }
@@ -138,11 +151,47 @@ export class NlpService {
   }
 
   async health(): Promise<void> {
-    const response = await this.request('/api/health', { method: 'GET' });
+    const response = await this.requestWithRetry(
+      '/api/health',
+      { method: 'GET' },
+      { retry: false },
+    );
 
     if (!response.ok) {
       throw new ServiceUnavailableException('The NLP service health check failed.');
     }
+  }
+
+  private async requestWithRetry(
+    path: string,
+    init: RequestInit,
+    options: { retry?: boolean } = {},
+  ): Promise<Response> {
+    const attempts = options.retry === false ? 1 : MAX_ATTEMPTS;
+
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        const response = await this.request(path, init);
+
+        if (attempt < attempts && response.status >= 500) {
+          await response.body?.cancel().catch(() => undefined);
+          continue;
+        }
+
+        return response;
+      } catch (error) {
+        const transient =
+          error instanceof GatewayTimeoutException ||
+          error instanceof ServiceUnavailableException;
+
+        if (!transient || attempt >= attempts) {
+          throw error;
+        }
+      }
+    }
+
+    // The loop always returns or throws; this satisfies exhaustiveness checks.
+    throw new ServiceUnavailableException('The NLP service is unavailable.');
   }
 
   private async request(path: string, init: RequestInit): Promise<Response> {
