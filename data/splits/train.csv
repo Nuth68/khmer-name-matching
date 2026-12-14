@@ -2705,3 +2705,123 @@ P02703,គង់ គាំ,គង់ សំអឿន,kh-kh,0,hard_negative,train
 P02704,Kong Korm,Kong Som Eun,la-la,0,hard_negative,train,"Same surname/given name, different person"
 P02705,គង់ គាំ,Kong Som Eun,kh-la,0,hard_negative,train,"Cross-script: same surname/given name, different person"
 P02706,Kong Korm,Pach Chhoeun,la-la,0,easy_negative,train,Unrelated Latin names
+P03860,សែម ភារុណ,សែម ភារុន,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03861,សែម ភារុណ,សែមភារុណ,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03862,សែម ភារុណ,លោក សែម ភារុណ,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03863,សែម ភារុណ,សែម​ ភារុណ,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03864,Saem Phearun,Sem Phirun,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03865,Saem Phearun,Phearun Saem,la-la,1,order_or_format,train,Latin swapped name order
+P03866,Saem Phearun,Mr. Saem Phearun,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03867,សែម ភារុណ,Saem Phearun,kh-la,1,transliteration,train,Cross-script canonical match
+P03868,សែម ភារុណ,Sem Phirun,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03869,លោក សែម ភារុណ,Saem Phearun,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03870,សែម ភារុណ,សែម ភារម្យ,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03871,Saem Phearun,Saem Phearom,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03872,កែវ សុវណ្ណារី,កែវ សុវណ្ណរី,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03873,កែវ សុវណ្ណារី,កែវសុវណ្ណារី,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03874,កែវ សុវណ្ណារី,លោកស្រី កែវ សុវណ្ណារី,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03875,កែវ សុវណ្ណារី,កែវ​ សុវណ្ណារី,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03876,Keo Sovannary,Kev Sovanary,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03877,Keo Sovannary,Sovannary Keo,la-la,1,order_or_format,train,Latin swapped name order
+P03878,Keo Sovannary,Mrs. Keo Sovannary,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03879,កែវ សុវណ្ណារី,Keo Sovannary,kh-la,1,transliteration,train,Cross-script canonical match
+P03880,កែវ សុវណ្ណារី,Kev Sovanary,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03881,លោកស្រី កែវ សុវណ្ណារី,Keo Sovannary,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03882,កែវ សុវណ្ណារី,កែវ សុវណ្ណារ៉ា,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03883,Keo Sovannary,Keo Sovannara,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03884,តាំង ប៊ុនហេង,តាំង ប៊ុនហ៊េង,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03885,តាំង ប៊ុនហេង,តាំងប៊ុនហេង,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03886,តាំង ប៊ុនហេង,ឧកញ៉ា តាំង ប៊ុនហេង,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03887,តាំង ប៊ុនហេង,តាំង​ ប៊ុនហេង,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03888,Tang Bunheng,Taing Bonheng,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03889,Tang Bunheng,Bunheng Tang,la-la,1,order_or_format,train,Latin swapped name order
+P03890,Tang Bunheng,Oknha Tang Bunheng,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03891,តាំង ប៊ុនហេង,Tang Bunheng,kh-la,1,transliteration,train,Cross-script canonical match
+P03892,តាំង ប៊ុនហេង,Taing Bonheng,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03893,ឧកញ៉ា តាំង ប៊ុនហេង,Tang Bunheng,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03894,តាំង ប៊ុនហេង,តាំង ប៊ុនហួរ,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03895,Tang Bunheng,Tang Bunhour,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03896,ម៉ៅ ស្រីនិច,ម៉ៅ ស្រីនីច,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03897,ម៉ៅ ស្រីនិច,ម៉ៅស្រីនិច,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03898,ម៉ៅ ស្រីនិច,កញ្ញា ម៉ៅ ស្រីនិច,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03899,ម៉ៅ ស្រីនិច,ម៉ៅ​ ស្រីនិច,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03900,Mao Sreinich,Mav Sreynech,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03901,Mao Sreinich,Sreinich Mao,la-la,1,order_or_format,train,Latin swapped name order
+P03902,Mao Sreinich,Ms. Mao Sreinich,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03903,ម៉ៅ ស្រីនិច,Mao Sreinich,kh-la,1,transliteration,train,Cross-script canonical match
+P03904,ម៉ៅ ស្រីនិច,Mav Sreynech,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03905,កញ្ញា ម៉ៅ ស្រីនិច,Mao Sreinich,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03906,ម៉ៅ ស្រីនិច,ម៉ៅ ស្រីនាថ,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03907,Mao Sreinich,Mao Sreyneath,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03908,ជុំ វិបុល,ជុំ វិបុល្ល,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03909,ជុំ វិបុល,ជុំវិបុល,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03910,ជុំ វិបុល,បណ្ឌិត ជុំ វិបុល,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03911,ជុំ វិបុល,ជុំ​ វិបុល,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03912,Chum Vibol,Chom Wibol,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03913,Chum Vibol,Vibol Chum,la-la,1,order_or_format,train,Latin swapped name order
+P03914,Chum Vibol,Dr. Chum Vibol,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03915,ជុំ វិបុល,Chum Vibol,kh-la,1,transliteration,train,Cross-script canonical match
+P03916,ជុំ វិបុល,Chom Wibol,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03917,បណ្ឌិត ជុំ វិបុល,Chum Vibol,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03918,ជុំ វិបុល,ជុំ វិសាល,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03919,Chum Vibol,Chum Visal,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03920,រស់ ចាន់ណា,រស់ ចាន់ណារ,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03921,រស់ ចាន់ណា,រស់ចាន់ណា,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03922,រស់ ចាន់ណា,អ្នកស្រី រស់ ចាន់ណា,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03923,រស់ ចាន់ណា,រស់​ ចាន់ណា,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03924,Ros Channa,Rous Chana,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03925,Ros Channa,Channa Ros,la-la,1,order_or_format,train,Latin swapped name order
+P03926,Ros Channa,Mrs. Ros Channa,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03927,រស់ ចាន់ណា,Ros Channa,kh-la,1,transliteration,train,Cross-script canonical match
+P03928,រស់ ចាន់ណា,Rous Chana,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03929,អ្នកស្រី រស់ ចាន់ណា,Ros Channa,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03930,រស់ ចាន់ណា,រស់ ចាន់នី,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03931,Ros Channa,Ros Channy,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03932,លឹម សំណាង,លឹម សំនាង,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03933,លឹម សំណាង,លឹមសំណាង,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03934,លឹម សំណាង,លោក លឹម សំណាង,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03935,លឹម សំណាង,លឹម​ សំណាង,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03936,Lim Samnang,Lem Somnang,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03937,Lim Samnang,Samnang Lim,la-la,1,order_or_format,train,Latin swapped name order
+P03938,Lim Samnang,Mr. Lim Samnang,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03939,លឹម សំណាង,Lim Samnang,kh-la,1,transliteration,train,Cross-script canonical match
+P03940,លឹម សំណាង,Lem Somnang,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03941,លោក លឹម សំណាង,Lim Samnang,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03942,លឹម សំណាង,លឹម សំអាង,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03943,Lim Samnang,Lim Samang,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03944,ហេង សុធារី,ហេង សុធារិ,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03945,ហេង សុធារី,ហេងសុធារី,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03946,ហេង សុធារី,លោកស្រី ហេង សុធារី,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03947,ហេង សុធារី,ហេង​ សុធារី,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03948,Heng Sotheary,Haeng Sothery,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03949,Heng Sotheary,Sotheary Heng,la-la,1,order_or_format,train,Latin swapped name order
+P03950,Heng Sotheary,Dr. Heng Sotheary,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03951,ហេង សុធារី,Heng Sotheary,kh-la,1,transliteration,train,Cross-script canonical match
+P03952,ហេង សុធារី,Haeng Sothery,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03953,លោកស្រី ហេង សុធារី,Heng Sotheary,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03954,ហេង សុធារី,ហេង សុធារ៉ា,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03955,Heng Sotheary,Heng Sotheara,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03956,ភួង រតនា,ភួង រតនារ,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03957,ភួង រតនា,ភួងរតនា,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03958,ភួង រតនា,លោក ភួង រតនា,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03959,ភួង រតនា,ភួង​ រតនា,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03960,Phuong Ratana,Puong Rattana,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03961,Phuong Ratana,Ratana Phuong,la-la,1,order_or_format,train,Latin swapped name order
+P03962,Phuong Ratana,Mr. Phuong Ratana,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03963,ភួង រតនា,Phuong Ratana,kh-la,1,transliteration,train,Cross-script canonical match
+P03964,ភួង រតនា,Puong Rattana,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03965,លោក ភួង រតនា,Phuong Ratana,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03966,ភួង រតនា,ភួង រដ្ឋា,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03967,Phuong Ratana,Phuong Ratha,la-la,0,hard_negative,train,"Same Latin family name, different given name"
+P03968,សោម គន្ធា,សោម គន្ធារ,kh-kh,1,phonetic_variant,train,Khmer spelling/diacritic variant
+P03969,សោម គន្ធា,សោមគន្ធា,kh-kh,1,order_or_format,train,Khmer unspaced format variant
+P03970,សោម គន្ធា,អ្នកនាង សោម គន្ធា,kh-kh,1,order_or_format,train,Khmer honorific prefix variant
+P03971,សោម គន្ធា,សោម​ គន្ធា,kh-kh,1,order_or_format,train,Khmer zero-width space noise
+P03972,Som Kunthea,Sum Konthea,la-la,1,romanisation_variant,train,Latin romanisation spelling variant
+P03973,Som Kunthea,Kunthea Som,la-la,1,order_or_format,train,Latin swapped name order
+P03974,Som Kunthea,Ms. Som Kunthea,la-la,1,order_or_format,train,Latin honorific prefix variant
+P03975,សោម គន្ធា,Som Kunthea,kh-la,1,transliteration,train,Cross-script canonical match
+P03976,សោម គន្ធា,Sum Konthea,kh-la,1,phonetic_variant,train,Cross-script phonetic romanisation variant
+P03977,អ្នកនាង សោម គន្ធា,Som Kunthea,kh-la,1,order_or_format,train,Cross-script with Khmer honorific
+P03978,សោម គន្ធា,សោម គឹមសាន,kh-kh,0,hard_negative,train,"Same Khmer family name, different given name"
+P03979,Som Kunthea,Som Kimsan,la-la,0,hard_negative,train,"Same Latin family name, different given name"
