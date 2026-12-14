@@ -87,6 +87,7 @@ components:
           enum:
           - levenshtein
           - dictionary-assisted
+          - hybrid-xgboost
           - unavailable
         matchedVariant:
           type: string
@@ -95,8 +96,31 @@ components:
           type: string
           nullable: true
         dictionaryEntry:
-          type: string
+          type: object
           nullable: true
+          additionalProperties: false
+          properties:
+            khmer:
+              type: string
+            variants:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  latin:
+                    type: string
+                  kind:
+                    type: string
+                  note:
+                    type: string
+                required:
+                - latin
+                - kind
+                - note
+          required:
+          - khmer
+          - variants
       required:
       - score
       - explanation

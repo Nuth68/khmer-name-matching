@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Eraser,
@@ -6,6 +6,8 @@ import {
   Languages,
 } from "lucide-react";
 import { ProgressBarHalfCircle } from "@/components/base/progress-indicators/progress-circles";
+import { compareNames as compareNamesWithApi } from "@/utils/nameSimilarity";
+import type { NameSimilarityResult } from "@/utils/nameSimilarity";
 import PageHeader from "../../components/common/PageHeader";
 
 export type ScriptType = "Khmer" | "Latin" | "Mixed" | "Unknown";
@@ -492,17 +494,20 @@ function ScriptBadge({ script, size = 15 }: { script: ScriptType; size?: number 
 export default function NameComparisonPage() {
   const [nameA, setNameA] = useState("សុខ ដារ៉ា");
   const [nameB, setNameB] = useState("Sokh Dara");
-  const [result, setResult] = useState<ComparisonResult | null>(() =>
-    compareNames("សុខ ដារ៉ា", "Sokh Dara"),
-  );
+  const [result, setResult] = useState<NameSimilarityResult | null>(null);
+  const [isComparing, setIsComparing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [swapAnimationKey, setSwapAnimationKey] = useState(0);
+  const requestId = useRef(0);
 
   const scriptA = useMemo(() => detectScriptType(nameA), [nameA]);
   const scriptB = useMemo(() => detectScriptType(nameB), [nameB]);
   const canCompare = Boolean(nameA.trim() && nameB.trim());
 
   const markChanged = () => {
+    requestId.current += 1;
     setResult(null);
+    setError(null);
   };
 
   const updateNameA = (value: string) => {
@@ -515,22 +520,40 @@ export default function NameComparisonPage() {
     markChanged();
   };
 
-  const handleCompare = () => {
-    if (!canCompare) return;
-    setResult(compareNames(nameA, nameB));
+  const handleCompare = async () => {
+    if (!canCompare || isComparing) return;
+    setIsComparing(true);
+    setError(null);
+    setResult(null);
+    try {
+      const comparison = await compareNamesWithApi(nameA.trim(), nameB.trim());
+      setResult(comparison);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "The name comparison service could not be reached.",
+      );
+    } finally {
+      setIsComparing(false);
+    }
   };
 
   const handleSwap = () => {
+    requestId.current += 1;
     setNameA(nameB);
     setNameB(nameA);
     setResult(null);
+    setError(null);
     setSwapAnimationKey((current) => current + 1);
   };
 
   const handleClear = () => {
+    requestId.current += 1;
     setNameA("");
     setNameB("");
     setResult(null);
+    setError(null);
   };
 
   return (
@@ -550,6 +573,7 @@ export default function NameComparisonPage() {
             <input
               key={`name-a-${swapAnimationKey}`}
               value={nameA}
+              disabled={isComparing}
               onChange={(event) => updateNameA(event.target.value)}
               placeholder="Enter a Khmer or Latin name"
               className={`${scriptA === "Khmer" ? "khmer" : ""} ${
@@ -564,7 +588,7 @@ export default function NameComparisonPage() {
               className="ncv2-swap-control"
               type="button"
               onClick={handleSwap}
-              disabled={!nameA && !nameB}
+              disabled={isComparing || (!nameA && !nameB)}
               aria-label="Swap Name A and Name B"
               title="Swap names"
             >
@@ -585,6 +609,7 @@ export default function NameComparisonPage() {
             <input
               key={`name-b-${swapAnimationKey}`}
               value={nameB}
+              disabled={isComparing}
               onChange={(event) => updateNameB(event.target.value)}
               placeholder="Enter a Khmer or Latin name"
               className={`${scriptB === "Khmer" ? "khmer" : ""} ${
@@ -593,18 +618,33 @@ export default function NameComparisonPage() {
               autoComplete="off"
             />
           </label>
+          <div className="ncv2-input-actions">
+            <button className="ncv2-btn is-primary" type="button" onClick={handleCompare} disabled={!canCompare || isComparing}>
+              <GitCompareArrows size={17} aria-hidden="true" /> {isComparing ? "Comparing…" : "Compare Names"}
+            </button>
+            <button className="ncv2-btn" type="button" onClick={handleClear} disabled={isComparing || (!nameA && !nameB)}>
+              <Eraser size={17} aria-hidden="true" /> Clear
+            </button>
+          </div>
         </div>
 
-        <div className="ncv2-actions">
-          <button className="ncv2-btn is-primary" type="button" onClick={handleCompare} disabled={!canCompare}>
-            <GitCompareArrows size={17} aria-hidden="true" /> Compare Names
-          </button>
-          <button className="ncv2-btn" type="button" onClick={handleClear} disabled={!nameA && !nameB}>
-            <Eraser size={17} aria-hidden="true" /> Clear
-          </button>
-        </div>
-
-        {!result ? (
+        {isComparing ? (
+          <div className="ncv2-empty-result ncv2-inline-empty-result" aria-live="polite">
+            <GitCompareArrows size={22} aria-hidden="true" />
+            <div>
+              <h2>Comparing names</h2>
+              <p>Waiting for the name matching service…</p>
+            </div>
+          </div>
+        ) : error ? (
+          <div className="ncv2-empty-result ncv2-inline-empty-result" role="alert">
+            <div>
+              <h2>Comparison unavailable</h2>
+              <p>{error}</p>
+              <p>Make sure the NestJS backend and Python matching service are running, then try again.</p>
+            </div>
+          </div>
+        ) : !result ? (
           <div className="ncv2-empty-result ncv2-inline-empty-result" aria-live="polite">
             <GitCompareArrows size={22} aria-hidden="true" />
             <div>
@@ -614,19 +654,33 @@ export default function NameComparisonPage() {
           </div>
         ) : (
           <div
-            className={`ncv2-inline-result ncv2-result-card is-${resultTone(result.status)}`}
+            className="ncv2-inline-result ncv2-result-card is-info"
             aria-labelledby="comparison-result-title"
           >
             <div className="ncv2-section-head">
               <h2 id="comparison-result-title">Comparison Result</h2>
-              <span className={`ncv2-result-badge is-${resultTone(result.status)}`}>
-                {result.status}
+              <span className="ncv2-result-badge is-info">
+                {result.method === "unavailable" ? "Unavailable" : "Similarity result"}
               </span>
             </div>
 
             <div className="ncv2-result-summary">
               <div className="ncv2-score-block">
-                <ProgressBarHalfCircle size="md" min={0} max={100} value={result.score} />
+                {result.score === null ? (
+                  <p role="status">No similarity score is available for this pair.</p>
+                ) : (
+                  <ProgressBarHalfCircle size="md" min={0} max={100} value={result.score} />
+                )}
+              </div>
+              <div className="ncv2-result-explanation">
+                <p>{result.explanation}</p>
+                <p>Method: {result.method}</p>
+                <p>Comparison type: {result.comparisonType}</p>
+                {result.confidenceLevel && <p>Confidence band: {result.confidenceLevel}</p>}
+                {result.distance !== null && result.maxLength !== null && (
+                  <p>Edit distance: {result.distance} of {result.maxLength}</p>
+                )}
+                {result.matchedVariant && <p>Matched romanisation: {result.matchedVariant}</p>}
               </div>
             </div>
           </div>

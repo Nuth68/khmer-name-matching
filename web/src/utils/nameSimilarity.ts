@@ -4,87 +4,127 @@ export type RomanisationVariantKind =
   | "spacing-candidate"
   | "name-order-candidate";
 
-export interface RomanisationVariant {
-  latin: string;
-  kind: RomanisationVariantKind;
-  note: string;
-}
+export type ComparisonType =
+  | "khmer_khmer"
+  | "latin_latin"
+  | "khmer_latin"
+  | "mixed"
+  | "unknown";
 
-export interface RomanisationDictionaryEntry {
-  khmer: string;
-  variants: RomanisationVariant[];
-}
+export type ConfidenceLevel = "low" | "medium" | "high" | null;
 
 export interface NameSimilarityResult {
   score: number | null;
+  confidenceLevel: ConfidenceLevel;
+  comparisonType: ComparisonType;
+  method: "levenshtein" | "dictionary-assisted" | "hybrid-xgboost" | "unavailable";
   explanation: string;
   distance: number | null;
   maxLength: number | null;
-  method: "levenshtein" | "dictionary-assisted" | "unavailable";
   matchedVariant: string | null;
   variantType: RomanisationVariantKind | null;
-  dictionaryEntry: RomanisationDictionaryEntry | null;
+}
+
+interface PublicCompareDetails {
+  normalizedFirstName: string | null;
+  normalizedSecondName: string | null;
+  matchedVariant: string | null;
+  variantType: string | null;
+  distance: number | null;
+  maxLength: number | null;
+}
+
+interface PublicCompareResult {
+  score: number | null;
+  confidenceLevel: ConfidenceLevel;
+  comparisonType: ComparisonType;
+  method: NameSimilarityResult["method"];
+  explanation: string;
+  details: PublicCompareDetails;
+  thresholdVersion: string | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isVariant(value: unknown): value is RomanisationVariant {
+function isNullableInteger(value: unknown, minimum: number): boolean {
   return (
-    isRecord(value) &&
-    typeof value.latin === "string" &&
-    typeof value.note === "string" &&
-    (value.kind === "mock-reference" ||
-      value.kind === "spelling-candidate" ||
-      value.kind === "spacing-candidate" ||
-      value.kind === "name-order-candidate")
+    value === null ||
+    (typeof value === "number" && Number.isInteger(value) && value >= minimum)
   );
 }
 
-function isDictionaryEntry(
-  value: unknown,
-): value is RomanisationDictionaryEntry {
+function isNullableString(value: unknown): boolean {
+  return value === null || typeof value === "string";
+}
+
+function isVariantType(value: unknown): value is RomanisationVariantKind {
   return (
-    isRecord(value) &&
-    typeof value.khmer === "string" &&
-    Array.isArray(value.variants) &&
-    value.variants.every(isVariant)
+    value === "mock-reference" ||
+    value === "spelling-candidate" ||
+    value === "spacing-candidate" ||
+    value === "name-order-candidate"
   );
 }
 
-function isNameSimilarityResult(
-  value: unknown,
-): value is NameSimilarityResult {
+function isComparisonType(value: unknown): value is ComparisonType {
   return (
-    isRecord(value) &&
+    value === "khmer_khmer" ||
+    value === "latin_latin" ||
+    value === "khmer_latin" ||
+    value === "mixed" ||
+    value === "unknown"
+  );
+}
+
+function isConfidenceLevel(value: unknown): value is ConfidenceLevel {
+  return value === null || value === "low" || value === "medium" || value === "high";
+}
+
+function isPublicCompareResult(value: unknown): value is PublicCompareResult {
+  if (!isRecord(value) || !isRecord(value.details)) {
+    return false;
+  }
+
+  const details = value.details;
+
+  return (
     (value.score === null ||
       (typeof value.score === "number" &&
         Number.isInteger(value.score) &&
         value.score >= 0 &&
         value.score <= 100)) &&
-    typeof value.explanation === "string" &&
-    (value.distance === null ||
-      (typeof value.distance === "number" &&
-        Number.isInteger(value.distance) &&
-        value.distance >= 0)) &&
-    (value.maxLength === null ||
-      (typeof value.maxLength === "number" &&
-        Number.isInteger(value.maxLength) &&
-        value.maxLength >= 0)) &&
+    isConfidenceLevel(value.confidenceLevel) &&
+    isComparisonType(value.comparisonType) &&
     (value.method === "levenshtein" ||
       value.method === "dictionary-assisted" ||
+      value.method === "hybrid-xgboost" ||
       value.method === "unavailable") &&
-    (value.matchedVariant === null ||
-      typeof value.matchedVariant === "string") &&
-    (value.variantType === null ||
-      value.variantType === "mock-reference" ||
-      value.variantType === "spelling-candidate" ||
-      value.variantType === "spacing-candidate" ||
-      value.variantType === "name-order-candidate") &&
-    (value.dictionaryEntry === null ||
-      isDictionaryEntry(value.dictionaryEntry))
+    typeof value.explanation === "string" &&
+    isNullableString(details.normalizedFirstName) &&
+    isNullableString(details.normalizedSecondName) &&
+    isNullableString(details.matchedVariant) &&
+    isNullableString(details.variantType) &&
+    isNullableInteger(details.distance, 0) &&
+    isNullableInteger(details.maxLength, 0) &&
+    isNullableString(value.thresholdVersion)
   );
+}
+
+function errorMessage(payload: unknown, status: number): string {
+  if (isRecord(payload) && isRecord(payload.error)) {
+    if (typeof payload.error.message === "string" && payload.error.message.trim()) {
+      return payload.error.message;
+    }
+  }
+
+  // Tolerate the previous `{ error: "..." }` shape during rollout.
+  if (isRecord(payload) && typeof payload.error === "string" && payload.error.trim()) {
+    return payload.error;
+  }
+
+  return `Similarity API request failed (${status}).`;
 }
 
 export async function compareNames(
@@ -92,7 +132,8 @@ export async function compareNames(
   secondName: string,
   signal?: AbortSignal,
 ): Promise<NameSimilarityResult> {
-  const response = await fetch("/api/compare", {
+  // Always go through NestJS (public API); NestJS forwards to FastAPI.
+  const response = await fetch("/api/v1/names/compare", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ firstName, secondName }),
@@ -107,16 +148,28 @@ export async function compareNames(
   }
 
   if (!response.ok) {
-    const message =
-      isRecord(payload) && typeof payload.error === "string"
-        ? payload.error
-        : `Similarity API request failed (${response.status}).`;
-    throw new Error(message);
+    throw new Error(errorMessage(payload, response.status));
   }
 
-  if (!isNameSimilarityResult(payload)) {
+  if (
+    !isRecord(payload) ||
+    payload.success !== true ||
+    !isPublicCompareResult(payload.data)
+  ) {
     throw new Error("The similarity API response has an unexpected format.");
   }
 
-  return payload;
+  const data = payload.data;
+
+  return {
+    score: data.score,
+    confidenceLevel: data.confidenceLevel,
+    comparisonType: data.comparisonType,
+    method: data.method,
+    explanation: data.explanation,
+    distance: data.details.distance,
+    maxLength: data.details.maxLength,
+    matchedVariant: data.details.matchedVariant,
+    variantType: isVariantType(data.details.variantType) ? data.details.variantType : null,
+  };
 }

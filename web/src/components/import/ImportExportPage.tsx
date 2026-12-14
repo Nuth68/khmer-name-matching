@@ -1,751 +1,618 @@
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Database,
   Download,
   FileSpreadsheet,
-  FileText,
-  Filter,
-  History,
-  MoreHorizontal,
+  Lock,
   Plus,
-  RefreshCw,
-  Search,
   ShieldCheck,
-  Sparkles,
+  Trash2,
   UploadCloud,
   Users,
-  X,
-  Zap,
 } from "lucide-react";
+import {
+  ALLOWED_CSV_COLUMNS,
+  MAX_CSV_BYTES,
+  MAX_CSV_ROWS,
+  REQUIRED_CSV_COLUMNS,
+  downloadCsvTemplate,
+  validateCsvFileClient,
+  type CsvPreviewRow,
+} from "../../utils/csvImportValidation";
+import {
+  ImportApiError,
+  refreshIdentityRecords,
+  uploadIdentityCsv,
+  type CsvImportSummary,
+} from "../../utils/identityImportApi";
+
+export type ImportUserRole = "ADMIN" | "REVIEWER" | "VIEWER";
 
 type Props = {
   onNavigate?: (route: string) => void;
+  userRole?: ImportUserRole;
+  accessToken?: string;
+  onRecordsImported?: (totalRecordsInDb: number | null) => void;
 };
 
-type ImportHistoryItem = {
+type SelectedCsvFile = {
   id: string;
-  filename: string;
-  records: number;
-  validRecords: number;
-  duplicates: number;
-  date: string;
-  status: "Completed" | "Issues found" | "Processing";
-  operator: string;
-  size: string;
+  file: File;
+  name: string;
+  sizeLabel: string;
+  totalRows: number;
+  headers: string[];
+  previewRows: CsvPreviewRow[];
+  warnings: string[];
 };
 
-const initialHistory: ImportHistoryItem[] = [
-  {
-    id: "IMP-8491",
-    filename: "citizen_registry_may.csv",
-    records: 2480,
-    validRecords: 2468,
-    duplicates: 12,
-    date: "22 May 2025, 10:45 AM",
-    status: "Completed",
-    operator: "Chenda Sok",
-    size: "1.8 MB",
-  },
-  {
-    id: "IMP-8490",
-    filename: "province_updates.xlsx",
-    records: 814,
-    validRecords: 810,
-    duplicates: 4,
-    date: "18 May 2025, 03:20 PM",
-    status: "Completed",
-    operator: "Dara Vann",
-    size: "640 KB",
-  },
-  {
-    id: "IMP-8489",
-    filename: "manual_review.json",
-    records: 126,
-    validRecords: 112,
-    duplicates: 14,
-    date: "12 May 2025, 09:15 AM",
-    status: "Issues found",
-    operator: "Sreypich Ly",
-    size: "95 KB",
-  },
-  {
-    id: "IMP-8488",
-    filename: "civil_status_q1.csv",
-    records: 5200,
-    validRecords: 5188,
-    duplicates: 12,
-    date: "04 May 2025, 04:30 PM",
-    status: "Completed",
-    operator: "Chenda Sok",
-    size: "3.9 MB",
-  },
-];
+const TARGET_FIELD_LABELS: Record<string, string> = {
+  external_ref: "External Reference (Unique ID)",
+  khmer_name: "Khmer Full Name (Required)",
+  latin_name: "Latin Full Name (Optional)",
+  date_of_birth: "Date of Birth (YYYY-MM-DD)",
+  gender: "Gender (male/female/other/unknown)",
+};
 
-export default function ImportExportPage({ onNavigate }: Props) {
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel: () => void }) {
+  return (
+    <div className="upload-processing-state" aria-label="Uploading your CSV file">
+      <div className="upload-transfer-scene" aria-hidden="true">
+        <svg className="upload-scene-folder" viewBox="0 0 512 512" fill="none">
+          <path d="M74 99h130l59 67h171a48 48 0 0 1 48 48v68H62V147a48 48 0 0 1 12-48Z" fill="#f59e0b" stroke="#101827" strokeWidth="22" strokeLinejoin="round" />
+          <path d="M124 183h295c38 0 61 36 49 72l-57 165c-8 23-28 37-52 37H88c-35 0-57-34-46-67l51-171c7-23 16-36 31-36Z" fill="#fcd34d" stroke="#101827" strokeWidth="22" strokeLinejoin="round" />
+        </svg>
+        <div className="upload-transfer-track">
+          <span className="upload-transfer-line" />
+          <div className="upload-running-sprite" />
+        </div>
+        <svg className="upload-scene-cloud" viewBox="0 0 512 512" fill="none">
+          <path d="M130 387h267a87 87 0 0 0 23-171 126 126 0 0 0-231-39 103 103 0 0 0-59 210Z" stroke="#1689df" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+      <div className="upload-progress-status">
+        <div className="upload-progress-heading">
+          <span>Uploading &amp; importing CSV</span>
+          <strong>{progress}%</strong>
+        </div>
+        <div
+          className="upload-progress-track"
+          role="progressbar"
+          aria-label="CSV upload progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
+          <span style={{ width: `${progress}%` }} />
+        </div>
+        <button className="upload-cancel-button" onClick={onCancel} type="button">
+          Cancel upload
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ImportStepActionFooter({
+  onClick,
+  disabled = false,
+  children,
+  className = "step-footer-actions",
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <button className="btn btn-primary" disabled={disabled} onClick={onClick} type="button">
+        {children}
+      </button>
+    </div>
+  );
+}
+
+export default function ImportExportPage({
+  onNavigate,
+  userRole = "ADMIN",
+  accessToken,
+  onRecordsImported,
+}: Props) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [selectedFile, setSelectedFile] = useState<{
-    name: string;
-    size: string;
-    records: number;
-  } | null>(null);
-  const [history, setHistory] = useState<ImportHistoryItem[]>(initialHistory);
-  const [showExportModal, setShowExportModal] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<SelectedCsvFile | null>(null);
+  const [clientError, setClientError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [importSummary, setImportSummary] = useState<CsvImportSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [exportFormat, setExportFormat] = useState<"csv" | "xlsx" | "json">("csv");
-  const [exportScope, setExportScope] = useState<"all" | "verified" | "review">("all");
+
+  const isAuthorized = userRole === "ADMIN";
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    window.setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleSelectSample = () => {
+  const resetWizard = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setSelectedFile(null);
+    setClientError(null);
+    setApiError(null);
+    setIsUploading(false);
+    setUploadProgress(0);
+    setImportSummary(null);
+    setStep(1);
+  };
+
+  const handleFileSelection = async (files: File[]) => {
+    if (!isAuthorized) {
+      setClientError("Permission denied: only Admin users can import identity CSV files.");
+      return;
+    }
+    const file = files[0];
+    if (!file) return;
+
+    setClientError(null);
+    setApiError(null);
+    setImportSummary(null);
+
+    const validation = await validateCsvFileClient(file);
+    if (!validation.ok) {
+      setSelectedFile(null);
+      setClientError(validation.error);
+      return;
+    }
+
     setSelectedFile({
-      name: "cambodia_civil_registry_sample_2025.csv",
-      size: "1.9 MB",
-      records: 2480,
+      id: `${file.name}-${file.size}-${file.lastModified}`,
+      file,
+      name: file.name,
+      sizeLabel: formatBytes(file.size),
+      totalRows: validation.totalRows,
+      headers: validation.headers,
+      previewRows: validation.previewRows,
+      warnings: validation.warnings,
     });
-    showToast("Loaded sample dataset: 2,480 citizen records");
+    showToast(`Validated ${file.name} (${validation.totalRows} rows)`);
   };
 
-  const downloadTemplate = () => {
-    const csvContent =
-      "full_name_kh,full_name_en,id_card_no,birth_date,gender,phone,province\n" +
-      "សុខ ដារ៉ា,Sok Dara,091842761,1992-03-12,Male,+855 12 345 678,Phnom Penh\n" +
-      "ចាន់ សុភា,Chan Sophea,N1429810,1988-11-04,Female,+855 96 782 104,Battambang\n" +
-      "លី ស្រីពេជ្រ,Ly Sreypich,CR-88214,1995-07-21,Female,+855 10 443 821,Siem Reap\n";
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "k-id-import-template.csv";
-    link.click();
-    URL.revokeObjectURL(url);
-    showToast("CSV Template downloaded.");
+  const handleExecuteImport = async () => {
+    if (!selectedFile || !isAuthorized) return;
+
+    setStep(3);
+    setIsUploading(true);
+    setUploadProgress(0);
+    setApiError(null);
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const summary = await uploadIdentityCsv(selectedFile.file, {
+        onProgress: setUploadProgress,
+        signal: controller.signal,
+        accessToken,
+      });
+      setImportSummary(summary);
+      setIsUploading(false);
+      setStep(4);
+      showToast(
+        `Import finished: ${summary.acceptedCount} accepted, ${summary.rejectedCount} rejected.`,
+      );
+      const updatedTotal = await refreshIdentityRecords(accessToken);
+      onRecordsImported?.(updatedTotal);
+    } catch (error) {
+      setIsUploading(false);
+      if (error instanceof ImportApiError) {
+        setApiError(error.message);
+      } else {
+        setApiError("Unexpected error while importing CSV.");
+      }
+    } finally {
+      abortControllerRef.current = null;
+    }
   };
 
-  const handleExecuteExport = () => {
-    const filename = `k-id-export-${exportScope}-${Date.now()}.${exportFormat}`;
-    showToast(`Exported ${exportScope.toUpperCase()} records as ${filename}`);
-    setShowExportModal(false);
-  };
-
-  const handleConfirmImport = () => {
-    if (!selectedFile) return;
-    const newEntry: ImportHistoryItem = {
-      id: `IMP-${Math.floor(1000 + Math.random() * 9000)}`,
-      filename: selectedFile.name,
-      records: selectedFile.records,
-      validRecords: selectedFile.records - 12,
-      duplicates: 12,
-      date: "Just now",
-      status: "Completed",
-      operator: "Chenda Sok",
-      size: selectedFile.size,
-    };
-    setHistory([newEntry, ...history]);
-    setStep(4);
-    showToast(`Successfully imported ${selectedFile.records.toLocaleString()} records!`);
+  const handleCancelUpload = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsUploading(false);
+    setUploadProgress(0);
+    setStep(2);
   };
 
   return (
-    <div className="import-page-container">
+    <div className={`import-page-container ${step === 1 ? "import-page-container-upload" : ""}`}>
       {/* Page Header */}
       <div className="page-header">
-        <div>
-          <h1>Import Data</h1>
+        <div className="import-page-heading">
+          <h1>CSV Identity Import</h1>
         </div>
 
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={downloadTemplate} type="button">
-            <FileSpreadsheet size={16} />
-            <span>Download template (.CSV)</span>
-          </button>
           <button
-            className="btn btn-primary"
-            onClick={() => setShowExportModal(true)}
+            className="btn btn-secondary"
+            onClick={() => {
+              downloadCsvTemplate();
+              showToast("Downloaded UTF-8 CSV template (k-id-identity-import-template.csv)");
+            }}
             type="button"
           >
             <Download size={16} />
-            <span>Export data</span>
+            <span>Download template (.CSV)</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Overview Cards */}
-      <div className="import-stats-grid">
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Total Processed Records</span>
-            <div className="stat-icon-wrap primary">
-              <Database size={16} />
-            </div>
-          </div>
-          <strong>142,850</strong>
-          <small className="stat-foot-note positive">
-            <CheckCircle2 size={12} /> Across 28 import batches
-          </small>
-        </article>
-
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Validation Success Rate</span>
-            <div className="stat-icon-wrap success">
-              <ShieldCheck size={16} />
-            </div>
-          </div>
-          <strong>99.4%</strong>
-          <small className="stat-foot-note positive">
-            <span>2,468 / 2,480 valid rows</span>
-          </small>
-        </article>
-
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Duplicates Flagged</span>
-            <div className="stat-icon-wrap warning">
-              <Zap size={16} />
-            </div>
-          </div>
-          <strong>1,284</strong>
-          <small className="stat-foot-note">
-            <span>Routed to manual review</span>
-          </small>
-        </article>
-
-        <article className="card import-stat-card">
-          <div className="import-stat-head">
-            <span>Supported Schemas</span>
-            <div className="stat-icon-wrap info">
-              <FileText size={16} />
-            </div>
-          </div>
-          <strong>CSV, XLSX, JSON</strong>
-          <small className="stat-foot-note">
-            <span>Automatic column mapping</span>
-          </small>
-        </article>
-      </div>
-
-      {/* Modern Stepper Bar */}
-      <div className="card import-stepper-card">
-        <div className="import-stepper">
-          {[
-            { num: 1, label: "Upload File", desc: "Select source dataset" },
-            { num: 2, label: "Map Columns", desc: "Align schema fields" },
-            { num: 3, label: "Validate & Scan", desc: "Check duplicates & errors" },
-            { num: 4, label: "Import Complete", desc: "Indexed into database" },
-          ].map((st) => {
-            const isDone = step > st.num;
-            const isCurrent = step === st.num;
-            return (
-              <div
-                key={st.num}
-                className={`step-item ${isCurrent ? "current" : ""} ${isDone ? "done" : ""}`}
-                onClick={() => {
-                  if (st.num < step || (st.num === 2 && selectedFile)) {
-                    setStep(st.num as any);
-                  }
-                }}
-              >
-                <div className="step-circle">
-                  {isDone ? <Check size={14} strokeWidth={2.5} /> : st.num}
-                </div>
-                <div className="step-label-box">
-                  <strong>{st.label}</strong>
-                  <span>{st.desc}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Interactive Workspace Card */}
-      <section className="card import-workspace-card">
-        {/* Step 1: Upload Dropzone */}
-        {step === 1 && (
-          <div className="step-content">
-            {!selectedFile ? (
-              <div className="upload-dropzone">
-                <div className="dropzone-icon">
-                  <UploadCloud size={38} />
-                </div>
-                <h3>Upload identity records dataset</h3>
-                <p>Drag and drop your spreadsheet file here, or browse files on your computer.</p>
-
-                <div className="dropzone-actions">
-                  <label className="btn btn-primary dropzone-browse-label">
-                    <UploadCloud size={16} />
-                    <span>Browse files</span>
-                    <input
-                      type="file"
-                      accept=".csv,.xlsx,.xls,.json"
-                      style={{ display: "none" }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          setSelectedFile({
-                            name: file.name,
-                            size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-                            records: 2480,
-                          });
-                          showToast(`Selected ${file.name}`);
-                        }
-                      }}
-                    />
-                  </label>
-
-                  <button className="btn btn-secondary" onClick={handleSelectSample} type="button">
-                    <Sparkles size={16} />
-                    <span>Try with sample dataset (2,480 records)</span>
-                  </button>
-                </div>
-
-                <div className="dropzone-footer">
-                  <span className="format-badge">.CSV</span>
-                  <span className="format-badge">.XLSX</span>
-                  <span className="format-badge">.JSON</span>
-                  <span className="format-limit">Max file size: 100 MB</span>
-                </div>
-              </div>
-            ) : (
-              <div className="file-ready-box">
-                <div className="file-card-preview">
-                  <div className="file-icon-box">
-                    <FileSpreadsheet size={32} />
-                  </div>
-                  <div className="file-info-col">
-                    <strong>{selectedFile.name}</strong>
-                    <span>
-                      {selectedFile.size} · {selectedFile.records.toLocaleString()} detected records
-                    </span>
-                    <span className="badge-ready">
-                      <CheckCircle2 size={13} /> Schema detected successfully
-                    </span>
-                  </div>
-                  <div className="file-actions-col">
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => setSelectedFile(null)}
-                      type="button"
-                    >
-                      Change file
-                    </button>
-                    <button className="btn btn-primary" onClick={() => setStep(2)} type="button">
-                      <span>Proceed to column mapping</span>
-                      <ArrowRight size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Step 2: Column Mapping */}
-        {step === 2 && (
-          <div className="step-content">
-            <div className="step-head-banner">
-              <div>
-                <h3>Map Source Columns to Identity Schema</h3>
-                <p>
-                  We detected <b>8 columns</b> and <b>2,480 rows</b> in{" "}
-                  <code>{selectedFile?.name || "dataset.csv"}</code>.
-                </p>
-              </div>
-              <span className="status-badge-green">
-                <Check size={14} /> 7 Auto-mapped
-              </span>
-            </div>
-
-            <div className="mapping-table-wrap">
-              <table className="mapping-table">
-                <thead>
-                  <tr>
-                    <th>Source Column in File</th>
-                    <th style={{ width: 40 }} />
-                    <th>Target Field in K-ID</th>
-                    <th>Sample Data Value</th>
-                    <th>Match Confidence</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ["full_name_kh", "Khmer Full Name (ឈ្មោះពេញ)", "សុខ ដារ៉ា", "100% exact"],
-                    ["full_name_en", "Latin Full Name", "Sok Dara", "100% exact"],
-                    ["id_card_no", "National Document ID", "091842761", "100% exact"],
-                    ["birth_date", "Date of Birth", "1992-03-12", "99% date format"],
-                    ["gender", "Gender", "Male", "100% exact"],
-                    ["phone_number", "Phone Number", "+855 12 345 678", "98% normalized"],
-                    ["province", "Province / Municipality", "Phnom Penh", "100% exact"],
-                  ].map(([src, trg, sample, conf]) => (
-                    <tr key={src}>
-                      <td>
-                        <span className="source-col-tag">{src}</span>
-                      </td>
-                      <td style={{ textAlign: "center", color: "#94a3b8" }}>
-                        <ArrowRight size={15} />
-                      </td>
-                      <td>
-                        <div className="target-select-btn">
-                          <CheckCircle2 size={15} className="text-success" />
-                          <span>{trg}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="sample-val-text">{sample}</span>
-                      </td>
-                      <td>
-                        <span className="badge-conf">
-                          <Check size={12} /> {conf}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="step-footer-actions">
-              <button className="btn btn-secondary" onClick={() => setStep(1)} type="button">
-                Back
-              </button>
-              <button className="btn btn-primary" onClick={() => setStep(3)} type="button">
-                <span>Run Validation & Scan</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Validation & Duplicates */}
-        {step === 3 && (
-          <div className="step-content">
-            <div className="step-head-banner">
-              <div>
-                <h3>Dataset Pre-Validation & Duplicate Analysis</h3>
-                <p>Scanned 2,480 rows against existing identity records and romanisation rules.</p>
-              </div>
-              <span className="status-badge-green">
-                <Check size={14} /> Clean Scan
-              </span>
-            </div>
-
-            <div className="validation-grid">
-              <div className="val-box val-success">
-                <div className="val-icon">
-                  <CheckCircle2 size={24} />
-                </div>
-                <div className="val-meta">
-                  <strong>2,468 Records</strong>
-                  <span>100% Valid & Ready for Indexing</span>
-                </div>
-              </div>
-
-              <div className="val-box val-warning">
-                <div className="val-icon">
-                  <AlertTriangle size={24} />
-                </div>
-                <div className="val-meta">
-                  <strong>12 Minor Warnings</strong>
-                  <span>Phone format normalized automatically</span>
-                </div>
-              </div>
-
-              <div className="val-box val-info">
-                <div className="val-icon">
-                  <Zap size={24} />
-                </div>
-                <div className="val-meta">
-                  <strong>14 Potential Duplicates</strong>
-                  <span>Flagged for comparison review</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="validation-preview-card">
-              <h4>Sample Validated Records Ready for Import</h4>
-              <div className="mini-preview-table-wrap">
-                <table className="mini-preview-table">
-                  <thead>
-                    <tr>
-                      <th>Row</th>
-                      <th>Khmer Name</th>
-                      <th>Latin Name</th>
-                      <th>Document ID</th>
-                      <th>DOB</th>
-                      <th>Validation</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      ["#1", "សុខ ដារ៉ា", "Sok Dara", "091842761", "12 Mar 1992", "Valid"],
-                      ["#2", "ចាន់ សុភា", "Chan Sophea", "N1429810", "04 Nov 1988", "Valid"],
-                      ["#3", "លី ស្រីពេជ្រ", "Ly Sreypich", "CR-88214", "21 Jul 1995", "Valid"],
-                    ].map(([row, kh, en, id, dob, status]) => (
-                      <tr key={row}>
-                        <td>
-                          <code>{row}</code>
-                        </td>
-                        <td>
-                          <b className="khmer">{kh}</b>
-                        </td>
-                        <td>{en}</td>
-                        <td>
-                          <code>{id}</code>
-                        </td>
-                        <td>{dob}</td>
-                        <td>
-                          <span className="badge-ready">
-                            <Check size={12} /> {status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="step-footer-actions">
-              <button className="btn btn-secondary" onClick={() => setStep(2)} type="button">
-                Back
-              </button>
-              <button className="btn btn-primary" onClick={handleConfirmImport} type="button">
-                <CheckCircle2 size={16} />
-                <span>Confirm & Import 2,480 Records</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4: Import Complete */}
-        {step === 4 && (
-          <div className="step-content step-success-view">
-            <div className="success-icon-wrap">
-              <CheckCircle2 size={48} />
-            </div>
-            <h2>Dataset Imported Successfully!</h2>
-            <p>
-              <b>2,480 identity records</b> from <code>{selectedFile?.name || "dataset.csv"}</code>{" "}
-              have been indexed into the K-ID identity matching engine.
-            </p>
-
-            <div className="import-success-stats">
-              <div>
-                <strong>2,468</strong>
-                <span>New Records Indexed</span>
-              </div>
-              <div>
-                <strong>12</strong>
-                <span>Duplicates Flagged</span>
-              </div>
-              <div>
-                <strong>100%</strong>
-                <span>Schema Coverage</span>
-              </div>
-            </div>
-
-            <div className="step-success-actions">
-              <button
-                className="btn btn-primary"
-                onClick={() => onNavigate?.("All Records")}
-                type="button"
-              >
-                <Users size={16} />
-                <span>View in All Records</span>
-              </button>
-              <button
-                className="btn btn-secondary"
-                onClick={() => {
-                  setSelectedFile(null);
-                  setStep(1);
-                }}
-                type="button"
-              >
-                <Plus size={16} />
-                <span>Import Another Dataset</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Recent Imports History Section */}
-      <section className="card import-history-card">
-        <div className="history-head-row">
-          <div>
-            <h3>Recent Imports History</h3>
-            <p>Audit trail of all dataset imports processed by your organization</p>
-          </div>
-          <span className="badge-count">{history.length} batches</span>
-        </div>
-
-        <div className="table-scroll">
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>File Name</th>
-                <th>Records Processed</th>
-                <th>Validation Ratio</th>
-                <th>Processed At</th>
-                <th>Operator</th>
-                <th>Status</th>
-                <th style={{ width: 40 }} />
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <div className="file-name-cell">
-                      <FileSpreadsheet size={17} className="file-icon" />
-                      <div>
-                        <strong>{item.filename}</strong>
-                        <span>
-                          {item.size} · {item.id}
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <strong>{item.records.toLocaleString()}</strong> rows
-                  </td>
-                  <td>
-                    <span className="valid-ratio-pill">
-                      {Math.round((item.validRecords / item.records) * 100)}% valid
-                    </span>
-                  </td>
-                  <td className="text-muted">{item.date}</td>
-                  <td className="text-muted">{item.operator}</td>
-                  <td>
-                    <span
-                      className={`status-pill ${
-                        item.status === "Completed" ? "pill-completed" : "pill-issues"
-                      }`}
-                    >
-                      <i className="status-dot" />
-                      <span>{item.status}</span>
-                    </span>
-                  </td>
-                  <td>
-                    <button className="row-action-btn" title="More options" type="button">
-                      <MoreHorizontal size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Export Modal */}
-      {showExportModal && (
-        <div className="modal-backdrop" onClick={() => setShowExportModal(false)}>
-          <div
-            className="export-dialog"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="dialog-header">
-              <div>
-                <h2>Export Identity Records</h2>
-                <p>Download citizen records dataset in your preferred format.</p>
-              </div>
-              <button
-                className="dialog-close-btn"
-                onClick={() => setShowExportModal(false)}
-                type="button"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="export-dialog-body">
-              <div className="export-field-group">
-                <label className="field-group-label">Choose Export Format</label>
-                <div className="format-options-grid">
-                  {[
-                    { id: "csv", label: "CSV Spreadsheet", ext: ".csv" },
-                    { id: "xlsx", label: "Excel Workbook", ext: ".xlsx" },
-                    { id: "json", label: "JSON Data", ext: ".json" },
-                  ].map((fmt) => (
-                    <button
-                      key={fmt.id}
-                      type="button"
-                      className={`format-option-btn ${exportFormat === fmt.id ? "active" : ""}`}
-                      onClick={() => setExportFormat(fmt.id as any)}
-                    >
-                      <FileSpreadsheet size={20} />
-                      <strong>{fmt.label}</strong>
-                      <small>{fmt.ext}</small>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="export-field-group">
-                <label className="field-group-label">Record Scope</label>
-                <div className="scope-radios">
-                  <label>
-                    <input
-                      type="radio"
-                      name="scope"
-                      checked={exportScope === "all"}
-                      onChange={() => setExportScope("all")}
-                    />
-                    <span>All Records (128,642 records)</span>
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="scope"
-                      checked={exportScope === "verified"}
-                      onChange={() => setExportScope("verified")}
-                    />
-                    <span>Verified Records Only (119,830 records)</span>
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="scope"
-                      checked={exportScope === "review"}
-                      onChange={() => setExportScope("review")}
-                    />
-                    <span>Needs Review Only (1,284 records)</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="dialog-actions">
-              <button
-                className="btn btn-secondary"
-                onClick={() => setShowExportModal(false)}
-                type="button"
-              >
-                Cancel
-              </button>
-              <button className="btn btn-primary" onClick={handleExecuteExport} type="button">
-                <Download size={16} />
-                <span>Download Export File</span>
-              </button>
-            </div>
-          </div>
+      {!isAuthorized && (
+        <div className="upload-input-error" role="alert" style={{ marginBottom: "1rem" }}>
+          <Lock size={17} />
+          <span>
+            Access restricted: your role ({userRole}) cannot import identity records. Sign in as an Admin.
+          </span>
         </div>
       )}
 
-      {/* Toast Banner */}
+      <div className={`import-wizard-shell ${step === 1 ? "import-wizard-shell-upload" : ""}`}>
+        {/* Stepper Bar */}
+        <div className="card import-stepper-card">
+          <div className="import-stepper">
+            {[
+              { num: 1, label: "Select CSV", icon: UploadCloud },
+              { num: 2, label: "Preview Schema", icon: FileSpreadsheet },
+              { num: 3, label: "Upload & Import", icon: ShieldCheck },
+              { num: 4, label: "Import Results", icon: Database },
+            ].map((st) => {
+              const isDone = step > st.num;
+              const isCurrent = step === st.num;
+              return (
+                <div
+                  key={st.num}
+                  className={`step-item ${isCurrent ? "current" : ""} ${isDone ? "done" : ""}`}
+                  onClick={() => {
+                    if (isUploading) return;
+                    if (st.num < step && step !== 4) {
+                      setStep(st.num as 1 | 2 | 3 | 4);
+                    } else if (st.num === 2 && selectedFile && step === 1) {
+                      setStep(2);
+                    }
+                  }}
+                >
+                  <div className="step-circle" aria-label={`Step ${st.num}: ${st.label}`}>
+                    {isDone ? <Check size={25} strokeWidth={2.5} /> : <st.icon size={26} strokeWidth={1.8} />}
+                    <span className="step-number-badge">{st.num}</span>
+                  </div>
+                  <div className="step-label-box">
+                    <strong>{st.label}</strong>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Main Interactive Workspace Card */}
+        <section className={`card import-workspace-card ${step === 1 ? "import-workspace-card-upload" : ""}`}>
+          {/* Step 1: CSV File Selection & Client Pre-Validation */}
+          {step === 1 && (
+            <div className="step-content import-upload-layout">
+              <section className="upload-panel upload-panel-source" aria-label="Choose a CSV file">
+                <div
+                  className={`upload-dropzone upload-dropzone-compact ${selectedFile ? "has-selected-file" : ""}`}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    void handleFileSelection(Array.from(event.dataTransfer.files));
+                  }}
+                >
+                  {selectedFile ? (
+                    <div className="upload-file-list" aria-label="Selected CSV file">
+                      <article className="upload-file-item">
+                        <div className="upload-file-icon">
+                          <FileSpreadsheet size={25} />
+                          <span>CSV</span>
+                        </div>
+                        <strong title={selectedFile.name}>{selectedFile.name}</strong>
+                        <span className="upload-file-size">
+                          {selectedFile.sizeLabel} · {selectedFile.totalRows} rows
+                        </span>
+                        <button
+                          className="upload-file-menu-trigger"
+                          aria-label={`Remove ${selectedFile.name}`}
+                          onClick={resetWizard}
+                          type="button"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </article>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="dropzone-icon">
+                        <UploadCloud size={30} />
+                      </div>
+                      <h4>Drag a UTF-8 CSV file to upload</h4>
+                      <span className="upload-or">
+                        Required: {REQUIRED_CSV_COLUMNS.join(", ")} · Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB / {MAX_CSV_ROWS} rows
+                      </span>
+                      <label className="btn btn-primary dropzone-browse-label">
+                        <UploadCloud size={16} />
+                        <span>Browse CSV file</span>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept=".csv,text/csv"
+                          disabled={!isAuthorized}
+                          style={{ display: "none" }}
+                          onChange={(event) => {
+                            void handleFileSelection(Array.from(event.target.files ?? []));
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* Step 2: Schema & Row Preview */}
+          {step === 2 && selectedFile && (
+            <div className="step-content">
+              <div className="step-head-banner">
+                <div>
+                  <h3>CSV Schema &amp; Preview</h3>
+                  <p>
+                    Detected <b>{selectedFile.headers.length} columns</b> and{" "}
+                    <b>{selectedFile.totalRows} data rows</b> in <code>{selectedFile.name}</code> ({selectedFile.sizeLabel}).
+                  </p>
+                </div>
+                <span className="status-badge-green">
+                  <Check size={14} /> UTF-8 Validated
+                </span>
+              </div>
+
+              {selectedFile.warnings.length > 0 && (
+                <div className="upload-input-error" role="alert" style={{ marginBottom: "1rem" }}>
+                  <AlertTriangle size={17} />
+                  <span>{selectedFile.warnings.join(" ")}</span>
+                </div>
+              )}
+
+              <div className="mapping-table-section">
+                <div className="mapping-table-wrap">
+                  <table className="mapping-table">
+                    <thead>
+                      <tr>
+                        <th>CSV Column</th>
+                        <th className="mapping-arrow-heading">Maps to</th>
+                        <th>K-ID Target Field</th>
+                        <th>First Row Sample</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedFile.headers.map((col) => (
+                        <tr key={col}>
+                          <td>
+                            <span className="source-col-tag">{col}</span>
+                          </td>
+                          <td className="mapping-arrow-cell">
+                            <ArrowRight size={15} />
+                          </td>
+                          <td>
+                            <div className="target-select-btn">
+                              <CheckCircle2 size={15} className="text-success" />
+                              <span>{TARGET_FIELD_LABELS[col] ?? col}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="sample-val-text khmer">
+                              {selectedFile.previewRows[0]?.values[col] || "—"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="validation-preview-card" style={{ marginTop: "1.25rem" }}>
+                <h4>First {selectedFile.previewRows.length} Row(s) Preview</h4>
+                <div className="mini-preview-table-wrap">
+                  <table className="mini-preview-table">
+                    <thead>
+                      <tr>
+                        <th>Row</th>
+                        {ALLOWED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
+                          <th key={col}>{col}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedFile.previewRows.map((row) => (
+                        <tr key={row.rowNumber}>
+                          <td>
+                            <code>#{row.rowNumber}</code>
+                          </td>
+                          {ALLOWED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
+                            <td key={col} className={col === "khmer_name" ? "khmer" : undefined}>
+                              {row.values[col] || "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Real API Upload & Error Handling */}
+          {step === 3 && (
+            isUploading ? (
+              <UploadRunAnimation progress={uploadProgress} onCancel={handleCancelUpload} />
+            ) : (
+              <div className="step-content">
+                <div className="step-head-banner">
+                  <div>
+                    <h3>Import Failed</h3>
+                    <p>The backend could not complete the CSV import request.</p>
+                  </div>
+                </div>
+                {apiError && (
+                  <div className="upload-input-error" role="alert" style={{ marginTop: "1rem" }}>
+                    <AlertCircle size={18} />
+                    <span>{apiError}</span>
+                  </div>
+                )}
+                <div className="step-success-actions" style={{ marginTop: "1.5rem" }}>
+                  <button className="btn btn-secondary" onClick={() => setStep(2)} type="button">
+                    Back to Preview
+                  </button>
+                  <button className="btn btn-primary" onClick={() => void handleExecuteImport()} type="button">
+                    Retry Import
+                  </button>
+                </div>
+              </div>
+            )
+          )}
+
+          {/* Step 4: Real Import Summary & Row-Level Errors */}
+          {step === 4 && importSummary && (
+            <div className="step-content step-success-view">
+              <div className="success-icon-wrap">
+                <CheckCircle2 size={48} />
+              </div>
+              <h2>
+                {importSummary.rejectedCount === 0
+                  ? "CSV Imported Successfully"
+                  : "CSV Import Completed with Row Rejections"}
+              </h2>
+              <p>
+                Processed <b>{importSummary.totalRows} row(s)</b> from{" "}
+                <code>{selectedFile?.name || "import.csv"}</code>. No records were automatically merged.
+              </p>
+
+              <div className="import-success-stats">
+                <div>
+                  <strong>{importSummary.totalRows}</strong>
+                  <span>Total Data Rows</span>
+                </div>
+                <div>
+                  <strong>{importSummary.acceptedCount}</strong>
+                  <span>Accepted &amp; Stored</span>
+                </div>
+                <div>
+                  <strong>{importSummary.rejectedCount}</strong>
+                  <span>Rejected Rows</span>
+                </div>
+              </div>
+
+              {importSummary.rejectedRows.length > 0 && (
+                <div className="validation-preview-card" style={{ marginTop: "1.5rem", textAlign: "left" }}>
+                  <h4>Row-Level Rejection Details</h4>
+                  <div className="mini-preview-table-wrap">
+                    <table className="mini-preview-table">
+                      <thead>
+                        <tr>
+                          <th>CSV Row</th>
+                          <th>External Ref</th>
+                          <th>Code</th>
+                          <th>Reason</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importSummary.rejectedRows.map((err, idx) => (
+                          <tr key={`${err.row}-${idx}`}>
+                            <td>
+                              <code>#{err.row}</code>
+                            </td>
+                            <td>
+                              <code>{err.externalRef || "—"}</code>
+                            </td>
+                            <td>{err.code}</td>
+                            <td>{err.reason}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="step-success-actions">
+                <button
+                  className="btn btn-primary"
+                  onClick={() => onNavigate?.("Identity Records")}
+                  type="button"
+                >
+                  <Users size={16} />
+                  <span>View in All Records</span>
+                </button>
+                <button className="btn btn-secondary" onClick={resetWizard} type="button">
+                  <Plus size={16} />
+                  <span>Import Another CSV</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {step === 1 && (
+        <div className={`upload-continue-wrap ${clientError ? "has-error" : ""}`}>
+          {clientError && (
+            <div className="upload-input-error" role="alert">
+              <AlertCircle size={17} />
+              <span>{clientError}</span>
+            </div>
+          )}
+          <button
+            className={`btn upload-continue-button ${selectedFile ? "is-ready" : ""}`}
+            disabled={!isAuthorized}
+            onClick={() => {
+              if (selectedFile) setStep(2);
+              else setClientError("Please select a valid UTF-8 CSV file before continuing.");
+            }}
+            type="button"
+          >
+            <span>Continue</span>
+            <ArrowRight size={18} />
+          </button>
+        </div>
+      )}
+
+      {step === 2 && selectedFile && (
+        <ImportStepActionFooter
+          disabled={!isAuthorized}
+          onClick={() => void handleExecuteImport()}
+          className="import-page-action-footer"
+        >
+          <CheckCircle2 size={16} />
+          <span>Import {selectedFile.totalRows} CSV Row(s)</span>
+        </ImportStepActionFooter>
+      )}
+
       {toastMessage && (
         <div className="dash-toast">
           <Check size={16} />

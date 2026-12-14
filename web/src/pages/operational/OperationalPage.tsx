@@ -90,16 +90,6 @@ const operationalConfigs: Record<
       ["10:39:04", "POST /v1/documents/extract", "429 Rate limit", "18 ms", "Import service"],
     ],
   },
-  "API Documentation": {
-    description: "Browse endpoints, request schemas and integration examples",
-    action: "Quick start",
-    columns: ["Endpoint", "Method", "Purpose", "Version", "Status"],
-    rows: [
-      ["/names/compare", "POST", "Compare Khmer and Latin names", "v1", "Active"],
-      ["/identities/search", "POST", "Search and rank identities", "v1", "Active"],
-      ["/documents/extract", "POST", "Extract identity document fields", "v1", "Active"],
-    ],
-  },
 };
 
 function OperationalPage({ title }: { title: string }) {

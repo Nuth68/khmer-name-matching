@@ -1,21 +1,15 @@
 import {
   Activity,
-  BookOpen,
   CircleGauge,
-  ClipboardCheck,
-  Code2,
   Database,
-  FileClock,
   FileText,
   Fingerprint,
   History,
-  KeyRound,
   Keyboard,
   Languages,
   LayoutDashboard,
   Merge,
   ScanLine,
-  ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -56,23 +50,6 @@ export const groups: { label: string; items: { label: PageKey; icon: IconType }[
       { label: "Analytics Overview", icon: Activity },
       { label: "Algorithm Evaluation", icon: CircleGauge },
       { label: "Reports", icon: FileText },
-    ],
-  },
-  {
-    label: "Developer",
-    items: [
-      { label: "API Keys", icon: KeyRound },
-      { label: "API Playground", icon: Code2 },
-      { label: "API Documentation", icon: BookOpen },
-      { label: "Request Logs", icon: FileClock },
-    ],
-  },
-  {
-    label: "Administration",
-    items: [
-      { label: "Organizations", icon: Database },
-      { label: "Users & Roles", icon: ShieldCheck },
-      { label: "Audit Logs", icon: ClipboardCheck },
     ],
   },
 ];

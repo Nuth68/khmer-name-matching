@@ -2,3 +2,12 @@
 __pycache__/
 *.py[cod]
 *$py.class
+
+# Node dependency manifests are intentionally untracked in this project
+package.json
+package-lock.json
+
+# Local environment files. `.env.example` stays tracked as the template.
+.env
+.env.*
+!.env.example
