@@ -18,6 +18,7 @@ import {
   OperationalPage,
 } from "./pages";
 import { initialCases } from "./pages/matching/DuplicateDetectionPage";
+import type { SettingsSection } from "./pages/settings/settingsNavigation";
 
 const DUPLICATE_CASE_QUERY_KEY = "duplicateCase";
 const HIDDEN_PAGE_ROUTES = new Set([
@@ -57,7 +58,19 @@ function App() {
     () => window.localStorage.getItem("km-sidebar-collapsed") === "true",
   );
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [dark, setDark] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("Profile");
+  const [themeMode, setThemeMode] = useState<"light" | "dark" | "system">(
+    () => {
+      const savedTheme = window.localStorage.getItem("km-theme-mode");
+      return savedTheme === "light" || savedTheme === "dark" || savedTheme === "system"
+        ? savedTheme
+        : "light";
+    },
+  );
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const dark = themeMode === "dark" || (themeMode === "system" && systemDark);
   const [language, setLanguage] = useState<SidebarLanguage>(
     () => (window.localStorage.getItem("km-sidebar-language") as SidebarLanguage) || "en",
   );
@@ -69,6 +82,9 @@ function App() {
       writeDuplicateCaseToUrl(null);
     }
     setActive(route);
+    if (route === "Settings" && window.matchMedia("(min-width: 821px)").matches) {
+      setCollapsed(false);
+    }
   };
 
   const handleReviewDuplicate = (caseId: string) => {
@@ -92,6 +108,15 @@ function App() {
   }, [language]);
 
   useEffect(() => {
+    window.localStorage.setItem("km-theme-mode", themeMode);
+    const preference = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateSystemTheme = () => setSystemDark(preference.matches);
+    updateSystemTheme();
+    preference.addEventListener("change", updateSystemTheme);
+    return () => preference.removeEventListener("change", updateSystemTheme);
+  }, [themeMode]);
+
+  useEffect(() => {
     const handleHistoryChange = () => {
       const caseId = getDuplicateCaseFromUrl();
       setDuplicateCaseId(caseId);
@@ -110,7 +135,7 @@ function App() {
       left: 0,
       behavior: "auto",
     });
-  }, [active]);
+  }, [active, settingsSection]);
 
   const content = (() => {
     if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard navigate={handleNavigate} />;
@@ -135,7 +160,16 @@ function App() {
     if (active === "Import & Export") return <ImportExportPage onNavigate={handleNavigate} />;
     if (active === "Data Quality") return <DataQualityPage />;
     // Settings
-    if (active === "Settings") return <SettingsPage />;
+    if (active === "Settings")
+      return (
+        <SettingsPage
+          section={settingsSection}
+          language={language}
+          onLanguageChange={setLanguage}
+          themeMode={themeMode}
+          onThemeModeChange={setThemeMode}
+        />
+      );
     return <OperationalPage title={active} />;
   })();
 
@@ -143,6 +177,8 @@ function App() {
     <div className={`app ${dark ? "dark" : ""}`}>
       <AppSidebar
         activeRoute={active}
+        settingsSection={settingsSection}
+        onSettingsSectionChange={setSettingsSection}
         onNavigate={handleNavigate}
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
@@ -152,7 +188,7 @@ function App() {
         language={language}
         onLanguageChange={setLanguage}
         dark={dark}
-        onDarkChange={setDark}
+        onDarkChange={(enabled) => setThemeMode(enabled ? "dark" : "light")}
         duplicatePendingCount={duplicatePendingCount}
       />
       {mobileOpen && <div className="mobile-overlay" onClick={() => setMobileOpen(false)} />}

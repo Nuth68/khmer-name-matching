@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Database,
-  Download,
   FileSpreadsheet,
   Lock,
   Plus,
@@ -246,19 +245,6 @@ export default function ImportExportPage({
           <h1>CSV Identity Import</h1>
         </div>
 
-        <div className="page-actions">
-          <button
-            className="btn btn-secondary"
-            onClick={() => {
-              downloadCsvTemplate();
-              showToast("Downloaded UTF-8 CSV template (k-id-identity-import-template.csv)");
-            }}
-            type="button"
-          >
-            <Download size={16} />
-            <span>Download template (.CSV)</span>
-          </button>
-        </div>
       </div>
 
       {!isAuthorized && (
