@@ -8,16 +8,17 @@ import {
   CheckCircle2,
   ChevronRight,
   Info,
+  LogIn,
   LogOut,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   Sun,
-  RefreshCw,
   X,
 } from "lucide-react";
 import { SidebarLanguage, sidebarNavigation, UserRole } from "./sidebarConfig";
+import { settingsNavigation, type SettingsSection } from "../../pages/settings/settingsNavigation";
 
 const NOTIFICATIONS = [
   {
@@ -81,6 +82,8 @@ const WORKSPACES = [
 
 type Props = {
   activeRoute: string;
+  settingsSection: SettingsSection;
+  onSettingsSectionChange: (section: SettingsSection) => void;
   onNavigate: (route: string) => void;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
@@ -96,6 +99,8 @@ type Props = {
 
 export default function AppSidebar({
   activeRoute,
+  settingsSection,
+  onSettingsSectionChange,
   onNavigate,
   collapsed,
   onCollapsedChange,
@@ -118,7 +123,7 @@ export default function AppSidebar({
         .filter((group) => group.items.length > 0),
     [role],
   );
-  const routeGroup =
+  const routeGroup = activeRoute === "Settings" ? "settings" :
     availableGroups.find((group) => group.items.some((item) => item.route === activeRoute))?.id ??
     "overview";
   const [selectedGroup, setSelectedGroup] = useState(routeGroup);
@@ -232,7 +237,15 @@ export default function AppSidebar({
         </nav>
 
         <div className="km-rail-utilities">
-          <button onClick={() => onNavigate("Settings")} aria-label="Settings" title="Settings">
+          <button
+            className={activeRoute === "Settings" ? "is-active" : ""}
+            onClick={() => {
+              setSelectedGroup("settings");
+              navigate("Settings");
+            }}
+            aria-label="Settings"
+            title="Settings"
+          >
             <Settings size={21} />
           </button>
 
@@ -426,17 +439,9 @@ export default function AppSidebar({
                 )}
 
                 <div className="km-profile-actions">
-                  <button
-                    className="km-switch-account-button"
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      setWorkspaceOpen(false);
-                      window.dispatchEvent(new CustomEvent("k-id:switch-account"));
-                    }}
-                  >
-                    <RefreshCw size={16} /> Switch account
-                  </button>
+                  <a className="km-login-link" href="/login">
+                    <LogIn size={16} /> Login page
+                  </a>
                   <button
                     className="km-logout-button"
                     type="button"
@@ -462,9 +467,29 @@ export default function AppSidebar({
           </button>
         </header>
 
-        <div className="km-context-title">{localize(group.label, group.labelKm)}</div>
+        <div className="km-context-title">
+          {selectedGroup === "settings" ? "Settings" : localize(group.label, group.labelKm)}
+        </div>
         <nav className="km-context-items">
-          {group.items.map((item) => {
+          {selectedGroup === "settings" ? settingsNavigation.map((item) => {
+            const Icon = item.icon;
+            const active = item.id === settingsSection;
+            return (
+              <button
+                className={active ? "is-active" : ""}
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSettingsSectionChange(item.id);
+                  navigate("Settings");
+                }}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon size={20} />
+                <span>{item.label}</span>
+              </button>
+            );
+          }) : group.items.map((item) => {
             const Icon = item.icon;
             const active = item.route === activeRoute;
             const badge =

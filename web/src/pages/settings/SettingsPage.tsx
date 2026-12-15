@@ -1,16 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlertCircle,
   ArrowLeftRight,
   ArrowRight,
-  Bell,
   BookOpen,
   Braces,
+  Building2,
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleGauge,
@@ -30,7 +29,6 @@ import {
   Info,
   KeyRound,
   Keyboard,
-  Languages,
   LayoutDashboard,
   Menu,
   Merge,
@@ -44,34 +42,45 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
   UploadCloud,
-  UserRound,
   UserPlus,
   Users,
   X,
   Zap,
 } from "lucide-react";
 import Button from "../../components/common/Button";
-import Badge from "../../components/common/Badge";
-import PageHeader from "../../components/common/PageHeader";
+import ChangePasswordForm from "./ChangePasswordForm";
+import { settingsNavigation, type SettingsSection } from "./settingsNavigation";
 
-export default function SettingsPage() {
-  const [section, setSection] = useState("Profile");
+type Props = {
+  section: SettingsSection;
+  language: "en" | "km";
+  onLanguageChange: (language: "en" | "km") => void;
+  themeMode: "light" | "dark" | "system";
+  onThemeModeChange: (themeMode: "light" | "dark" | "system") => void;
+};
+
+export default function SettingsPage({
+  section,
+  language,
+  onLanguageChange,
+  themeMode,
+  onThemeModeChange,
+}: Props) {
   const [saved, setSaved] = useState(false);
   const [threshold, setThreshold] = useState("85");
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [passwordPanel, setPasswordPanel] = useState<"security" | null>(null);
 
-  const navItems = [
-    { id: "Profile", label: "Profile & Account", icon: UserRound },
-    { id: "Matching", label: "Matching Engine", icon: SlidersHorizontal },
-    { id: "Security", label: "Security & Access", icon: KeyRound },
-    { id: "Language", label: "Language & Script", icon: Languages },
-    { id: "Appearance", label: "Appearance", icon: Sun },
-    { id: "Notifications", label: "Notifications", icon: Bell },
-  ];
+  useEffect(
+    () => () => {
+      if (profilePhoto) URL.revokeObjectURL(profilePhoto);
+    },
+    [profilePhoto],
+  );
 
   const handleSave = () => {
     setSaved(true);
@@ -80,43 +89,16 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Manage your account, matching preferences and workspace configuration"
-      >
-        <Button onClick={handleSave}>
-          <Check size={16} /> Save changes
-        </Button>
-      </PageHeader>
-
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Settings navigation">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                className={section === item.id ? "active" : ""}
-                key={item.id}
-                onClick={() => setSection(item.id)}
-                type="button"
-              >
-                <Icon size={18} />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
+        <div className="settings-heading">
+          <h2>{settingsNavigation.find((item) => item.id === section)?.label}</h2>
+        </div>
         <section className="settings-panel">
-          <div className="settings-heading">
-            <h2>{navItems.find((n) => n.id === section)?.label}</h2>
-          </div>
-
           {section === "Profile" && (
             <div>
               <div className="settings-profile-card">
                 <div className="settings-avatar-circle" aria-hidden="true">
-                  CS
+                  {profilePhoto ? <img src={profilePhoto} alt="" /> : "CS"}
                 </div>
                 <div className="settings-profile-meta">
                   <div className="settings-profile-name-row">
@@ -130,10 +112,24 @@ export default function SettingsPage() {
                   </div>
                 </div>
                 <div className="settings-profile-actions">
-                  <button className="settings-btn-outline" type="button">
+                  <label className="settings-btn-outline settings-file-button">
                     <UploadCloud size={15} /> Change photo
-                  </button>
-                  <button className="settings-btn-ghost" type="button">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      aria-label="Change profile photo"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        if (file) setProfilePhoto(URL.createObjectURL(file));
+                      }}
+                    />
+                  </label>
+                  <button
+                    className="settings-btn-ghost"
+                    type="button"
+                    onClick={() => setProfilePhoto(null)}
+                    disabled={!profilePhoto}
+                  >
                     Remove
                   </button>
                 </div>
@@ -156,31 +152,44 @@ export default function SettingsPage() {
                   <label htmlFor="pf-phone">Phone number</label>
                   <input id="pf-phone" defaultValue="+855 23 888 999" />
                 </div>
+              </div>
+            </div>
+          )}
+
+          {section === "Organization" && (
+            <div>
+              <div className="settings-profile-card">
+                <div className="settings-avatar-circle" aria-hidden="true">
+                  <Building2 size={26} />
+                </div>
+                <div className="settings-profile-meta">
+                  <div className="settings-profile-name-row">
+                    <span className="settings-profile-name">National Registry of Cambodia</span>
+                  </div>
+                  <div className="settings-profile-email">Organization profile and public-facing identity</div>
+                </div>
+                <label className="settings-btn-outline settings-file-button">
+                  <UploadCloud size={15} /> Upload logo
+                  <input type="file" accept="image/png,image/jpeg,image/svg+xml" aria-label="Upload organization logo" />
+                </label>
+              </div>
+              <div className="settings-form">
                 <div className="settings-field">
-                  <label htmlFor="pf-org">Organization / Agency</label>
-                  <input id="pf-org" defaultValue="National Registry of Cambodia (GDI)" disabled />
+                  <label htmlFor="org-name">Organization name</label>
+                  <input id="org-name" defaultValue="National Registry of Cambodia" />
                 </div>
                 <div className="settings-field">
-                  <label htmlFor="pf-dept">Division / Department</label>
-                  <input id="pf-dept" defaultValue="Biometric & Civil Registration Bureau" />
-                </div>
-                <div className="settings-field">
-                  <label htmlFor="pf-tz">Timezone</label>
-                  <select id="pf-tz" defaultValue="Asia/Phnom_Penh">
-                    <option value="Asia/Phnom_Penh">
-                      Asia/Phnom_Penh (GMT+7) — Indochina Time
-                    </option>
-                    <option value="Asia/Bangkok">Asia/Bangkok (GMT+7)</option>
-                    <option value="UTC">UTC (Coordinated Universal Time)</option>
+                  <label htmlFor="org-type">Organization type</label>
+                  <select id="org-type" defaultValue="government">
+                    <option value="government">Government agency</option>
+                    <option value="civil">Civil registration authority</option>
+                    <option value="research">Research institution</option>
+                    <option value="other">Other</option>
                   </select>
                 </div>
-                <div className="settings-field">
-                  <label htmlFor="pf-datefmt">Date format</label>
-                  <select id="pf-datefmt" defaultValue="DD/MM/YYYY">
-                    <option value="DD/MM/YYYY">DD/MM/YYYY (e.g. 19/11/2026)</option>
-                    <option value="YYYY-MM-DD">YYYY-MM-DD (ISO standard)</option>
-                    <option value="MM/DD/YYYY">MM/DD/YYYY (US format)</option>
-                  </select>
+                <div className="settings-field full-width">
+                  <label htmlFor="org-description">Description</label>
+                  <textarea id="org-description" rows={4} defaultValue="National identity and civil registration services for Cambodia." />
                 </div>
               </div>
             </div>
@@ -212,6 +221,25 @@ export default function SettingsPage() {
                   <option value="90">90% — Strict matching</option>
                   <option value="95">95% — High confidence only</option>
                 </select>
+              </div>
+              <div className="settings-list-item settings-weight-item">
+                <div className="settings-list-item-info">
+                  <strong>Field weights</strong>
+                  <span>Adjust how much each name field contributes to the comparison score.</span>
+                </div>
+                <div className="settings-weight-controls">
+                  {[
+                    ["Khmer name", "matching-khmer-weight", "40"],
+                    ["Latin name", "matching-latin-weight", "35"],
+                    ["Date of birth", "matching-dob-weight", "25"],
+                  ].map(([label, id, value]) => (
+                    <label className="settings-weight-field" key={id} htmlFor={id}>
+                      <span>{label}</span>
+                      <input id={id} type="number" min="0" max="100" defaultValue={value} />
+                      <span>%</span>
+                    </label>
+                  ))}
+                </div>
               </div>
 
               <div className="settings-list-item">
@@ -268,6 +296,16 @@ export default function SettingsPage() {
                   <span className="settings-slider" />
                 </label>
               </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Compare date of birth</strong>
+                  <span>Include date-of-birth agreement as supporting evidence when comparing records.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
             </div>
           )}
 
@@ -292,10 +330,21 @@ export default function SettingsPage() {
                     Last updated 42 days ago. Minimum 12 characters with symbols and numerals.
                   </span>
                 </div>
-                <button className="settings-btn-outline" type="button">
+                <button
+                  className="settings-btn-outline"
+                  type="button"
+                  onClick={() => setPasswordPanel((current) => current === "security" ? null : "security")}
+                  aria-expanded={passwordPanel === "security"}
+                  aria-controls="security-password-form"
+                >
                   <KeyRound size={14} /> Update password
                 </button>
               </div>
+              {passwordPanel === "security" && (
+                <div id="security-password-form" className="settings-password-inline settings-password-inline-security">
+                  <ChangePasswordForm onClose={() => setPasswordPanel(null)} />
+                </div>
+              )}
 
               <div className="settings-list-item">
                 <div className="settings-list-item-info">
@@ -330,6 +379,26 @@ export default function SettingsPage() {
                   <option value="240">4 hours</option>
                 </select>
               </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Authentication policies</strong>
+                  <span>Require strong passwords and multi-factor authentication for administrator accounts.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Login alerts</strong>
+                  <span>Notify account owners about sign-ins from a new device or location.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
             </div>
           )}
 
@@ -343,7 +412,8 @@ export default function SettingsPage() {
                   </span>
                 </div>
                 <select
-                  defaultValue="en"
+                  value={language}
+                  onChange={(event) => onLanguageChange(event.target.value as "en" | "km")}
                   style={{
                     width: "180px",
                     height: "42px",
@@ -401,6 +471,26 @@ export default function SettingsPage() {
                   <option value="khmer">Khmer Numerals (១, ២, ៣)</option>
                 </select>
               </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Romanisation rules</strong>
+                  <span>Generate and compare common Latin spelling variants for Khmer names.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Automatic script detection</strong>
+                  <span>Detect Khmer and Latin text as names are entered or imported.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
             </div>
           )}
 
@@ -414,12 +504,15 @@ export default function SettingsPage() {
                     environments.
                   </span>
                 </div>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <button className="settings-btn-outline" type="button">
+                <div className="settings-theme-options" role="group" aria-label="Color theme">
+                  <button className={`settings-btn-outline${themeMode === "light" ? " is-selected" : ""}`} type="button" onClick={() => onThemeModeChange("light")} aria-pressed={themeMode === "light"}>
                     <Sun size={15} /> Light
                   </button>
-                  <button className="settings-btn-outline" type="button">
+                  <button className={`settings-btn-outline${themeMode === "dark" ? " is-selected" : ""}`} type="button" onClick={() => onThemeModeChange("dark")} aria-pressed={themeMode === "dark"}>
                     <Moon size={15} /> Dark
+                  </button>
+                  <button className={`settings-btn-outline${themeMode === "system" ? " is-selected" : ""}`} type="button" onClick={() => onThemeModeChange("system")} aria-pressed={themeMode === "system"}>
+                    System
                   </button>
                 </div>
               </div>
@@ -448,6 +541,16 @@ export default function SettingsPage() {
                   <input type="checkbox" />
                   <span className="settings-slider" />
                 </label>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Display density</strong>
+                  <span>Choose the spacing used in tables and data lists.</span>
+                </div>
+                <select className="settings-select" defaultValue="comfortable" aria-label="Display density">
+                  <option value="comfortable">Comfortable</option>
+                  <option value="compact">Compact</option>
+                </select>
               </div>
             </div>
           )}
@@ -489,6 +592,74 @@ export default function SettingsPage() {
                     Alert on sensitive administrative actions such as role modifications and bulk
                     exports.
                   </span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Import results</strong>
+                  <span>Notify you when CSV imports finish or need attention.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Review updates</strong>
+                  <span>Notify you when duplicate cases are assigned, updated, or resolved.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {section === "DataPrivacy" && (
+            <div className="settings-list">
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Data retention period</strong>
+                  <span>Choose how long imported records and review data are retained.</span>
+                </div>
+                <select className="settings-select" defaultValue="7-years" aria-label="Data retention period">
+                  <option value="1-year">1 year</option>
+                  <option value="3-years">3 years</option>
+                  <option value="7-years">7 years</option>
+                  <option value="indefinite">Until manually deleted</option>
+                </select>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Deletion policy</strong>
+                  <span>Set how deleted identity records are handled.</span>
+                </div>
+                <select className="settings-select" defaultValue="soft-delete" aria-label="Deletion policy">
+                  <option value="soft-delete">Soft delete with recovery period</option>
+                  <option value="permanent">Permanent deletion</option>
+                  <option value="admin-review">Require administrator approval</option>
+                </select>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Sensitive data masking</strong>
+                  <span>Mask national document IDs and phone numbers in tables and exports.</span>
+                </div>
+                <label className="settings-switch">
+                  <input type="checkbox" defaultChecked />
+                  <span className="settings-slider" />
+                </label>
+              </div>
+              <div className="settings-list-item">
+                <div className="settings-list-item-info">
+                  <strong>Export permissions</strong>
+                  <span>Allow authorized administrators and analysts to export identity records.</span>
                 </div>
                 <label className="settings-switch">
                   <input type="checkbox" defaultChecked />
