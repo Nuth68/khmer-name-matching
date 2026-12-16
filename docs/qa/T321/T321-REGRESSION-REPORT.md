@@ -1,16 +1,23 @@
-# T321 Historical Regression Report
+# T321 Regression Report
 
-| Historical finding | Current result |
-|---|---|
-| Missing authentication/authorization | Still reproducible by static inspection; open T321-D01 |
-| Frontend identity screens use mock data | Still reproducible; open T321-D04 |
-| Backend-to-NLP endpoint mismatch | Still present; open T321-D02 |
-| Incorrect upstream error handling | Unit coverage exists, but runtime verification blocked; REVIEW |
-| Intelligent search failures | Not implemented; open T321-D03 |
-| Missing integrated CRUD | Still present; open T321-D03 |
-| Incomplete duplicate workflow | Still present; open T321-D03/D04 |
-| Unavailable score represented as zero | Baseline output preserves null/unavailable, but runtime regression is REVIEW because executable service verification was blocked |
-| Strict TypeScript CSV fixture failure | Blocked: Node/npm unavailable |
-| Reverse proxy recovery after restart | Blocked: Docker daemon inaccessible |
+Verified against commit `c9a237cd74d9b6eae9f3ab349089a49bf90d6059`.
 
-No historical failure was marked fixed without fresh executable evidence.
+| Historical area | Current evidence | Status |
+|---|---|---|
+| Missing authentication/authorization | Phase 05 blocked permission workflow; Phase 06 hardcoded role evidence | Still open |
+| Frontend mock records | Phase 06 records/search evidence | Still open |
+| Backend-to-NLP endpoint mismatch | Phase 05 route definitions | Still open |
+| Incorrect upstream error mapping | Phase 05 comparison returned validation/400 for missing upstream route | Still open |
+| Intelligent search | Phase 05 blocked workflow | Still open |
+| Integrated CRUD | Phase 05 blocked write workflows | Still open |
+| Duplicate workflow | Phase 05/06 backend and persistence evidence | Still open |
+| Null versus zero | 24/25 local and 24/25 Docker; one shared failure | Still open; contract review |
+| Strict frontend TypeScript | TS2322 remains | Still open |
+| Backend development advisories | 7 vulnerabilities: 4 low, 1 moderate, 2 high; chains include minimatch, tmp and undici; production audit clean | Open; no forced upgrade |
+| Runtime health | External Phase 05/06 health and browser smoke passed | Verified for tested run only |
+| Reverse-proxy recovery after restart | Not explicitly retested in final Phase 05–06 execution | Untested; targeted regression required |
+
+The original duplicate-navigation timeout is superseded by the locator-corrected
+PASS and is retained as historical evidence, not a current product defect.
+Successful comparison error handling is not successful matching, and unchanged
+database counts are not proof of write persistence.
