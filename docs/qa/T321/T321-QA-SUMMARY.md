@@ -1,34 +1,43 @@
-# T321 QA Summary
+# T321 QA Summary — Final Documentation
 
-Tested commit: `5275260f60e097b39b3647706c2078193885ec25` on branch
-`sokhompanha`. The corrective run used fresh run-scoped evidence and added
-runner self-tests.
+Latest verified revision: branch `sokhompanha`, commit
+`c9a237cd74d9b6eae9f3ab349089a49bf90d6059`. Phase 3–6 evidence was executed
+in the external QA workspace `/home/sudoku/kid-qa-t321`; it was not copied into
+this repository.
 
-## Result
+## Consolidated execution results
 
-| Status | Count |
-|---|---:|
-| PASS | 3 |
-| FAIL | 3 |
-| BLOCKED | 10 |
-| SKIPPED | 0 |
-| REVIEW | 0 |
+| Phase | Raw executions | PASS | FAIL |
+|---|---:|---:|---:|
+| Phase 03 — backend/frontend | 15 | 9 | 6 |
+| Phase 04 — NLP/model | 4 | 2 | 2 |
+| Phase 05 — integrated API/database | 10 | 9 | 1 |
+| Phase 06 — browser E2E | 9 | 7 | 2 |
+| **Raw total** | **38** | **27** | **11** |
 
-Executed pass rate: 50.00% (`3 / 6`). Overall requirement coverage is not a
-pass-rate metric: identity CRUD, search, duplicate workflow, permissions and
-runtime integration are not implemented or could not run.
+Raw pass rate: **71.05%**.
 
-Runner self-tests passed 3/3. Dataset validation passed. The Python algorithm
-suite recorded four assertion failures and one import error across eight test
-entries. Baseline evaluation completed, but the trained-model probe is blocked
-because the declared ML dependencies are unavailable. Docker `info` failed due
-to daemon permission denial; Node/npm, local services, database persistence and
-browser E2E are blocked. No production code, database, container or environment
-file was changed.
+After removing superseded retries and the dependency-install step:
 
-**Recommendation: NO-GO for Week 5 P0 acceptance.** The PM retains the final
-acceptance decision. See the defect register and acceptance report.
+| Phase | Distinct checks | PASS | FAIL |
+|---|---:|---:|---:|
+| Phase 03 | 10 | 8 | 2 |
+| Phase 04 | 4 | 2 | 2 |
+| Phase 05 | 10 | 9 | 1 |
+| Phase 06 | 8 | 7 | 1 |
+| **Adjusted total** | **32** | **26** | **6** |
 
-Evidence: [summary.json](evidence/summary.json),
-[suite-results.csv](evidence/suite-results.csv), and the latest run directory
-identified by `evidence_run` in `summary.json`.
+Adjusted pass rate: **81.25%**. Both pass rates exclude blocked and deferred
+workflows and must not be interpreted as product acceptance coverage.
+
+## Decision
+
+QA documentation is ready for Project Manager review. Product acceptance is
+**NO-GO** for T322: authentication/RBAC, identity writes, intelligent search,
+duplicate persistence/review, endpoint alignment, frontend integration and
+TypeScript readiness remain unresolved. No operational AI threshold is
+approved, no production deployment is approved, and no automatic identity
+merge or confirmation is approved.
+
+Primary evidence: `/home/sudoku/kid-qa-t321/T321-EVIDENCE-INVENTORY.txt` and the
+phase directories recorded in [T321-FILE-CHANGE-REGISTER.md](T321-FILE-CHANGE-REGISTER.md).
