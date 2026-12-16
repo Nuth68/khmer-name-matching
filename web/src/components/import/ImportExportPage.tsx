@@ -30,7 +30,7 @@ import {
   type CsvImportSummary,
 } from "../../utils/identityImportApi";
 
-export type ImportUserRole = "ADMIN" | "REVIEWER" | "VIEWER";
+export type ImportUserRole = "SUPERADMIN" | "ADMIN" | "REVIEWER" | "VIEWER";
 
 type Props = {
   onNavigate?: (route: string) => void;
@@ -141,7 +141,7 @@ export default function ImportExportPage({
   const [importSummary, setImportSummary] = useState<CsvImportSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const isAuthorized = userRole === "ADMIN";
+  const isAuthorized = userRole === "SUPERADMIN" || userRole === "ADMIN";
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
