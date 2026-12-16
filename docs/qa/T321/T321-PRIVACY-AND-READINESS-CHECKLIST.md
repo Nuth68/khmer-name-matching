@@ -7,7 +7,7 @@
 - [ ] Viewer/reviewer/admin field restrictions verified: blocked by missing auth.
 - [ ] CRUD and archive/restore persistence verified: absent.
 - [ ] Duplicate review requires human decision: backend workflow absent; UI is fixture-backed.
-- [x] No automatic merge endpoint was found.
+- [ ] Runtime non-merge safeguard verified: blocked because duplicate review API is absent and no live service was available.
 - [ ] CSV import permissions and persistence verified: backend endpoint absent.
 - [ ] Frontend-to-backend integration verified: blocked by runtime prerequisites and fixture-backed screens.
 

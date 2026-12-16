@@ -9,7 +9,7 @@
 | Intelligent search failures | Not implemented; open T321-D03 |
 | Missing integrated CRUD | Still present; open T321-D03 |
 | Incomplete duplicate workflow | Still present; open T321-D03/D04 |
-| Unavailable score represented as zero | Existing baseline preserves null/unavailable; PASS in algorithm evidence |
+| Unavailable score represented as zero | Baseline output preserves null/unavailable, but runtime regression is REVIEW because executable service verification was blocked |
 | Strict TypeScript CSV fixture failure | Blocked: Node/npm unavailable |
 | Reverse proxy recovery after restart | Blocked: Docker daemon inaccessible |
 

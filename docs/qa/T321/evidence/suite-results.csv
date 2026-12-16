@@ -1,8 +1,17 @@
 name,status,exit_code,duration_seconds,reason
-dataset-validation,PASS,0,0.221,
-algorithm-unittest,FAIL,1,0.286,
-baseline-evaluation,PASS,0,0.34,
-contract-surface,FAIL,,,Static contract surface check; runtime endpoint behavior requires backend dependencies.
-backend-tests,BLOCKED,,0,Node/npm is unavailable in the QA environment; install dependencies and run backend npm test/build/e2e suites.
-frontend-build,BLOCKED,,0,Node/npm is unavailable in the QA environment; run npm build in web when available.
-docker-integration,BLOCKED,,0,Docker CLI exists but daemon access must be verified separately; runner does not mutate services.
+dataset-validation,PASS,0,0.182,
+algorithm-unittest,FAIL,1,0.263,
+model-runtime,BLOCKED,,,XGBoost/joblib artifact could not be loaded in this Python environment.
+baseline-evaluation,PASS,0,0.431,
+runner-self-tests,PASS,0,0.373,
+contract-surface,FAIL,,,Static inventory is discovery evidence; runtime probes are required for acceptance.
+backend-tests,BLOCKED,,0,Node/npm unavailable; run backend test/build/e2e commands after installing declared dependencies.
+frontend-tests,BLOCKED,,0,Node/npm unavailable; run frontend typecheck/build commands after installing declared dependencies.
+backend-build,BLOCKED,,0,Node/npm unavailable; run backend build after installing declared dependencies.
+frontend-build,BLOCKED,,0,Node/npm unavailable; run frontend build after installing declared dependencies.
+docker-environment,FAIL,1,0.399,
+runtime-api-health,BLOCKED,,0,Local service unavailable at http://127.0.0.1:3000/api/health: URLError
+nlp-api-health,BLOCKED,,0,Local service unavailable at http://127.0.0.1:8000/api/health: URLError
+runtime-api,BLOCKED,,0,Runtime API workflow unavailable: URLError
+database-persistence,BLOCKED,,0,Persistence verification requires an isolated PostgreSQL-backed runtime; QA did not mutate a database.
+browser-e2e,BLOCKED,,0,No Playwright/Cypress project or browser runtime is available.

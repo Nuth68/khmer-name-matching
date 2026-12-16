@@ -1,0 +1,6 @@
+[OK] train.csv: 2826 rows | labels={'1': 1392, '0': 1434} | scripts={'kh-la': 1132, 'kh-kh': 867, 'la-la': 827}
+[OK] val.csv: 592 rows | labels={'1': 287, '0': 305} | scripts={'kh-la': 224, 'la-la': 181, 'kh-kh': 187}
+[OK] test.csv: 585 rows | labels={'1': 289, '0': 296} | scripts={'kh-la': 239, 'la-la': 175, 'kh-kh': 171}
+[OK] fictional_pairs.csv: 52 rows | labels={'1': 26, '0': 22, '-1': 4}
+
+[PASS] All dataset splits and samples passed validation with 0 duplicates and 0 leakage.
