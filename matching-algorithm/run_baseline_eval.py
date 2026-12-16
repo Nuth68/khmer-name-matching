@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 
 from name_similarity import compare_names  # noqa: E402
 
-THRESHOLDS = [70, 80, 85, 90]
+THRESHOLDS = [30, 50, 70, 80, 85, 90]
 DEFAULT_THRESHOLD = 80
 
 
@@ -74,6 +74,8 @@ def metrics(rows: list[dict], threshold: int) -> dict:
     recall = tp / (tp + fn) if (tp + fn) else None
     f1 = (2 * precision * recall / (precision + recall)) if precision and recall else (0.0 if precision == 0 or recall == 0 else None)
     accuracy = (tp + tn) / binary_eval if binary_eval else None
+    false_positive_rate = fp / (fp + tn) if (fp + tn) else None
+    false_negative_rate = fn / (fn + tp) if (fn + tp) else None
     return {
         "threshold": threshold,
         "total_rows": len(rows),
@@ -87,6 +89,8 @@ def metrics(rows: list[dict], threshold: int) -> dict:
         "recall": recall,
         "f1": f1,
         "accuracy_excluding_unavailable": accuracy,
+        "false_positive_rate": false_positive_rate,
+        "false_negative_rate": false_negative_rate,
     }
 
 

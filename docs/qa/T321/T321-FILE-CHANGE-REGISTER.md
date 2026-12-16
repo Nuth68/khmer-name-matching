@@ -4,6 +4,7 @@
 
 - `tests/qa/t321/README.md` — runner usage and scope.
 - `tests/qa/t321/run_t321.py` — dependency-free unified QA runner.
+- `tests/qa/t321/test_run_t321.py` — runner unit tests for redaction, working-directory handling and route discovery.
 - `docs/qa/T321/T321-QA-SUMMARY.md`
 - `docs/qa/T321/T321-TEST-PLAN.md`
 - `docs/qa/T321/T321-FUNCTIONAL-TEST-RESULTS.md`
@@ -21,6 +22,12 @@
 logs, and generated baseline JSON/CSV/Markdown output. These are reproducible
 local evidence artifacts, not production source changes.
 
-## Deleted or modified existing files
+## Modified existing files
 
-None. Pre-existing local changes: none at the start of T321 work.
+- `matching-algorithm/run_baseline_eval.py` — added diagnostic thresholds 30 and 50.
+
+## Deleted files
+
+None.
+
+Pre-existing local changes: none at the start of the corrective QA work.

@@ -1,0 +1,64 @@
+
+test_api_server (unittest.loader._FailedTest.test_api_server) ... ERROR
+test_cross_script_khmer_latin_scored_by_hybrid_xgboost (test_name_similarity.NameSimilarityTests.test_cross_script_khmer_latin_scored_by_hybrid_xgboost) ... FAIL
+test_empty_input_has_no_score (test_name_similarity.NameSimilarityTests.test_empty_input_has_no_score) ... ok
+test_hard_negative_scores_low (test_name_similarity.NameSimilarityTests.test_hard_negative_scores_low) ... FAIL
+test_known_khmer_latin_pair_uses_best_dictionary_variant (test_name_similarity.NameSimilarityTests.test_known_khmer_latin_pair_uses_best_dictionary_variant) ... ok
+test_normalizes_unicode_case_and_whitespace (test_name_similarity.NameSimilarityTests.test_normalizes_unicode_case_and_whitespace) ... ok
+test_same_script_hybrid_scoring (test_name_similarity.NameSimilarityTests.test_same_script_hybrid_scoring) ... FAIL
+test_swapped_name_order_and_honorifics_score_high (test_name_similarity.NameSimilarityTests.test_swapped_name_order_and_honorifics_score_high) ... FAIL
+
+======================================================================
+ERROR: test_api_server (unittest.loader._FailedTest.test_api_server)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_api_server
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/unittest/loader.py", line 394, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/unittest/loader.py", line 337, in _get_module_from_name
+    __import__(name)
+  File "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/matching-algorithm/test_api_server.py", line 3, in <module>
+    from fastapi.testclient import TestClient
+ModuleNotFoundError: No module named 'fastapi'
+
+
+======================================================================
+FAIL: test_cross_script_khmer_latin_scored_by_hybrid_xgboost (test_name_similarity.NameSimilarityTests.test_cross_script_khmer_latin_scored_by_hybrid_xgboost)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/matching-algorithm/test_name_similarity.py", line 27, in test_cross_script_khmer_latin_scored_by_hybrid_xgboost
+    self.assertIsNotNone(result.score)
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_hard_negative_scores_low (test_name_similarity.NameSimilarityTests.test_hard_negative_scores_low)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/matching-algorithm/test_name_similarity.py", line 43, in test_hard_negative_scores_low
+    self.assertIsNotNone(result.score)
+AssertionError: unexpectedly None
+
+======================================================================
+FAIL: test_same_script_hybrid_scoring (test_name_similarity.NameSimilarityTests.test_same_script_hybrid_scoring)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/matching-algorithm/test_name_similarity.py", line 15, in test_same_script_hybrid_scoring
+    self.assertEqual(result.method, "hybrid-xgboost")
+AssertionError: 'Levenshtein' != 'hybrid-xgboost'
+- Levenshtein
++ hybrid-xgboost
+
+
+======================================================================
+FAIL: test_swapped_name_order_and_honorifics_score_high (test_name_similarity.NameSimilarityTests.test_swapped_name_order_and_honorifics_score_high)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/matching-algorithm/test_name_similarity.py", line 35, in test_swapped_name_order_and_honorifics_score_high
+    self.assertGreaterEqual(swapped.score, 80)
+AssertionError: 9 not greater than or equal to 80
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.002s
+
+FAILED (failures=4, errors=1)
