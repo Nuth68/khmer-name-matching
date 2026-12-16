@@ -1,0 +1,194 @@
+{
+  "task": "T321",
+  "generated_at": "2026-12-16T15:54:15.947867+00:00",
+  "repository": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+  "commit": "1f086094d3bf3d9edc704a8a9c0b5cc7e3405908",
+  "initial_worktree_status": "?? tests/",
+  "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+  "environment": {
+    "node": null,
+    "npm": null,
+    "docker": "/usr/local/bin/docker"
+  },
+  "results": [
+    {
+      "name": "dataset-validation",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 0.221,
+      "command": [
+        "/usr/bin/python3",
+        "data/validate_dataset.py"
+      ],
+      "log": "docs/qa/T321/evidence/logs/dataset-validation.log"
+    },
+    {
+      "name": "algorithm-unittest",
+      "status": "FAIL",
+      "exit_code": 1,
+      "duration_seconds": 0.286,
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "matching-algorithm",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "log": "docs/qa/T321/evidence/logs/algorithm-unittest.log"
+    },
+    {
+      "name": "baseline-evaluation",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 0.34,
+      "command": [
+        "/usr/bin/python3",
+        "matching-algorithm/run_baseline_eval.py",
+        "--outdir",
+        "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/docs/qa/T321/evidence/evaluation"
+      ],
+      "log": "docs/qa/T321/evidence/logs/baseline-evaluation.log"
+    },
+    {
+      "name": "contract-surface",
+      "status": "FAIL",
+      "checks": {
+        "identity_list": true,
+        "identity_create": false,
+        "identity_update": false,
+        "identity_archive": false,
+        "identity_restore": false,
+        "intelligent_search": false,
+        "name_compare": true,
+        "auth_module_or_guard": false,
+        "duplicate_controller": false
+      },
+      "missing": [
+        "identity_create",
+        "identity_update",
+        "identity_archive",
+        "identity_restore",
+        "intelligent_search",
+        "auth_module_or_guard",
+        "duplicate_controller"
+      ],
+      "reason": "Static contract surface check; runtime endpoint behavior requires backend dependencies."
+    },
+    {
+      "name": "backend-tests",
+      "status": "BLOCKED",
+      "reason": "Node/npm is unavailable in the QA environment; install dependencies and run backend npm test/build/e2e suites.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "frontend-build",
+      "status": "BLOCKED",
+      "reason": "Node/npm is unavailable in the QA environment; run npm build in web when available.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "docker-integration",
+      "status": "BLOCKED",
+      "reason": "Docker CLI exists but daemon access must be verified separately; runner does not mutate services.",
+      "command": [],
+      "duration_seconds": 0
+    }
+  ],
+  "counts": {
+    "PASS": 2,
+    "FAIL": 2,
+    "BLOCKED": 3,
+    "SKIPPED": 0,
+    "REVIEW": 0
+  },
+  "executed_pass_rate_percent": 50.0,
+  "evaluation": {
+    "commit": "1f086094d3bf3d9edc704a8a9c0b5cc7e3405908",
+    "overall": {
+      "70": {
+        "threshold": 70,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 155,
+        "FP": 46,
+        "TN": 184,
+        "FN": 62,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.7711442786069652,
+        "recall": 0.7142857142857143,
+        "f1": 0.7416267942583733,
+        "accuracy_excluding_unavailable": 0.7583892617449665
+      },
+      "80": {
+        "threshold": 80,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 147,
+        "FP": 34,
+        "TN": 196,
+        "FN": 70,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.8121546961325967,
+        "recall": 0.6774193548387096,
+        "f1": 0.7386934673366833,
+        "accuracy_excluding_unavailable": 0.767337807606264
+      },
+      "85": {
+        "threshold": 85,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 141,
+        "FP": 26,
+        "TN": 204,
+        "FN": 76,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.844311377245509,
+        "recall": 0.6497695852534562,
+        "f1": 0.734375,
+        "accuracy_excluding_unavailable": 0.7718120805369127
+      },
+      "90": {
+        "threshold": 90,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 114,
+        "FP": 21,
+        "TN": 209,
+        "FN": 103,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.8444444444444444,
+        "recall": 0.5253456221198156,
+        "f1": 0.6477272727272727,
+        "accuracy_excluding_unavailable": 0.7225950782997763
+      }
+    },
+    "datasets": {
+      "fictional_pairs": "data/samples/fictional_pairs.csv",
+      "splits_test": "data/splits/test.csv"
+    },
+    "thresholds": [
+      70,
+      80,
+      85,
+      90
+    ]
+  }
+}

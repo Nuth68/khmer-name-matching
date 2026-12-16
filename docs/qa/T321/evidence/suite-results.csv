@@ -1,0 +1,8 @@
+name,status,exit_code,duration_seconds,reason
+dataset-validation,PASS,0,0.221,
+algorithm-unittest,FAIL,1,0.286,
+baseline-evaluation,PASS,0,0.34,
+contract-surface,FAIL,,,Static contract surface check; runtime endpoint behavior requires backend dependencies.
+backend-tests,BLOCKED,,0,Node/npm is unavailable in the QA environment; install dependencies and run backend npm test/build/e2e suites.
+frontend-build,BLOCKED,,0,Node/npm is unavailable in the QA environment; run npm build in web when available.
+docker-integration,BLOCKED,,0,Docker CLI exists but daemon access must be verified separately; runner does not mutate services.
