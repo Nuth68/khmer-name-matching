@@ -1,0 +1,6 @@
+external_ref,khmer_name,latin_name,date_of_birth,gender
+KID-MIX-001,ម៉ៅ ស្រីនិច,Mao Sreinich,1995-07-19,female
+KID-MIX-001,ម៉ៅ ស្រីនីច,Mao Sreynech,1995-07-19,female
+KID-MIX-002,,No Khmer Name,1990-01-01,male
+KID-MIX-003,ជុំ វិបុល,Chum Vibol,2099-01-01,male
+KID-MIX-004,<script>alert(1)</script>,Bad Markup,1990-01-01,unknown
