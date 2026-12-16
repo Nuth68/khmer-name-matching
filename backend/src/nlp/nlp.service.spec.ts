@@ -49,7 +49,7 @@ describe('NlpService', () => {
     await expect(service.compare('សុខ ដារ៉ា', 'Sokh Dara')).resolves.toEqual(RAW_RESULT);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://nlp.test/api/v1/names/compare',
+      'http://nlp.test/api/compare',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ firstName: 'សុខ ដារ៉ា', secondName: 'Sokh Dara' }),

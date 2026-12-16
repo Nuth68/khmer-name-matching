@@ -9,7 +9,7 @@ import {
 
 function makeCsvFile(content: string | Uint8Array, name = "sample.csv"): File {
   const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
-  return new File([bytes], name, { type: "text/csv" });
+  return new File([bytes.slice()], name, { type: "text/csv" });
 }
 
 test("buildCsvTemplateContent includes UTF-8 BOM, headers, and Khmer Unicode", () => {

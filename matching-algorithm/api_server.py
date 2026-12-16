@@ -245,8 +245,7 @@ DUPLICATE_CHECK_RESPONSES = {
     tags=["names"],
     summary="Compare two names",
     description=(
-        "Compares two names using normalized Levenshtein distance. Khmer-Latin "
-        "comparisons use dictionary-assisted matching only for exact Khmer dictionary entries. "
+        "Compares two names using the hybrid dictionary + XGBoost Khmer/Latin matcher. "
         "Scores are review signals, not identity evidence."
     ),
 )
