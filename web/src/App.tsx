@@ -19,6 +19,16 @@ import {
 } from "./pages";
 import { initialCases } from "./pages/matching/DuplicateDetectionPage";
 import type { SettingsSection } from "./pages/settings/settingsNavigation";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { mapBackendRoleToSidebarRole, type BackendUserRole } from "./utils/authApi";
+import AccessDeniedView from "./pages/auth/AccessDeniedView";
+import LoginPage from "./pages/login/LoginPage";
+
+const ROUTE_ALLOWED_ROLES: Partial<Record<string, BackendUserRole[]>> = {
+  "Duplicate Detection": ["SUPERADMIN", "ADMIN", "REVIEWER"],
+  "Import & Export": ["SUPERADMIN", "ADMIN"],
+  Settings: ["SUPERADMIN", "ADMIN"],
+};
 
 const DUPLICATE_CASE_QUERY_KEY = "duplicateCase";
 const HIDDEN_PAGE_ROUTES = new Set([
@@ -45,7 +55,10 @@ function writeDuplicateCaseToUrl(caseId: string | null, mode: "push" | "replace"
   window.history[mode === "push" ? "pushState" : "replaceState"]({}, "", url);
 }
 
-function App() {
+function AuthenticatedWorkspace() {
+  const { user, accessToken } = useAuth();
+  const currentRole: BackendUserRole = user?.role ?? "VIEWER";
+  const sidebarRole = mapBackendRoleToSidebarRole(currentRole);
   const initialDuplicateCaseId = getDuplicateCaseFromUrl();
   const [active, setActive] = useState<PageKey>(
     initialDuplicateCaseId ? "Duplicate Detection" : "Dashboard",
@@ -138,6 +151,16 @@ function App() {
   }, [active, settingsSection]);
 
   const content = (() => {
+    const allowedRoles = ROUTE_ALLOWED_ROLES[active];
+    if (allowedRoles && !allowedRoles.includes(currentRole)) {
+      return (
+        <AccessDeniedView
+          requiredRoles={allowedRoles}
+          currentRole={currentRole}
+          onBackToDashboard={() => handleNavigate("Dashboard")}
+        />
+      );
+    }
     if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard navigate={handleNavigate} />;
     if (active === "Dashboard") return <CompleteDashboard navigate={handleNavigate} />;
     // Identity Management
@@ -157,7 +180,15 @@ function App() {
     if (active === "Name Comparison") return <NameComparisonPage />;
     if (active === "Khmer Romanisation") return <RomanisationPage />;
     // Data Management
-    if (active === "Import & Export") return <ImportExportPage onNavigate={handleNavigate} />;
+    if (active === "Import & Export") {
+      return (
+        <ImportExportPage
+          onNavigate={handleNavigate}
+          userRole={currentRole}
+          accessToken={accessToken ?? undefined}
+        />
+      );
+    }
     if (active === "Data Quality") return <DataQualityPage />;
     // Settings
     if (active === "Settings")
@@ -184,7 +215,7 @@ function App() {
         onCollapsedChange={setCollapsed}
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
-        role="admin"
+        role={sidebarRole}
         language={language}
         onLanguageChange={setLanguage}
         dark={dark}
@@ -210,6 +241,29 @@ function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+function AuthGate() {
+  const { isInitializing, isAuthenticated } = useAuth();
+  if (isInitializing) {
+    return (
+      <div style={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+        <span>Checking session...</span>
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
+  return <AuthenticatedWorkspace />;
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
   );
 }
 
