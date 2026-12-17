@@ -156,9 +156,11 @@ def detect_script(text: str) -> str:
 
 
 def normalize_text(text: str) -> str:
-    """Unicode NFC, strip zero-width chars, normalize punctuation/spaces."""
+    """Unicode NFC, strip zero-width chars, normalize Khmer vowel order and spaces."""
     cleaned = unicodedata.normalize("NFC", text or "")
     cleaned = ZERO_WIDTH_RE.sub("", cleaned)
+    # Normalize visually identical Khmer vowel typing orders (e.g. ុី vs ីុ, ុំ vs ំុ)
+    cleaned = re.sub("([\u17b7\u17b8\u17b9\u17ba\u17c6])\u17bb", "\u17bb\\1", cleaned)
     cleaned = cleaned.replace("-", " ").replace("_", " ").replace(".", " ")
     cleaned = PUNCT_RE.sub(" ", cleaned)
     cleaned = WHITESPACE_RE.sub(" ", cleaned).strip()
@@ -226,6 +228,10 @@ def romanize_khmer(text: str) -> str:
         if ch == COENG:
             # Subscript consonant
             if i + 1 < n and norm[i + 1] in KHMER_CONSONANTS:
+                # Word-final subscript យ (្យ, e.g. រម្យ, ភិរម្យ) is silent in Khmer
+                if norm[i + 1] == "យ" and (i + 2 >= n or norm[i + 2] == " "):
+                    i += 2
+                    continue
                 sub_rom, _ = KHMER_CONSONANTS[norm[i + 1]]
                 out.append(sub_rom)
                 i += 2
@@ -276,9 +282,15 @@ def romanize_khmer(text: str) -> str:
 
         if ch in KHMER_CONSONANTS:
             rom, is_o = KHMER_CONSONANTS[ch]
-            # Check if next char is a vowel, subscript, or end of word
+            # Insert inherent vowel for the previous consonant when this consonant
+            # is not followed by an explicit vowel (including codas before COENG or word-end).
             next_ch = norm[i + 1] if i + 1 < n else ""
-            if not has_vowel_in_syllable and next_ch in KHMER_CONSONANTS:
+            has_explicit_vowel_next = next_ch in KHMER_VOWELS or (
+                next_ch in (MUUSIKATOAN, TRIISAP)
+                and i + 2 < n
+                and norm[i + 2] in KHMER_VOWELS
+            )
+            if not has_vowel_in_syllable and not has_explicit_vowel_next:
                 # Insert inherent vowel for the previous consonant
                 out.append("o" if current_o_series else "a")
             out.append(rom)
@@ -347,6 +359,8 @@ def phonetic_key(latin_text: str) -> str:
 
     # Silent trailing 'h' after vowels in Cambodian romanization (e.g. Koh -> Ko, Dara/Darah)
     s = re.sub(r"([aeiou])h\b", r"\1", s)
+    # Word-final 'y' is pronounced 'i' in Cambodian Latin names (e.g. Mony/Moni, Tepy/Tepi)
+    s = re.sub(r"y\b", "i", s)
     # Normalize u -> o for common Khmer o/u romanization overlap (e.g. Sum/Som, Kou/Koh)
     s = s.replace("u", "o")
 

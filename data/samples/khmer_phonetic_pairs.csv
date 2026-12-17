@@ -1,0 +1,22 @@
+pair_id,name_a,name_b,script_pair,label,case_type,split,notes
+KP001,មុនី រម្យ,មុនី រុំ,kh-kh,1,phonetic_variant,train,Same pronunciation (rom/rum)
+KP002,មុនី រម្យ,Mony Rom,kh-la,1,phonetic_variant,train,Cross-script same pronunciation
+KP003,មុនី រុំ,Mony Rum,kh-la,1,phonetic_variant,train,Cross-script same pronunciation
+KP004,ភិរម្យ ដារ៉ា,ភិរុំ ដារ៉ា,kh-kh,1,phonetic_variant,train,Same pronunciation (phirom)
+KP005,សម្បត្តិ វិបុល,សំបត្តិ វិបុល,kh-kh,1,phonetic_variant,train,Same pronunciation (sambat)
+KP006,ចម្រើន សុខា,ចំរើន សុខា,kh-kh,1,phonetic_variant,train,Same pronunciation (chamroen)
+KP007,អុី ឡុង,អីុ ឡុង,kh-kh,1,phonetic_variant,train,Visually identical vowel order
+KP008,សុី ណាត,សីុ ណាត,kh-kh,1,phonetic_variant,train,Visually identical vowel order
+KP009,សុវណ្ណ រតនា,សុវាន់ រ័ត្ននា,kh-kh,1,phonetic_variant,train,Same pronunciation (sovan ratana)
+KP010,មុនី រតនា,មុន្នី រតនា,kh-kh,1,phonetic_variant,train,Doubled vs single consonant
+KP011,ចន្ទ សុភា,ចាន់ សុភា,kh-kh,1,phonetic_variant,train,Same pronunciation (chan)
+KP012,លី ស្រីពេជ្រ,លី ស្រីពិច,kh-kh,1,phonetic_variant,train,Same pronunciation (sreypich)
+KP013,បញ្ញា វឌ្ឍនា,ប៉ាន់ញ៉ា វឌ្ឍនា,kh-kh,1,phonetic_variant,train,Same pronunciation (panha)
+KP014,សិរី មង្គល,សេរី មង្គល,kh-kh,1,phonetic_variant,train,Same pronunciation (serei/sirei)
+KP015,មុនី រម្យ,មុនី រស្មី,kh-kh,0,hard_negative,train,Shared first name different second name
+KP016,មុនី រុំ,មុនី រិទ្ធ,kh-kh,0,hard_negative,train,Shared first name different second name
+KP017,សម្បត្តិ វិបុល,សម្បត្តិ វិសាល,kh-kh,0,hard_negative,train,Shared first name different second name
+KP018,ចន្ទ សុភា,ចន្ទ សុផល,kh-kh,0,hard_negative,train,Shared first name different second name
+KP019,សុវណ្ណ រតនា,សុវណ្ណ តារា,kh-kh,0,hard_negative,train,Shared first name different second name
+KP020,ភិរម្យ ដារ៉ា,ភិរម្យ វិចិត្រ,kh-kh,0,hard_negative,train,Shared first name different second name
+KP021,អុី ឡុង,អុី លី,kh-kh,0,hard_negative,train,Shared first name different second name

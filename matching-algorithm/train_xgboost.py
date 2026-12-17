@@ -122,6 +122,11 @@ def breakdown_by_key(rows: list[dict[str, str]], y_true: np.ndarray, probs: np.n
 
 def main() -> None:
     X_train, y_train, _ = load_split(REPO / "data" / "splits" / "train.csv")
+    phonetic_aug_path = REPO / "data" / "samples" / "khmer_phonetic_pairs.csv"
+    if phonetic_aug_path.exists():
+        X_aug, y_aug, _ = load_split(phonetic_aug_path)
+        X_train = np.vstack([X_train, X_aug])
+        y_train = np.concatenate([y_train, y_aug])
     X_val, y_val, val_rows = load_split(REPO / "data" / "splits" / "val.csv")
     X_test, y_test, test_rows = load_split(REPO / "data" / "splits" / "test.csv")
     X_fic, y_fic, fic_rows = load_fictional(REPO / "data" / "samples" / "fictional_pairs.csv")
