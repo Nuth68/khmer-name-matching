@@ -1,0 +1,365 @@
+{
+  "task": "T321",
+  "run_id": "run-20261216T161320Z",
+  "generated_at": "2026-12-16T16:13:21.896206+00:00",
+  "repository": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+  "commit": "5275260f60e097b39b3647706c2078193885ec25",
+  "initial_worktree_status": "M docs/qa/T321/T321-AI-EVALUATION-REPORT.md\n M docs/qa/T321/T321-DEFECT-REGISTER.md\n M docs/qa/T321/T321-FILE-CHANGE-REGISTER.md\n M docs/qa/T321/T321-FUNCTIONAL-TEST-RESULTS.md\n M docs/qa/T321/T321-PRIVACY-AND-READINESS-CHECKLIST.md\n M docs/qa/T321/T321-QA-SUMMARY.md\n M docs/qa/T321/T321-REGRESSION-REPORT.md\n M docs/qa/T321/T321-REPRODUCTION-GUIDE.md\n M docs/qa/T321/T321-TEST-PLAN.md\n M docs/qa/T321/evidence/suite-results.csv\n M docs/qa/T321/evidence/summary.json\n M matching-algorithm/run_baseline_eval.py\n M tests/qa/t321/README.md\n M tests/qa/t321/run_t321.py\n?? docs/qa/T321/evidence/run-20261216T160922Z/\n?? docs/qa/T321/evidence/run-20261216T160938Z/\n?? docs/qa/T321/evidence/run-20261216T161012Z/\n?? docs/qa/T321/evidence/run-20261216T161016Z/\n?? docs/qa/T321/evidence/run-20261216T161027Z/\n?? docs/qa/T321/evidence/run-20261216T161249Z/\n?? tests/qa/t321/test_run_t321.py",
+  "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+  "environment": {
+    "node": null,
+    "npm": null,
+    "docker": "/usr/local/bin/docker",
+    "psql": "/usr/bin/psql"
+  },
+  "results": [
+    {
+      "name": "dataset-validation",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 0.182,
+      "command": [
+        "/usr/bin/python3",
+        "data/validate_dataset.py"
+      ],
+      "cwd": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+      "log": "docs/qa/T321/evidence/run-20261216T161320Z/logs/dataset-validation.log"
+    },
+    {
+      "name": "algorithm-unittest",
+      "status": "FAIL",
+      "exit_code": 1,
+      "duration_seconds": 0.263,
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "matching-algorithm",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "cwd": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+      "log": "docs/qa/T321/evidence/run-20261216T161320Z/logs/algorithm-unittest.log"
+    },
+    {
+      "name": "model-runtime",
+      "status": "BLOCKED",
+      "reason": "XGBoost/joblib artifact could not be loaded in this Python environment.",
+      "artifact_sha256": "79d4c9bb4ecb0dc37182a74ced63755bfc1d1dd0138914fa2e68e5e6c84a5c21"
+    },
+    {
+      "name": "baseline-evaluation",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 0.431,
+      "command": [
+        "/usr/bin/python3",
+        "matching-algorithm/run_baseline_eval.py",
+        "--outdir",
+        "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching/docs/qa/T321/evidence/run-20261216T161320Z/evaluation"
+      ],
+      "cwd": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+      "log": "docs/qa/T321/evidence/run-20261216T161320Z/logs/baseline-evaluation.log"
+    },
+    {
+      "name": "runner-self-tests",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_seconds": 0.373,
+      "command": [
+        "/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests/qa/t321",
+        "-p",
+        "test_run_t321.py",
+        "-v"
+      ],
+      "cwd": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+      "log": "docs/qa/T321/evidence/run-20261216T161320Z/logs/runner-self-tests.log"
+    },
+    {
+      "name": "contract-surface",
+      "status": "FAIL",
+      "checks": {
+        "identity_list": true,
+        "identity_create": false,
+        "identity_update": false,
+        "intelligent_search": false,
+        "name_compare": true,
+        "auth_or_guard_source": false,
+        "duplicate_routes": false
+      },
+      "missing": [
+        "identity_create",
+        "identity_update",
+        "intelligent_search",
+        "auth_or_guard_source",
+        "duplicate_routes"
+      ],
+      "route_inventory": {
+        "routes": [
+          "GET ",
+          "GET ",
+          "GET api/health",
+          "GET api/v1/system/health",
+          "POST compare"
+        ],
+        "controllers": [
+          {
+            "file": "backend/src/integration/names.controller.ts",
+            "base": "api/v1/names",
+            "methods": [
+              "POST"
+            ]
+          },
+          {
+            "file": "backend/src/integration/identities.controller.ts",
+            "base": "api/v1/identities",
+            "methods": [
+              "GET"
+            ]
+          }
+        ],
+        "source_files": 26
+      },
+      "reason": "Static inventory is discovery evidence; runtime probes are required for acceptance."
+    },
+    {
+      "name": "backend-tests",
+      "status": "BLOCKED",
+      "reason": "Node/npm unavailable; run backend test/build/e2e commands after installing declared dependencies.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "frontend-tests",
+      "status": "BLOCKED",
+      "reason": "Node/npm unavailable; run frontend typecheck/build commands after installing declared dependencies.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "backend-build",
+      "status": "BLOCKED",
+      "reason": "Node/npm unavailable; run backend build after installing declared dependencies.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "frontend-build",
+      "status": "BLOCKED",
+      "reason": "Node/npm unavailable; run frontend build after installing declared dependencies.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "docker-environment",
+      "status": "FAIL",
+      "exit_code": 1,
+      "duration_seconds": 0.399,
+      "command": [
+        "docker",
+        "info"
+      ],
+      "cwd": "/home/sudoku/Documents/Year5_DOC/Project/khmer-name-matching",
+      "log": "docs/qa/T321/evidence/run-20261216T161320Z/logs/docker/docker-environment.log"
+    },
+    {
+      "name": "runtime-api-health",
+      "status": "BLOCKED",
+      "reason": "Local service unavailable at http://127.0.0.1:3000/api/health: URLError",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "nlp-api-health",
+      "status": "BLOCKED",
+      "reason": "Local service unavailable at http://127.0.0.1:8000/api/health: URLError",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "runtime-api",
+      "status": "BLOCKED",
+      "reason": "Runtime API workflow unavailable: URLError",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "database-persistence",
+      "status": "BLOCKED",
+      "reason": "Persistence verification requires an isolated PostgreSQL-backed runtime; QA did not mutate a database.",
+      "command": [],
+      "duration_seconds": 0
+    },
+    {
+      "name": "browser-e2e",
+      "status": "BLOCKED",
+      "reason": "No Playwright/Cypress project or browser runtime is available.",
+      "command": [],
+      "duration_seconds": 0
+    }
+  ],
+  "counts": {
+    "PASS": 3,
+    "FAIL": 3,
+    "BLOCKED": 10,
+    "SKIPPED": 0,
+    "REVIEW": 0
+  },
+  "executed_pass_rate_percent": 50.0,
+  "evaluation": {
+    "commit": "5275260f60e097b39b3647706c2078193885ec25",
+    "overall": {
+      "30": {
+        "threshold": 30,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 180,
+        "FP": 143,
+        "TN": 87,
+        "FN": 37,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.5572755417956656,
+        "recall": 0.8294930875576036,
+        "f1": 0.6666666666666666,
+        "accuracy_excluding_unavailable": 0.5973154362416108,
+        "false_positive_rate": 0.6217391304347826,
+        "false_negative_rate": 0.17050691244239632
+      },
+      "50": {
+        "threshold": 50,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 169,
+        "FP": 85,
+        "TN": 145,
+        "FN": 48,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.6653543307086615,
+        "recall": 0.7788018433179723,
+        "f1": 0.7176220806794055,
+        "accuracy_excluding_unavailable": 0.7024608501118568,
+        "false_positive_rate": 0.3695652173913043,
+        "false_negative_rate": 0.22119815668202766
+      },
+      "70": {
+        "threshold": 70,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 155,
+        "FP": 46,
+        "TN": 184,
+        "FN": 62,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.7711442786069652,
+        "recall": 0.7142857142857143,
+        "f1": 0.7416267942583733,
+        "accuracy_excluding_unavailable": 0.7583892617449665,
+        "false_positive_rate": 0.2,
+        "false_negative_rate": 0.2857142857142857
+      },
+      "80": {
+        "threshold": 80,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 147,
+        "FP": 34,
+        "TN": 196,
+        "FN": 70,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.8121546961325967,
+        "recall": 0.6774193548387096,
+        "f1": 0.7386934673366833,
+        "accuracy_excluding_unavailable": 0.767337807606264,
+        "false_positive_rate": 0.14782608695652175,
+        "false_negative_rate": 0.3225806451612903
+      },
+      "85": {
+        "threshold": 85,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 141,
+        "FP": 26,
+        "TN": 204,
+        "FN": 76,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.844311377245509,
+        "recall": 0.6497695852534562,
+        "f1": 0.734375,
+        "accuracy_excluding_unavailable": 0.7718120805369127,
+        "false_positive_rate": 0.11304347826086956,
+        "false_negative_rate": 0.35023041474654376
+      },
+      "90": {
+        "threshold": 90,
+        "total_rows": 741,
+        "excluded_uncertain": 12,
+        "evaluated_binary_or_unavailable": 729,
+        "binary_evaluated_excluding_unavailable": 447,
+        "TP": 114,
+        "FP": 21,
+        "TN": 209,
+        "FN": 103,
+        "unavailable": 282,
+        "unavailable_rate": 0.3868312757201646,
+        "precision": 0.8444444444444444,
+        "recall": 0.5253456221198156,
+        "f1": 0.6477272727272727,
+        "accuracy_excluding_unavailable": 0.7225950782997763,
+        "false_positive_rate": 0.09130434782608696,
+        "false_negative_rate": 0.47465437788018433
+      }
+    },
+    "datasets": {
+      "fictional_pairs": "data/samples/fictional_pairs.csv",
+      "splits_test": "data/splits/test.csv"
+    },
+    "thresholds": [
+      30,
+      50,
+      70,
+      80,
+      85,
+      90
+    ],
+    "method_distribution": {
+      "Levenshtein": 450,
+      "dictionary-assisted Levenshtein": 7,
+      "unavailable": 284
+    },
+    "script_pair_distribution": {
+      "la-la": 227,
+      "kh-kh": 223,
+      "kh-la": 291
+    },
+    "dataset_sha256": {
+      "data/splits/train.csv": "cfe0bfca98dde5222a606524e4c48d9745cbf98b12991d4f7772765280c68185",
+      "data/splits/val.csv": "c9e0d1b80db0beb19ac294ce8a86dc7459f01d687f3d5697edb70916e8a2e454",
+      "data/splits/test.csv": "84e35cf0a7ad5a29803f5a8ea616d72b30e91a3d6ccb9332fb0ba42493a38465",
+      "data/samples/fictional_pairs.csv": "08cc6df2de0bd2706489a293db6cedd37d0620831e78e8531d4620691b023a76"
+    }
+  },
+  "evidence_run": "docs/qa/T321/evidence/run-20261216T161320Z"
+}
