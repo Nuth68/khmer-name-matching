@@ -1,0 +1,95 @@
+{
+  "task": "T369",
+  "generated_at": "2026-12-16T10:56:46.185971+00:00",
+  "total_split_rows": 4001,
+  "entity_overlap": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  },
+  "splits": {
+    "train": {
+      "file": "data/splits/train.csv",
+      "rows": 2824,
+      "unique_entities": 1637,
+      "positive_ratio": 0.4922,
+      "labels": {
+        "0": 1434,
+        "1": 1390
+      },
+      "script_pairs": {
+        "kh-kh": 867,
+        "kh-la": 1131,
+        "la-la": 826
+      },
+      "case_types": {
+        "easy_negative": 396,
+        "hard_negative": 1038,
+        "order_or_format": 569,
+        "phonetic_variant": 153,
+        "romanisation_variant": 230,
+        "transliteration": 438
+      },
+      "sha256": "58cadca11e83062f240ff038b6fa056b546c3d6cc09a6cca92e4db98826ee6e3"
+    },
+    "val": {
+      "file": "data/splits/val.csv",
+      "rows": 592,
+      "unique_entities": 346,
+      "positive_ratio": 0.4848,
+      "labels": {
+        "0": 305,
+        "1": 287
+      },
+      "script_pairs": {
+        "kh-kh": 187,
+        "kh-la": 224,
+        "la-la": 181
+      },
+      "case_types": {
+        "easy_negative": 84,
+        "hard_negative": 221,
+        "order_or_format": 121,
+        "phonetic_variant": 30,
+        "romanisation_variant": 48,
+        "transliteration": 88
+      },
+      "sha256": "c9e0d1b80db0beb19ac294ce8a86dc7459f01d687f3d5697edb70916e8a2e454"
+    },
+    "test": {
+      "file": "data/splits/test.csv",
+      "rows": 585,
+      "unique_entities": 333,
+      "positive_ratio": 0.494,
+      "labels": {
+        "0": 296,
+        "1": 289
+      },
+      "script_pairs": {
+        "kh-kh": 171,
+        "kh-la": 239,
+        "la-la": 175
+      },
+      "case_types": {
+        "easy_negative": 86,
+        "hard_negative": 210,
+        "order_or_format": 109,
+        "phonetic_variant": 41,
+        "romanisation_variant": 53,
+        "transliteration": 86
+      },
+      "sha256": "84e35cf0a7ad5a29803f5a8ea616d72b30e91a3d6ccb9332fb0ba42493a38465"
+    }
+  },
+  "fictional_benchmark": {
+    "file": "data/samples/fictional_pairs.csv",
+    "rows": 52,
+    "labels": {
+      "-1": 4,
+      "0": 22,
+      "1": 26
+    },
+    "sha256": "08cc6df2de0bd2706489a293db6cedd37d0620831e78e8531d4620691b023a76"
+  },
+  "test_json_sha256": "8f32df3e0385dfe52ad3d2c48536e06fb0c3bce60688cf55f2b6dcbb39b4b34b"
+}
