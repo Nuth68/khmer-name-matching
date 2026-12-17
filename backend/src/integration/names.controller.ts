@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { ApiBadGatewayResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBadGatewayResponse, ApiBody, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { NlpService } from '../nlp/nlp.service.js';
 import { toPublicCompareResult } from './compare-result.js';
 
@@ -83,6 +83,17 @@ export class NamesController {
   @Post('compare')
   @HttpCode(200)
   @ApiOperation({ summary: 'Compare two names through the internal NLP service' })
+  @ApiBody({
+    description: 'Pair of Khmer or Latin names to compare.',
+    schema: {
+      type: 'object',
+      required: ['firstName', 'secondName'],
+      properties: {
+        firstName: { type: 'string', example: 'kou sum saruet' },
+        secondName: { type: 'string', example: 'Koh Som Saroeut' },
+      },
+    },
+  })
   @ApiOkResponse({ description: 'Name similarity evidence returned by FastAPI.' })
   @ApiBadGatewayResponse({ description: 'The internal NLP service failed or was unavailable.' })
   async compare(@Body() body: unknown) {

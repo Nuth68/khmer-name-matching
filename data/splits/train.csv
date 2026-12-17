@@ -1,4 +1,4 @@
-﻿pair_id,name_a,name_b,script_pair,label,case_type,split,notes
+pair_id,name_a,name_b,script_pair,label,case_type,split,notes
 P00001,គោស៊ុំ សារឿត,Koh Som Saroeut,kh-la,1,transliteration,train,Real match (OpenSanctions)
 P00002,គោស៊ុំ សារឿត,គោស៊ុំសារឿត,kh-kh,1,order_or_format,train,Removed space in Khmer name
 P00003,គោស៊ុំ សារឿត,គង់ សំអឿន,kh-kh,0,hard_negative,train,"Same surname/given name, different person"
@@ -1686,8 +1686,6 @@ P01684,Chea Aueng,Chea Pea,la-la,0,hard_negative,train,"Same surname/given name,
 P01685,ជា អឿង,Chea Pea,kh-la,0,hard_negative,train,"Cross-script: same surname/given name, different person"
 P01686,Chea Aueng,Yim Savy,la-la,0,easy_negative,train,Unrelated Latin names
 P01687,ហ៊ូ ស្រីុ,Hu Srey,kh-la,1,transliteration,train,Real match (OpenSanctions)
-P01688,Hu Srey,Hu Sry,la-la,1,romanisation_variant,train,Simulated romanisation spelling variant
-P01689,ហ៊ូ ស្រីុ,Hu Sry,kh-la,1,phonetic_variant,train,Khmer to variant Latin spelling
 P01690,ហ៊ូ ស្រីុ,ហ៊ូ ស្រុី,kh-kh,1,order_or_format,train,Khmer diacritic typing order variant
 P01691,ហ៊ូ ស្រីុ,ហ៊ុន សែន,kh-kh,0,hard_negative,train,High-similarity different person
 P01692,Hu Srey,Hun Sen,la-la,0,hard_negative,train,High-similarity different person

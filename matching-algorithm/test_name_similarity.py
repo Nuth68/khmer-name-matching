@@ -14,6 +14,12 @@ class NameSimilarityTests(unittest.TestCase):
         self.assertGreaterEqual(result.score, 80)
         self.assertEqual(result.method, "hybrid-xgboost")
 
+    def test_homophonous_khmer_names_with_coeng_score_high(self):
+        result = compare_names("មុនី រម្យ", "មុនី រុំ")
+        self.assertIsNotNone(result.score)
+        self.assertGreaterEqual(result.score, 90)
+        self.assertEqual(result.method, "hybrid-xgboost")
+
     def test_known_khmer_latin_pair_uses_best_dictionary_variant(self):
         result = compare_names("សុខ ដារ៉ា", "Sokh Dara")
         self.assertEqual(result.score, 100)

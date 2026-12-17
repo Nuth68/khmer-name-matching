@@ -3,8 +3,11 @@ import { ConfigModule } from '@nestjs/config';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { ImportModule } from './import/import.module.js';
 import { IntegrationModule } from './integration/integration.module.js';
+import { UsersModule } from './users/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -14,6 +17,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     // environments provide the same variables directly.
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
+    AuthModule,
+    UsersModule,
+    ImportModule,
     IntegrationModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,

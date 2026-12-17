@@ -107,7 +107,7 @@ export class NlpService {
   }
 
   async compare(firstName: string, secondName: string): Promise<NlpCompareResult> {
-    const response = await this.requestWithRetry('/api/v1/names/compare', {
+    const response = await this.requestWithRetry('/api/compare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ firstName, secondName }),

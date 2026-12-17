@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { AuthApiError } from "../../utils/authApi";
 import LoginIllustrationCarousel from "./LoginIllustrationCarousel";
 import "./LoginPage.css";
 
 type LoginField = "email" | "password";
 
 export default function LoginPage() {
+  const { login } = useAuth();
   const [resetting, setResetting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<LoginField, string>>>({});
   const resetControl = useRef<HTMLButtonElement>(null);
   const restoreResetFocus = useRef(false);
-  const feedback = resetting
-    ? "Password reset is unavailable in this demo."
-    : "Account sign-in is unavailable in this demo.";
 
   useEffect(() => {
     document.title = resetting ? "Reset password | K-ID" : "Sign in | K-ID";
@@ -24,7 +25,7 @@ export default function LoginPage() {
     }
   }, [resetting]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const email = form.elements.namedItem("login-email");
@@ -34,33 +35,49 @@ export default function LoginPage() {
     const nextErrors: Partial<Record<LoginField, string>> = {};
     if (email.validity.valueMissing) nextErrors.email = "Enter your email address.";
     if (email.validity.typeMismatch) nextErrors.email = "Enter a valid email address.";
-    if (password instanceof HTMLInputElement && password.validity.valueMissing) {
+    if (!resetting && password instanceof HTMLInputElement && password.validity.valueMissing) {
       nextErrors.password = "Enter your password.";
     }
     setErrors(nextErrors);
 
     if (nextErrors.email || nextErrors.password) {
-      setSubmitted(false);
+      setStatusMessage(null);
       const invalidField = nextErrors.email ? email : password;
       if (invalidField instanceof HTMLInputElement) invalidField.focus();
       return;
     }
 
-    form.reset();
-    setShowPassword(false);
-    setSubmitted(true);
+    if (resetting) {
+      setStatusMessage("Password reset is handled by your organization Admin.");
+      return;
+    }
+
+    const passwordValue = password instanceof HTMLInputElement ? password.value : "";
+    setIsSubmitting(true);
+    setStatusMessage(null);
+    try {
+      await login({ email: email.value.trim(), password: passwordValue });
+    } catch (error) {
+      if (error instanceof AuthApiError) {
+        setStatusMessage(error.message);
+      } else {
+        setStatusMessage("Unable to reach the authentication server.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function clearFieldError(field: LoginField) {
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
-    setSubmitted(false);
+    setStatusMessage(null);
   }
 
   function togglePasswordReset() {
     restoreResetFocus.current = true;
     setResetting((current) => !current);
     setShowPassword(false);
-    setSubmitted(false);
+    setStatusMessage(null);
     setErrors({});
   }
 
@@ -95,7 +112,7 @@ export default function LoginPage() {
               </button>
             )}
             <h1 id="login-heading">{resetting ? "Reset password" : "Login"}</h1>
-            <form className="login-form" autoComplete="off" noValidate onSubmit={handleSubmit}>
+            <form className="login-form" autoComplete="off" noValidate onSubmit={(e) => void handleSubmit(e)}>
               <div className="login-field">
                 <label className="login-field-label" htmlFor="login-email">
                   Email address
@@ -163,13 +180,14 @@ export default function LoginPage() {
                     Forgot password?
                   </button>
                 )}
-                <button className="login-submit" type="submit">
-                  {resetting ? "Send reset link" : "Sign in"} <ArrowRight size={17} aria-hidden="true" />
+                <button className="login-submit" disabled={isSubmitting} type="submit">
+                  {resetting ? "Send reset link" : isSubmitting ? "Signing in..." : "Sign in"}{" "}
+                  <ArrowRight size={17} aria-hidden="true" />
                 </button>
               </div>
             </form>
             <div className="login-status" role="status">
-              {submitted && feedback}
+              {statusMessage}
             </div>
             </section>
 

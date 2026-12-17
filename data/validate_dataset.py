@@ -36,6 +36,8 @@ def validate_splits() -> list[str]:
     errors: list[str] = []
     seen_pair_ids: set[str] = set()
     split_unordered_pairs: dict[str, set[tuple[tuple[str, str], str]]] = {}
+    split_entities: dict[str, set[str]] = {}
+    pair_labels: dict[tuple[tuple[str, str], str], set[str]] = {}
 
     for split_name in ("train", "val", "test"):
         path = SPLITS_DIR / f"{split_name}.csv"
@@ -50,6 +52,7 @@ def validate_splits() -> list[str]:
             continue
 
         unordered_set: set[tuple[tuple[str, str], str]] = set()
+        entity_set: set[str] = set()
         label_counts: Counter[str] = Counter()
         script_counts: Counter[str] = Counter()
 
@@ -81,20 +84,34 @@ def validate_splits() -> list[str]:
             if key in unordered_set:
                 errors.append(f"{path.name}:{idx}: duplicate unordered pair ({name_a!r}, {name_b!r}, {sp})")
             unordered_set.add(key)
+            pair_labels.setdefault(key, set()).add(lbl)
+            entity_set.add(name_a.lower())
+            entity_set.add(name_b.lower())
 
             label_counts[lbl] += 1
             script_counts[sp] += 1
 
         split_unordered_pairs[split_name] = unordered_set
+        split_entities[split_name] = entity_set
         print(
             f"[OK] {path.name}: {len(rows)} rows | labels={dict(label_counts)} | scripts={dict(script_counts)}"
         )
+
+    for key, lbls in pair_labels.items():
+        if len(lbls) > 1:
+            errors.append(f"Conflicting labels {sorted(lbls)} for pair {key}")
 
     for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
         if a in split_unordered_pairs and b in split_unordered_pairs:
             overlap = split_unordered_pairs[a] & split_unordered_pairs[b]
             if overlap:
-                errors.append(f"Cross-split leakage between {a} and {b}: {len(overlap)} overlapping pair(s)")
+                errors.append(f"Cross-split pair leakage between {a} and {b}: {len(overlap)} overlapping pair(s)")
+        if a in split_entities and b in split_entities:
+            ent_overlap = split_entities[a] & split_entities[b]
+            if ent_overlap:
+                errors.append(
+                    f"Cross-split entity leakage between {a} and {b}: {len(ent_overlap)} shared name(s) {sorted(ent_overlap)[:5]}"
+                )
 
     return errors
 
