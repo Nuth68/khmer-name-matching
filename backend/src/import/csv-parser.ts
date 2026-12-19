@@ -11,6 +11,84 @@ export const ALLOWED_CSV_COLUMNS = [
   'gender',
 ] as const;
 
+const HEADER_ALIASES: Record<string, string> = {
+  external_ref: 'external_ref',
+  externalref: 'external_ref',
+  ref: 'external_ref',
+  id: 'external_ref',
+  record_id: 'external_ref',
+  recordid: 'external_ref',
+  student_id: 'external_ref',
+  studentid: 'external_ref',
+  patient_id: 'external_ref',
+  patientid: 'external_ref',
+  person_id: 'external_ref',
+  personid: 'external_ref',
+  code: 'external_ref',
+
+  khmer_name: 'khmer_name',
+  khmername: 'khmer_name',
+  name_kh: 'khmer_name',
+  namekh: 'khmer_name',
+  kh_name: 'khmer_name',
+  khname: 'khmer_name',
+  khmer: 'khmer_name',
+  full_name_kh: 'khmer_name',
+  fullnamekh: 'khmer_name',
+
+  latin_name: 'latin_name',
+  latinname: 'latin_name',
+  name_en: 'latin_name',
+  nameen: 'latin_name',
+  en_name: 'latin_name',
+  enname: 'latin_name',
+  english_name: 'latin_name',
+  englishname: 'latin_name',
+  roman_name: 'latin_name',
+  romanname: 'latin_name',
+  full_name_en: 'latin_name',
+  fullnameen: 'latin_name',
+
+  name: 'name',
+  full_name: 'name',
+  fullname: 'name',
+  student_name: 'name',
+  studentname: 'name',
+  patient_name: 'name',
+  patientname: 'name',
+  person_name: 'name',
+  personname: 'name',
+  applicant_name: 'name',
+  applicantname: 'name',
+
+  first_name: 'first_name',
+  firstname: 'first_name',
+  given_name: 'first_name',
+  givenname: 'first_name',
+  last_name: 'last_name',
+  lastname: 'last_name',
+  family_name: 'last_name',
+  familyname: 'last_name',
+  surname: 'last_name',
+
+  date_of_birth: 'date_of_birth',
+  dateofbirth: 'date_of_birth',
+  dob: 'date_of_birth',
+  birth_date: 'date_of_birth',
+  birthdate: 'date_of_birth',
+
+  gender: 'gender',
+  sex: 'gender',
+};
+
+export function canonicalizeCsvHeader(rawHeader: string): string {
+  const key = rawHeader
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  return HEADER_ALIASES[key] ?? HEADER_ALIASES[key.replace(/_/g, '')] ?? key;
+}
+
 export interface ParsedCsvRow {
   rowNumber: number;
   values: Record<string, string>;
@@ -92,22 +170,15 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
     });
   }
 
-  const headers = parseCsvLine(lines[0]).map((h) => h.trim());
-  const missing = REQUIRED_CSV_COLUMNS.filter((col) => !headers.includes(col));
-  if (missing.length > 0) {
-    throw new BadRequestException({
-      message: `Missing required CSV column(s): ${missing.join(', ')}.`,
-      details: missing.map((field) => ({ field, message: 'Required CSV column is missing.' })),
-    });
-  }
-
-  const unknown = headers.filter(
-    (h) => !ALLOWED_CSV_COLUMNS.includes(h as (typeof ALLOWED_CSV_COLUMNS)[number]),
+  const rawHeaders = parseCsvLine(lines[0]).map((h) => h.trim());
+  const headers = rawHeaders.map(canonicalizeCsvHeader);
+  const hasNameColumn = headers.some((h) =>
+    ['khmer_name', 'latin_name', 'name', 'first_name', 'last_name'].includes(h),
   );
-  if (unknown.length > 0) {
+  if (!hasNameColumn) {
     throw new BadRequestException({
-      message: `Unsupported CSV column(s): ${unknown.join(', ')}.`,
-      details: unknown.map((field) => ({ field, message: 'Column is not allowed.' })),
+      message: 'CSV must contain at least one name column (e.g. name, full_name, khmer_name, or latin_name).',
+      details: [{ field: 'name', message: 'A name column is required.' }],
     });
   }
 
@@ -123,7 +194,10 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
     const cols = parseCsvLine(line);
     const values: Record<string, string> = {};
     headers.forEach((h, colIdx) => {
-      values[h] = (cols[colIdx] ?? '').trim();
+      const val = (cols[colIdx] ?? '').trim();
+      if (!(h in values) || (!values[h] && val)) {
+        values[h] = val;
+      }
     });
     return {
       rowNumber: index + 2,
