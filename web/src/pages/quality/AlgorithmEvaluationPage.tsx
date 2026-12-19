@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
   ChevronDown,
@@ -6,52 +6,73 @@ import {
   Database,
   Gauge,
   Target,
-  UploadCloud,
-  Zap,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  EVALUATION_DATASETS,
+  EVALUATION_MODEL_VERSION,
+  FIVE_FOLD_CV_SUMMARY,
+} from "../../data/evaluationMetrics";
 
-const datasets = [
-  "Cambodian names — validated v3",
-  "Civil registry — benchmark v2",
-  "Romanisation pairs — reviewed v1",
-];
-
-const comparisonData = [
-  { name: "K-ID Hybrid", precision: 96.4, recall: 93.8 },
-  { name: "Phonetic", precision: 88.2, recall: 91.1 },
-  { name: "Levenshtein", precision: 84.3, recall: 79.4 },
-  { name: "Romanisation", precision: 91.2, recall: 86.3 },
-];
-
-const metrics = [
-  { label: "Precision", value: "96.4%", delta: "+1.2%", icon: Target },
-  { label: "Recall", value: "93.8%", delta: "+0.6%", icon: Activity },
-  { label: "F1 score", value: "95.1%", delta: "+0.9%", icon: Gauge },
-  { label: "Processing time", value: "42 ms", delta: "−8 ms", icon: Clock3 },
-];
+const pct = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 export default function AlgorithmEvaluationPage() {
-  const [dataset, setDataset] = useState(datasets[0]);
+  const [selectedId, setSelectedId] = useState(EVALUATION_DATASETS[0].id);
   const [datasetOpen, setDatasetOpen] = useState(false);
-  const [threshold, setThreshold] = useState(82);
+  const [threshold, setThreshold] = useState<50 | 80>(50);
+
+  const selectedDataset = useMemo(
+    () => EVALUATION_DATASETS.find((d) => d.id === selectedId) ?? EVALUATION_DATASETS[0],
+    [selectedId],
+  );
+
+  const current = selectedDataset.byThreshold[threshold];
+
+  const comparisonData = useMemo(
+    () =>
+      EVALUATION_DATASETS.map((ds) => ({
+        name: ds.shortLabel,
+        precision: Number((ds.byThreshold[threshold].precision * 100).toFixed(1)),
+        recall: Number((ds.byThreshold[threshold].recall * 100).toFixed(1)),
+      })),
+    [threshold],
+  );
+
+  const metrics = [
+    {
+      label: "Precision",
+      value: pct(current.precision),
+      note: `${current.tp} TP / ${current.tp + current.fp} predicted`,
+      icon: Target,
+    },
+    {
+      label: "Recall",
+      value: pct(current.recall),
+      note: `${current.tp} TP / ${current.tp + current.fn} actual`,
+      icon: Activity,
+    },
+    {
+      label: "F1 score",
+      value: pct(current.f1),
+      note: `Accuracy ${pct(current.accuracy)}`,
+      icon: Gauge,
+    },
+    {
+      label: "ROC-AUC",
+      value: selectedDataset.auc.toFixed(4),
+      note: `5-fold CV F1 ${(FIVE_FOLD_CV_SUMMARY.f1Mean * 100).toFixed(1)}%`,
+      icon: Clock3,
+    },
+  ];
 
   return (
     <div className="ae-page">
       <header className="ae-header">
         <div>
           <h1>Algorithm Evaluation</h1>
-          <p>Compare matching performance on labelled identity datasets</p>
-        </div>
-        <div className="ae-header-actions">
-          <button type="button" className="ae-button is-secondary">
-            <UploadCloud size={16} />
-            Upload dataset
-          </button>
-          <button type="button" className="ae-button is-primary">
-            <Zap size={16} />
-            Run evaluation
-          </button>
+          <p>
+            Validated metrics for <strong>{EVALUATION_MODEL_VERSION}</strong> on labelled datasets
+          </p>
         </div>
       </header>
 
@@ -59,7 +80,7 @@ export default function AlgorithmEvaluationPage() {
         <div className="ae-card-heading">
           <div>
             <h2>Evaluation setup</h2>
-            <p>Choose the benchmark data and decision threshold</p>
+            <p>Select a held-out dataset and threshold band from policy v1-50-80</p>
           </div>
         </div>
 
@@ -75,25 +96,25 @@ export default function AlgorithmEvaluationPage() {
             >
               <span>
                 <Database size={16} />
-                {dataset}
+                {selectedDataset.label}
               </span>
               <ChevronDown size={16} />
             </button>
             {datasetOpen && (
               <div className="ae-dataset-menu" role="listbox" aria-label="Evaluation dataset">
-                {datasets.map((item) => (
+                {EVALUATION_DATASETS.map((item) => (
                   <button
                     type="button"
                     role="option"
-                    aria-selected={dataset === item}
-                    className={dataset === item ? "is-selected" : ""}
-                    key={item}
+                    aria-selected={selectedDataset.id === item.id}
+                    className={selectedDataset.id === item.id ? "is-selected" : ""}
+                    key={item.id}
                     onClick={() => {
-                      setDataset(item);
+                      setSelectedId(item.id);
                       setDatasetOpen(false);
                     }}
                   >
-                    {item}
+                    {item.label}
                   </button>
                 ))}
               </div>
@@ -102,22 +123,24 @@ export default function AlgorithmEvaluationPage() {
 
           <div className="ae-field">
             <div className="ae-field-label-row">
-              <label htmlFor="evaluation-threshold">Similarity threshold</label>
+              <label htmlFor="evaluation-threshold">Decision threshold</label>
               <strong>{threshold}%</strong>
             </div>
-            <div className="ae-threshold-control">
-              <input
-                id="evaluation-threshold"
-                type="range"
-                min="50"
-                max="100"
-                value={threshold}
-                onChange={(event) => setThreshold(Number(event.target.value))}
-              />
-              <div className="ae-threshold-scale" aria-hidden="true">
-                <span>50%</span>
-                <span>100%</span>
-              </div>
+            <div className="ae-threshold-control" style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                className={`ae-button ${threshold === 50 ? "is-primary" : "is-secondary"}`}
+                onClick={() => setThreshold(50)}
+              >
+                50% (review+)
+              </button>
+              <button
+                type="button"
+                className={`ae-button ${threshold === 80 ? "is-primary" : "is-secondary"}`}
+                onClick={() => setThreshold(80)}
+              >
+                80% (likely match)
+              </button>
             </div>
           </div>
 
@@ -126,8 +149,8 @@ export default function AlgorithmEvaluationPage() {
             <div className="ae-record-count">
               <Database size={16} />
               <span>
-                <strong>24,800</strong>
-                <small>labelled pairs</small>
+                <strong>{current.count.toLocaleString()}</strong>
+                <small>evaluated pairs</small>
               </span>
             </div>
           </div>
@@ -142,7 +165,7 @@ export default function AlgorithmEvaluationPage() {
               <div>
                 <span>{metric.label}</span>
                 <strong>{metric.value}</strong>
-                <small>{metric.delta} vs baseline</small>
+                <small>{metric.note}</small>
               </div>
               <span className="ae-metric-icon" aria-hidden="true">
                 <Icon size={19} />
@@ -156,8 +179,8 @@ export default function AlgorithmEvaluationPage() {
         <section className="ae-card ae-chart-card">
           <div className="ae-card-heading">
             <div>
-              <h2>Algorithm comparison</h2>
-              <p>Precision and recall by matching model</p>
+              <h2>Dataset comparison</h2>
+              <p>Precision and recall across evaluated splits at {threshold}%</p>
             </div>
             <div className="ae-chart-legend" aria-label="Chart legend">
               <span>
@@ -179,8 +202,8 @@ export default function AlgorithmEvaluationPage() {
                   tick={{ fill: "var(--muted)", fontSize: 10 }}
                 />
                 <YAxis
-                  domain={[70, 100]}
-                  ticks={[70, 80, 90, 100]}
+                  domain={[50, 100]}
+                  ticks={[50, 60, 70, 80, 90, 100]}
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: "var(--muted)", fontSize: 10 }}
@@ -209,7 +232,9 @@ export default function AlgorithmEvaluationPage() {
           <div className="ae-card-heading">
             <div>
               <h2>Confusion matrix</h2>
-              <p>Results at a {threshold}% similarity threshold</p>
+              <p>
+                {selectedDataset.shortLabel} at a {threshold}% similarity threshold
+              </p>
             </div>
           </div>
           <div className="ae-matrix">
@@ -218,26 +243,26 @@ export default function AlgorithmEvaluationPage() {
             <b>Predicted no match</b>
             <b>Actual match</b>
             <div className="is-correct">
-              <strong>11,634</strong>
+              <strong>{current.tp.toLocaleString()}</strong>
               <span>True positive</span>
             </div>
             <div className="is-error">
-              <strong>768</strong>
+              <strong>{current.fn.toLocaleString()}</strong>
               <span>False negative</span>
             </div>
             <b>Actual no match</b>
             <div className="is-error">
-              <strong>435</strong>
+              <strong>{current.fp.toLocaleString()}</strong>
               <span>False positive</span>
             </div>
             <div className="is-correct">
-              <strong>11,963</strong>
+              <strong>{current.tn.toLocaleString()}</strong>
               <span>True negative</span>
             </div>
           </div>
           <div className="ae-matrix-note">
-            <span>24,800 evaluated pairs</span>
-            <strong>95.1% overall F1 score</strong>
+            <span>{current.count.toLocaleString()} evaluated pairs</span>
+            <strong>{pct(current.f1)} overall F1 score</strong>
           </div>
         </section>
       </div>

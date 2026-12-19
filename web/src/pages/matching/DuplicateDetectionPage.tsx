@@ -41,6 +41,7 @@ import {
 import SearchInput from "../../components/common/SearchInput";
 import MetricCard from "../../components/common/MetricCard";
 import ReviewMergePage from "./ReviewMergePage";
+import { compareNames } from "@/utils/nameSimilarity";
 
 export type DuplicateCase = {
   id: string;
@@ -64,218 +65,17 @@ export type DuplicateCase = {
   createdAt: string;
 };
 
-export const initialCases: DuplicateCase[] = [
-  {
-    id: "KID-008421",
-    aKhmer: "សុខ ដារ៉ា",
-    aLatin: "Sok Dara",
-    bKhmer: "សុខ ដារា",
-    bLatin: "Sok Dara",
-    dobA: "12 Mar 1992",
-    dobB: "12 Mar 1992",
-    phoneA: "+855 12 345 678",
-    phoneB: "+855 12 345 678",
-    provinceA: "Phnom Penh",
-    provinceB: "Phnom Penh",
-    docIdA: "091842761",
-    docIdB: "091842761",
-    docType: "National ID",
-    signals: "DOB, phone and address match",
-    score: 96,
-    status: "Pending",
-    source: "Civil Registry",
-    createdAt: "14 Feb 2024",
-  },
-  {
-    id: "KID-008378",
-    aKhmer: "ចាន់ សុភា",
-    aLatin: "Chan Sophea",
-    bKhmer: "ចាន់ សុភាព",
-    bLatin: "Chan Sopheap",
-    dobA: "04 Nov 1988",
-    dobB: "04 Nov 1988",
-    phoneA: "+855 96 782 104",
-    phoneB: "+855 96 782 100",
-    provinceA: "Battambang",
-    provinceB: "Battambang",
-    docIdA: "N1429810",
-    docIdB: "N1429810",
-    docType: "Passport",
-    signals: "DOB and document number match",
-    score: 93,
-    status: "Pending",
-    source: "Immigration Dept",
-    createdAt: "22 May 2024",
-  },
-  {
-    id: "KID-008209",
-    aKhmer: "លី ស្រីពេជ្រ",
-    aLatin: "Ly Sreypich",
-    bKhmer: "លី ស្រីពេជ្រ",
-    bLatin: "Ly Sreypich",
-    dobA: "21 Jul 1995",
-    dobB: "21 Jul 1995",
-    phoneA: "+855 10 443 821",
-    phoneB: "+855 10 443 821",
-    provinceA: "Siem Reap",
-    provinceB: "Siem Reap",
-    docIdA: "CR-88214",
-    docIdB: "CR-88215",
-    docType: "Civil Registry",
-    signals: "Phone and commune match",
-    score: 89,
-    status: "In review",
-    source: "Civil Registry",
-    createdAt: "10 Mar 2024",
-  },
-  {
-    id: "KID-007956",
-    aKhmer: "ហេង វណ្ណា",
-    aLatin: "Heng Vanna",
-    bKhmer: "ហេង វ៉ាន់ណា",
-    bLatin: "Heng Vanna",
-    dobA: "09 Jan 1990",
-    dobB: "09 Jan 1990",
-    phoneA: "+855 77 302 119",
-    phoneB: "+855 77 302 118",
-    provinceA: "Kandal",
-    provinceB: "Kandal",
-    docIdA: "DL-50921",
-    docIdB: "DL-50921",
-    docType: "Driver License",
-    signals: "Name and address similarity",
-    score: 85,
-    status: "Pending",
-    source: "Transport Ministry",
-    createdAt: "05 Apr 2024",
-  },
-  {
-    id: "KID-007812",
-    aKhmer: "ជា មករា",
-    aLatin: "Chea Makara",
-    bKhmer: "ជា ម៉ាករ៉ា",
-    bLatin: "Chea Makara",
-    dobA: "18 Sep 1986",
-    dobB: "18 Sep 1986",
-    phoneA: "+855 92 861 305",
-    phoneB: "+855 92 861 305",
-    provinceA: "Kampong Cham",
-    provinceB: "Kampong Cham",
-    docIdA: "010839215",
-    docIdB: "010839215",
-    docType: "National ID",
-    signals: "Document number partially matches",
-    score: 81,
-    status: "Resolved",
-    source: "Civil Registry",
-    createdAt: "18 Jan 2024",
-  },
-  {
-    id: "KID-007740",
-    aKhmer: "គឹម សុវណ្ណ",
-    aLatin: "Kim Sovann",
-    bKhmer: "គឹម សុវ៉ាន់",
-    bLatin: "Kim Sovann",
-    dobA: "15 Apr 1993",
-    dobB: "15 Apr 1993",
-    phoneA: "+855 88 519 283",
-    phoneB: "+855 88 519 283",
-    provinceA: "Takeo",
-    provinceB: "Takeo",
-    docIdA: "CR-40291",
-    docIdB: "CR-40291",
-    docType: "Civil Registry",
-    signals: "Same phone and family book ID",
-    score: 94,
-    status: "In review",
-    source: "Civil Registry",
-    createdAt: "12 May 2024",
-  },
-  {
-    id: "KID-007629",
-    aKhmer: "មាស ចន្ទ្រា",
-    aLatin: "Meas Chantra",
-    bKhmer: "មាស ចន្រ្ទា",
-    bLatin: "Meas Chantrea",
-    dobA: "28 Dec 1997",
-    dobB: "28 Dec 1997",
-    phoneA: "+855 78 220 914",
-    phoneB: "+855 78 220 914",
-    provinceA: "Kampot",
-    provinceB: "Kampot",
-    docIdA: "081920472",
-    docIdB: "081920472",
-    docType: "National ID",
-    signals: "Name phonetic match and birth certificate",
-    score: 91,
-    status: "Pending",
-    source: "Civil Registry",
-    createdAt: "02 Feb 2024",
-  },
-  {
-    id: "KID-007551",
-    aKhmer: "នាង ស្រីនិច",
-    aLatin: "Neang Sreynich",
-    bKhmer: "នាង ស្រីនិក",
-    bLatin: "Neang Sreynich",
-    dobA: "03 Jun 1994",
-    dobB: "03 Jun 1994",
-    phoneA: "+855 93 401 829",
-    phoneB: "+855 93 401 829",
-    provinceA: "Prey Veng",
-    provinceB: "Prey Veng",
-    docIdA: "N1829471",
-    docIdB: "N1829471",
-    docType: "Passport",
-    signals: "National ID and photo biometric match",
-    score: 98,
-    status: "Resolved",
-    source: "National ID Dept",
-    createdAt: "19 Apr 2024",
-  },
-  {
-    id: "KID-007482",
-    aKhmer: "អ៊ុង វិសាល",
-    aLatin: "Ung Visal",
-    bKhmer: "អ៊ុង វិសាល",
-    bLatin: "Ung Visal",
-    dobA: "22 Oct 1989",
-    dobB: "22 Oct 1989",
-    phoneA: "+855 11 829 401",
-    phoneB: "+855 11 829 401",
-    provinceA: "Phnom Penh",
-    provinceB: "Kandal",
-    docIdA: "092817263",
-    docIdB: "092817260",
-    docType: "National ID",
-    signals: "Duplicate phone number registered",
-    score: 87,
-    status: "In review",
-    source: "Telecom Gateway",
-    createdAt: "09 Mar 2024",
-  },
-  {
-    id: "KID-007399",
-    aKhmer: "ពេជ្រ សោភា",
-    aLatin: "Pech Sophea",
-    bKhmer: "ពេជ្រ សុភា",
-    bLatin: "Pech Sophea",
-    dobA: "14 Feb 1996",
-    dobB: "14 Feb 1996",
-    phoneA: "+855 85 918 273",
-    phoneB: "+855 85 918 273",
-    provinceA: "Banteay Meanchey",
-    provinceB: "Siem Reap",
-    docIdA: "CR-77291",
-    docIdB: "CR-77291",
-    docType: "Civil Registry",
-    signals: "Matching mother name and DOB",
-    score: 90,
-    status: "Pending",
-    source: "Civil Registry",
-    createdAt: "27 Jan 2024",
-  },
-];
+export const initialCases: DuplicateCase[] = [];
+
+interface ApiIdentityRow {
+  id: string;
+  external_ref: string;
+  status: string;
+  date_of_birth: string | null;
+  created_at?: string | null;
+  khmer_name: string | null;
+  latin_name: string | null;
+}
 
 type SortField = "id" | "aKhmer" | "score" | "status";
 
@@ -480,12 +280,133 @@ export default function DuplicateDetectionPage({
     showToast(`Exported ${rowsToExport.length} duplicate record(s).`);
   };
 
-  const triggerScan = () => {
+  const runRealScan = async (notify = true) => {
     setIsScanning(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/v1/identities");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = (await res.json()) as { data?: ApiIdentityRow[] };
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      const found: DuplicateCase[] = [];
+
+      // Blocking step: group candidate pairs by exact DOB or shared name prefix/token
+      // so scanning all records stays fast instead of O(N^2) API calls.
+      const pairKeys = new Set<string>();
+      const candidatePairs: Array<[number, number]> = [];
+      const addPair = (i: number, j: number) => {
+        const lo = Math.min(i, j);
+        const hi = Math.max(i, j);
+        if (lo === hi) return;
+        const key = `${lo}:${hi}`;
+        if (!pairKeys.has(key)) {
+          pairKeys.add(key);
+          candidatePairs.push([lo, hi]);
+        }
+      };
+
+      const buckets = new Map<string, number[]>();
+      const pushBucket = (bucketKey: string, idx: number) => {
+        const list = buckets.get(bucketKey);
+        if (list) {
+          list.push(idx);
+        } else {
+          buckets.set(bucketKey, [idx]);
+        }
+      };
+
+      rows.forEach((row, idx) => {
+        if (row.date_of_birth) {
+          pushBucket(`dob:${row.date_of_birth.slice(0, 10)}`, idx);
+        }
+        const lat = (row.latin_name ?? "").toLowerCase().replace(/[^a-z\s]/g, " ");
+        lat
+          .split(/\s+/)
+          .filter((t) => t.length >= 3)
+          .forEach((t) => pushBucket(`lat3:${t.slice(0, 3)}`, idx));
+        const kh = (row.khmer_name ?? "").trim();
+        if (kh.length >= 2) {
+          pushBucket(`kh2:${kh.slice(0, 2)}`, idx);
+        }
+      });
+
+      buckets.forEach((indices) => {
+        if (indices.length < 2 || indices.length > 60) return;
+        for (let a = 0; a < indices.length; a += 1) {
+          for (let b = a + 1; b < indices.length; b += 1) {
+            addPair(indices[a], indices[b]);
+          }
+        }
+      });
+
+      // Evaluate candidate pairs in small parallel batches via compareNames API.
+      const BATCH_SIZE = 8;
+      for (let start = 0; start < candidatePairs.length; start += BATCH_SIZE) {
+        const batch = candidatePairs.slice(start, start + BATCH_SIZE);
+        const results = await Promise.all(
+          batch.map(async ([i, j]) => {
+            const a = rows[i];
+            const b = rows[j];
+            const nameA = a.khmer_name || a.latin_name || "";
+            const nameB = b.khmer_name || b.latin_name || "";
+            if (!nameA || !nameB) return null;
+            const cmp = await compareNames(nameA, nameB);
+            const score = cmp.score ?? 0;
+            if (score < 50) return null;
+            const band = score >= 80 ? "Likely match" : "Review";
+            const dobMatch =
+              a.date_of_birth &&
+              b.date_of_birth &&
+              a.date_of_birth.slice(0, 10) === b.date_of_birth.slice(0, 10)
+                ? " + DOB match"
+                : "";
+            return {
+              id: `DUP-${a.external_ref}-${b.external_ref}`,
+              aKhmer: a.khmer_name ?? "—",
+              aLatin: a.latin_name ?? "—",
+              bKhmer: b.khmer_name ?? "—",
+              bLatin: b.latin_name ?? "—",
+              dobA: a.date_of_birth ? a.date_of_birth.slice(0, 10) : "—",
+              dobB: b.date_of_birth ? b.date_of_birth.slice(0, 10) : "—",
+              phoneA: "—",
+              phoneB: "—",
+              provinceA: "—",
+              provinceB: "—",
+              docIdA: a.external_ref || a.id,
+              docIdB: b.external_ref || b.id,
+              docType: "CSV / DB",
+              signals: `${band} (${cmp.method})${dobMatch}`,
+              score,
+              status: "Pending" as const,
+              source: "PostgreSQL",
+              createdAt: a.created_at ? a.created_at.slice(0, 10) : "—",
+            };
+          }),
+        );
+        results.forEach((item) => {
+          if (item) found.push(item);
+        });
+      }
+
+      found.sort((x, y) => y.score - x.score);
+      setCases(found);
+      if (notify) {
+        showToast(`Scan completed. ${found.length} duplicate candidate(s) found from ${rows.length} record(s).`);
+      }
+    } catch {
+      if (notify) {
+        showToast("Scan failed. Unable to reach the API.");
+      }
+    } finally {
       setIsScanning(false);
-      showToast("Scan completed. 10 duplicate candidates identified.");
-    }, 900);
+    }
+  };
+
+  useEffect(() => {
+    void runRealScan(false);
+  }, []);
+
+  const triggerScan = () => {
+    void runRealScan(true);
   };
 
   if (reviewCaseId) {

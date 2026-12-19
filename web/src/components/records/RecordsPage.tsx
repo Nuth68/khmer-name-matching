@@ -1,5 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import SearchInput from "../common/SearchInput";
+import { useAuth } from "../../context/AuthContext";
 import {
   AlertCircle,
   ArrowDown,
@@ -52,308 +53,41 @@ export type IdentityRecord = {
   accuracy: number;
 };
 
-const initialRecords: IdentityRecord[] = [
-  {
-    id: "KID-10482",
-    khmer: "សុខ ដារ៉ា",
-    latin: "Sok Dara",
-    dob: "12 Mar 1992",
-    gender: "Male",
-    phone: "+855 12 345 678",
-    province: "Phnom Penh",
-    docId: "091842761",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "14 Feb 2024",
-    accuracy: 98.4,
-  },
-  {
-    id: "KID-10481",
-    khmer: "ចាន់ សុភា",
-    latin: "Chan Sophea",
-    dob: "04 Nov 1988",
-    gender: "Female",
-    phone: "+855 96 782 104",
-    province: "Battambang",
-    docId: "N1429810",
-    docType: "Passport",
-    status: "Review",
-    source: "Immigration Dept",
-    createdAt: "22 May 2024",
-    accuracy: 91.2,
-  },
-  {
-    id: "KID-10480",
-    khmer: "លី ស្រីពេជ្រ",
-    latin: "Ly Sreypich",
-    dob: "21 Jul 1995",
-    gender: "Female",
-    phone: "+855 10 443 821",
-    province: "Siem Reap",
-    docId: "CR-88214",
-    docType: "Civil Registry",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "10 Mar 2024",
-    accuracy: 99.1,
-  },
-  {
-    id: "KID-10479",
-    khmer: "ហេង វណ្ណា",
-    latin: "Heng Vanna",
-    dob: "09 Jan 1990",
-    gender: "Male",
-    phone: "+855 77 302 119",
-    province: "Kandal",
-    docId: "DL-50921",
-    docType: "Driver License",
-    status: "Incomplete",
-    source: "Transport Ministry",
-    createdAt: "05 Apr 2024",
-    accuracy: 78.5,
-  },
-  {
-    id: "KID-10478",
-    khmer: "ជា មករា",
-    latin: "Chea Makara",
-    dob: "18 Sep 1986",
-    gender: "Male",
-    phone: "+855 92 861 305",
-    province: "Kampong Cham",
-    docId: "010839215",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "18 Jan 2024",
-    accuracy: 97.6,
-  },
-  {
-    id: "KID-10477",
-    khmer: "គឹម សុវណ្ណ",
-    latin: "Kim Sovann",
-    dob: "15 Apr 1993",
-    gender: "Male",
-    phone: "+855 88 519 283",
-    province: "Takeo",
-    docId: "CR-40291",
-    docType: "Civil Registry",
-    status: "Review",
-    source: "Civil Registry",
-    createdAt: "12 May 2024",
-    accuracy: 89.4,
-  },
-  {
-    id: "KID-10476",
-    khmer: "មាស ចន្ទ្រា",
-    latin: "Meas Chantra",
-    dob: "28 Dec 1997",
-    gender: "Female",
-    phone: "+855 78 220 914",
-    province: "Kampot",
-    docId: "081920472",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "02 Feb 2024",
-    accuracy: 98.9,
-  },
-  {
-    id: "KID-10475",
-    khmer: "នាង ស្រីនិច",
-    latin: "Neang Sreynich",
-    dob: "03 Jun 1994",
-    gender: "Female",
-    phone: "+855 93 401 829",
-    province: "Prey Veng",
-    docId: "N1829471",
-    docType: "Passport",
-    status: "Incomplete",
-    source: "Immigration Dept",
-    createdAt: "19 Apr 2024",
-    accuracy: 74.8,
-  },
-  {
-    id: "KID-10474",
-    khmer: "អ៊ុង វិសាល",
-    latin: "Ung Visal",
-    dob: "22 Oct 1989",
-    gender: "Male",
-    phone: "+855 11 829 401",
-    province: "Phnom Penh",
-    docId: "092817263",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "09 Mar 2024",
-    accuracy: 96.7,
-  },
-  {
-    id: "KID-10473",
-    khmer: "ពេជ្រ សោភា",
-    latin: "Pech Sophea",
-    dob: "14 Feb 1996",
-    gender: "Female",
-    phone: "+855 85 918 273",
-    province: "Banteay Meanchey",
-    docId: "CR-77291",
-    docType: "Civil Registry",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "27 Jan 2024",
-    accuracy: 98.1,
-  },
-  {
-    id: "KID-10472",
-    khmer: "អ៊ុក សុផាត",
-    latin: "Ouk Sophat",
-    dob: "17 Aug 1991",
-    gender: "Male",
-    phone: "+855 12 890 123",
-    province: "Kampong Thom",
-    docId: "091234567",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "15 Jan 2024",
-    accuracy: 97.9,
-  },
-  {
-    id: "KID-10471",
-    khmer: "ស៊ុន ចាន់ធី",
-    latin: "Sun Chanthy",
-    dob: "05 Dec 1987",
-    gender: "Female",
-    phone: "+855 97 456 789",
-    province: "Pursat",
-    docId: "CR-99210",
-    docType: "Civil Registry",
-    status: "Review",
-    source: "Civil Registry",
-    createdAt: "11 May 2024",
-    accuracy: 90.5,
-  },
-  {
-    id: "KID-10470",
-    khmer: "វ៉ាន់ សុខុន",
-    latin: "Van Sokhon",
-    dob: "23 Sep 1993",
-    gender: "Male",
-    phone: "+855 81 234 567",
-    province: "Svay Rieng",
-    docId: "098712345",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "03 Mar 2024",
-    accuracy: 98.7,
-  },
-  {
-    id: "KID-10469",
-    khmer: "តែ សុធា",
-    latin: "Te Sothea",
-    dob: "11 Jan 1985",
-    gender: "Male",
-    phone: "+855 70 876 543",
-    province: "Kampot",
-    docId: "N1992011",
-    docType: "Passport",
-    status: "Verified",
-    source: "Immigration Dept",
-    createdAt: "18 Feb 2024",
-    accuracy: 99.3,
-  },
-  {
-    id: "KID-10468",
-    khmer: "ឡុង ចាន់ណា",
-    latin: "Long Channa",
-    dob: "29 Jun 1998",
-    gender: "Female",
-    phone: "+855 69 345 678",
-    province: "Phnom Penh",
-    docId: "091882190",
-    docType: "National ID",
-    status: "Incomplete",
-    source: "Civil Registry",
-    createdAt: "22 Apr 2024",
-    accuracy: 72.1,
-  },
-  {
-    id: "KID-10467",
-    khmer: "កែវ សំណាង",
-    latin: "Keo Samnang",
-    dob: "14 Mar 1992",
-    gender: "Male",
-    phone: "+855 12 765 432",
-    province: "Battambang",
-    docId: "CR-33012",
-    docType: "Civil Registry",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "14 Jan 2024",
-    accuracy: 98.2,
-  },
-  {
-    id: "KID-10466",
-    khmer: "ម៉ៅ គឹមឡេង",
-    latin: "Mao Kimleng",
-    dob: "08 Oct 1996",
-    gender: "Female",
-    phone: "+855 98 123 456",
-    province: "Kandal",
-    docId: "087612345",
-    docType: "National ID",
-    status: "Review",
-    source: "Civil Registry",
-    createdAt: "29 May 2024",
-    accuracy: 88.9,
-  },
-  {
-    id: "KID-10465",
-    khmer: "ឈុន វុទ្ធី",
-    latin: "Chhun Vuthy",
-    dob: "19 May 1989",
-    gender: "Male",
-    phone: "+855 89 654 321",
-    province: "Siem Reap",
-    docId: "N1554210",
-    docType: "Passport",
-    status: "Verified",
-    source: "Immigration Dept",
-    createdAt: "10 Mar 2024",
-    accuracy: 97.4,
-  },
-  {
-    id: "KID-10464",
-    khmer: "គង់ ស្រីមុំ",
-    latin: "Kong Sreymom",
-    dob: "02 Feb 1994",
-    gender: "Female",
-    phone: "+855 77 987 654",
-    province: "Kampong Cham",
-    docId: "010992381",
-    docType: "National ID",
-    status: "Verified",
-    source: "Civil Registry",
-    createdAt: "04 Feb 2024",
-    accuracy: 99.0,
-  },
-  {
-    id: "KID-10463",
-    khmer: "ស៊ីន វិបុល",
-    latin: "Sin Vibol",
-    dob: "30 Jul 1990",
-    gender: "Male",
-    phone: "+855 11 432 109",
-    province: "Kratie",
-    docId: "DL-90812",
-    docType: "Driver License",
-    status: "Incomplete",
-    source: "Transport Ministry",
-    createdAt: "16 Apr 2024",
-    accuracy: 75.3,
-  },
-];
+interface ApiIdentityRow {
+  id: string;
+  external_ref: string;
+  status: string;
+  date_of_birth: string | null;
+  gender?: string | null;
+  created_at?: string | null;
+  khmer_name: string | null;
+  latin_name: string | null;
+}
+
+function mapApiIdentityToRecord(row: ApiIdentityRow): IdentityRecord {
+  const dob = row.date_of_birth ? row.date_of_birth.slice(0, 10) : "—";
+  const createdAt = row.created_at ? row.created_at.slice(0, 10) : "—";
+  const genderRaw = (row.gender ?? "").toLowerCase();
+  const gender: "Male" | "Female" = genderRaw === "female" ? "Female" : "Male";
+  const hasBothNames = Boolean(row.khmer_name && row.latin_name);
+  const status: IdentityRecord["status"] =
+    row.status === "review" ? "Review" : hasBothNames ? "Verified" : "Incomplete";
+  return {
+    id: row.external_ref || row.id,
+    khmer: row.khmer_name ?? "—",
+    latin: row.latin_name ?? "—",
+    dob,
+    gender,
+    phone: "—",
+    province: "—",
+    docId: row.external_ref || "—",
+    docType: "CSV / DB",
+    status,
+    source: "PostgreSQL",
+    createdAt,
+    accuracy: 0,
+  };
+}
 
 type SortField =
   | "id"
@@ -370,7 +104,27 @@ export default function RecordsPage({
 }: {
   onViewRecord?: (record: IdentityRecord) => void;
 }) {
-  const [records, setRecords] = useState<IdentityRecord[]>(initialRecords);
+  const { accessToken } = useAuth();
+  const [records, setRecords] = useState<IdentityRecord[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/identities")
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return (await res.json()) as { success?: boolean; data?: ApiIdentityRow[] };
+      })
+      .then((payload) => {
+        if (!active || !Array.isArray(payload.data)) return;
+        setRecords(payload.data.map(mapApiIdentityToRecord));
+      })
+      .catch(() => {
+        if (active) setRecords([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [query, setQuery] = useState("");
   const [statusTab, setStatusTab] = useState<"All" | "Verified" | "Review" | "Incomplete">("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -439,12 +193,12 @@ export default function RecordsPage({
   // Filter counts
   const counts = useMemo(() => {
     return {
-      all: 128642,
-      verified: 119830,
-      review: 1284,
-      incomplete: 742,
+      all: records.length,
+      verified: records.filter((r) => r.status === "Verified").length,
+      review: records.filter((r) => r.status === "Review").length,
+      incomplete: records.filter((r) => r.status === "Incomplete").length,
     };
-  }, []);
+  }, [records]);
 
   // Filtered & sorted records
   const filteredRecords = useMemo(() => {
@@ -1158,12 +912,36 @@ export default function RecordsPage({
                             type="button"
                             className="row-action-item danger"
                             role="menuitem"
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation();
-                              setRecords((prev) => prev.filter((r) => r.id !== row.id));
-                              setSelectedIds((prev) => prev.filter((id) => id !== row.id));
                               setActionMenuRowId(null);
-                              showToast(`Record ${row.id} deleted.`);
+                              try {
+                                const headers: Record<string, string> = {};
+                                if (accessToken) {
+                                  headers.Authorization = `Bearer ${accessToken}`;
+                                }
+                                const res = await fetch(
+                                  `/api/v1/identities/${encodeURIComponent(row.id)}`,
+                                  { method: "DELETE", headers },
+                                );
+                                if (!res.ok) {
+                                  const errBody = (await res.json().catch(() => null)) as {
+                                    error?: { message?: string };
+                                    message?: string;
+                                  } | null;
+                                  const msg =
+                                    errBody?.error?.message ??
+                                    errBody?.message ??
+                                    `HTTP ${res.status}`;
+                                  showToast(`Delete failed: ${msg}`);
+                                  return;
+                                }
+                                setRecords((prev) => prev.filter((r) => r.id !== row.id));
+                                setSelectedIds((prev) => prev.filter((id) => id !== row.id));
+                                showToast(`Record ${row.id} deleted.`);
+                              } catch {
+                                showToast("Delete failed: unable to reach API.");
+                              }
                             }}
                           >
                             <Trash2 size={15} />
