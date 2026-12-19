@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../database/database.module.js';
-import { parseUtf8IdentityCsv } from './csv-parser.js';
+import { parseUtf8IdentityCsv, parseXlsxIdentityRows } from './csv-parser.js';
 import { validateCsvIdentityRow } from './import.dto.js';
 
 export interface CsvImportRowError {
@@ -27,8 +27,12 @@ export class ImportService {
   async importCsv(
     buffer: Buffer,
     actor: { id: string; organizationId: string },
+    filename = '',
   ): Promise<CsvImportSummary> {
-    const { rows } = parseUtf8IdentityCsv(buffer);
+    const isXlsx = filename.toLowerCase().endsWith('.xlsx');
+    const { rows } = isXlsx
+      ? await parseXlsxIdentityRows(buffer)
+      : parseUtf8IdentityCsv(buffer);
     const seenRefs = new Set<string>();
     const rejectedRows: CsvImportRowError[] = [];
     let acceptedCount = 0;

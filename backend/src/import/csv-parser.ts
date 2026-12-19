@@ -65,20 +65,46 @@ const HEADER_ALIASES: Record<string, string> = {
   firstname: 'first_name',
   given_name: 'first_name',
   givenname: 'first_name',
+  prenom: 'first_name',
+  prenoms: 'first_name',
+  'prénom': 'first_name',
+  'prénoms': 'first_name',
   last_name: 'last_name',
   lastname: 'last_name',
   family_name: 'last_name',
   familyname: 'last_name',
   surname: 'last_name',
+  nom: 'last_name',
+  noms: 'name',
+  nom_et_prenom: 'name',
+  nometprenom: 'name',
+  'nom_et_prénom': 'name',
+  nom_complet: 'name',
+  nomcomplet: 'name',
+  'ឈ្មោះ': 'khmer_name',
+  'គោត្តនាម_និងនាម': 'khmer_name',
+  'គោត្តនាម': 'khmer_name',
+  'នាម': 'khmer_name',
+
+  matricule: 'external_ref',
+  n_etudiant: 'external_ref',
+  no_etudiant: 'external_ref',
 
   date_of_birth: 'date_of_birth',
   dateofbirth: 'date_of_birth',
+  date_of_brith: 'date_of_birth',
+  dateofbrith: 'date_of_birth',
   dob: 'date_of_birth',
   birth_date: 'date_of_birth',
   birthdate: 'date_of_birth',
+  date_de_naissance: 'date_of_birth',
+  datedenaissance: 'date_of_birth',
+  naissance: 'date_of_birth',
 
   gender: 'gender',
   sex: 'gender',
+  sexe: 'gender',
+  'ភេទ': 'gender',
 };
 
 export function canonicalizeCsvHeader(rawHeader: string): string {
@@ -204,6 +230,116 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
       values,
     };
   });
+
+  return { headers, rows };
+}
+
+function cellValueToString(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
+  }
+  if (typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    if (typeof obj.text === 'string') return obj.text.trim();
+    if (Array.isArray(obj.richText)) {
+      return obj.richText
+        .map((part) => (part && typeof part === 'object' && 'text' in part ? String((part as { text: unknown }).text ?? '') : ''))
+        .join('')
+        .trim();
+    }
+    if ('result' in obj && obj.result !== undefined && obj.result !== null) {
+      return cellValueToString(obj.result);
+    }
+  }
+  return String(value).trim();
+}
+
+export async function parseXlsxIdentityRows(buffer: Buffer): Promise<{
+  headers: string[];
+  rows: ParsedCsvRow[];
+}> {
+  if (!buffer || buffer.length === 0) {
+    throw new BadRequestException({ message: 'Uploaded XLSX file is empty.', details: [] });
+  }
+  if (buffer.length > MAX_CSV_BYTES) {
+    throw new PayloadTooLargeException('Uploaded XLSX exceeds the 1 MB file-size limit.');
+  }
+
+  const ExcelJS = await import('exceljs');
+  const workbook = new ExcelJS.default.Workbook();
+  try {
+    await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
+  } catch {
+    throw new BadRequestException({
+      message: 'Uploaded file is not a valid .xlsx Excel workbook.',
+      details: [],
+    });
+  }
+
+  const sheet = workbook.worksheets[0];
+  if (!sheet || sheet.rowCount < 2) {
+    throw new BadRequestException({
+      message: 'XLSX must contain a header row and at least one data row.',
+      details: [],
+    });
+  }
+
+  // Scan the first 10 rows to find the actual header row (handles title banners above headers).
+  const NAME_KEYS = new Set(['khmer_name', 'latin_name', 'name', 'first_name', 'last_name']);
+  let headerRowIndex = -1;
+  let headers: string[] = [];
+  const maxHeaderScan = Math.min(sheet.rowCount, 10);
+  for (let r = 1; r <= maxHeaderScan; r += 1) {
+    const candidateRow = sheet.getRow(r);
+    const rawHeaders: string[] = [];
+    candidateRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+      rawHeaders[colNumber - 1] = cellValueToString(cell.value);
+    });
+    const canonical = rawHeaders.map((h) => canonicalizeCsvHeader(h ?? ''));
+    if (canonical.some((h) => NAME_KEYS.has(h))) {
+      headerRowIndex = r;
+      headers = canonical;
+      break;
+    }
+  }
+
+  if (headerRowIndex === -1) {
+    throw new BadRequestException({
+      message: 'XLSX must contain at least one name column (e.g. name, Noms, full_name, khmer_name, or latin_name).',
+      details: [{ field: 'name', message: 'A name column is required.' }],
+    });
+  }
+
+  const rows: ParsedCsvRow[] = [];
+  for (let r = headerRowIndex + 1; r <= sheet.rowCount; r += 1) {
+    const row = sheet.getRow(r);
+    const values: Record<string, string> = {};
+    let hasAnyValue = false;
+    headers.forEach((h, idx) => {
+      if (!h) return;
+      const val = cellValueToString(row.getCell(idx + 1).value);
+      if (val) hasAnyValue = true;
+      if (!(h in values) || (!values[h] && val)) {
+        values[h] = val;
+      }
+    });
+    if (!hasAnyValue) continue;
+    rows.push({ rowNumber: r, values });
+    if (rows.length > MAX_CSV_ROWS) {
+      throw new BadRequestException({
+        message: `XLSX exceeds the ${MAX_CSV_ROWS}-row limit.`,
+        details: [],
+      });
+    }
+  }
+
+  if (rows.length === 0) {
+    throw new BadRequestException({
+      message: 'XLSX must contain a header row and at least one data row.',
+      details: [],
+    });
+  }
 
   return { headers, rows };
 }

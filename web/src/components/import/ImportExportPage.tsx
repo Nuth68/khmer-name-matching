@@ -342,17 +342,17 @@ export default function ImportExportPage({
                       <div className="dropzone-icon">
                         <UploadCloud size={30} />
                       </div>
-                      <h4>Drag a UTF-8 CSV file to upload</h4>
+                      <h4>Drag a CSV or Excel (.xlsx) file to upload</h4>
                       <span className="upload-or">
                         Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB / {MAX_CSV_ROWS} rows
                       </span>
                       <label className="btn btn-primary dropzone-browse-label">
                         <UploadCloud size={16} />
-                        <span>Browse CSV file</span>
+                        <span>Browse CSV / XLSX file</span>
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept=".csv,text/csv"
+                          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                           disabled={!isAuthorized}
                           style={{ display: "none" }}
                           onChange={(event) => {

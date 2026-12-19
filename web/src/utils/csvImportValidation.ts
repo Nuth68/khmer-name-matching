@@ -87,19 +87,83 @@ export function parseCsvLine(line: string): string[] {
   return fields;
 }
 
+const NAME_HEADER_ALIASES = new Set([
+  "name",
+  "full_name",
+  "fullname",
+  "student_name",
+  "studentname",
+  "patient_name",
+  "patientname",
+  "person_name",
+  "personname",
+  "applicant_name",
+  "applicantname",
+  "khmer_name",
+  "khmername",
+  "name_kh",
+  "namekh",
+  "kh_name",
+  "khname",
+  "khmer",
+  "full_name_kh",
+  "fullnamekh",
+  "latin_name",
+  "latinname",
+  "name_en",
+  "nameen",
+  "en_name",
+  "enname",
+  "english_name",
+  "englishname",
+  "roman_name",
+  "romanname",
+  "full_name_en",
+  "fullnameen",
+  "first_name",
+  "firstname",
+  "given_name",
+  "givenname",
+  "last_name",
+  "lastname",
+  "family_name",
+  "familyname",
+  "surname",
+  "nom",
+  "noms",
+  "prenom",
+  "prenoms",
+  "prénom",
+  "prénoms",
+  "nom_et_prenom",
+  "nometprenom",
+  "nom_complet",
+  "nomcomplet",
+  "ឈ្មោះ",
+  "គោត្តនាម",
+  "នាម",
+]);
+
+function isNameHeader(rawHeader: string): boolean {
+  const key = rawHeader.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return NAME_HEADER_ALIASES.has(key) || NAME_HEADER_ALIASES.has(key.replace(/_/g, ""));
+}
+
 export async function validateCsvFileClient(file: File): Promise<CsvClientValidationResult> {
   const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith(".csv")) {
+  const isCsv = lowerName.endsWith(".csv");
+  const isXlsx = lowerName.endsWith(".xlsx");
+  if (!isCsv && !isXlsx) {
     return {
       ok: false,
-      error: "Only .csv files are supported for identity import.",
+      error: "Only .csv and .xlsx files are supported for identity import.",
     };
   }
 
   if (file.size === 0) {
     return {
       ok: false,
-      error: "The selected CSV file is empty.",
+      error: "The selected file is empty.",
     };
   }
 
@@ -108,6 +172,89 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
       ok: false,
       error: `File exceeds the ${(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB limit.`,
     };
+  }
+
+  if (isXlsx) {
+    try {
+      const XLSX = await import("xlsx");
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+      const sheetName = workbook.SheetNames[0];
+      if (!sheetName) {
+        return { ok: false, error: "Excel workbook contains no worksheets." };
+      }
+      const sheet = workbook.Sheets[sheetName];
+      const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+        header: 1,
+        defval: "",
+        blankrows: false,
+      });
+
+      const formatCell = (val: unknown): string => {
+        if (val === null || val === undefined) return "";
+        if (val instanceof Date) {
+          return Number.isNaN(val.getTime()) ? "" : val.toISOString().slice(0, 10);
+        }
+        return String(val).trim();
+      };
+
+      const maxScan = Math.min(matrix.length, 10);
+      let headerIdx = -1;
+      for (let i = 0; i < maxScan; i += 1) {
+        const candidate = (matrix[i] ?? []).map(formatCell);
+        if (candidate.some(isNameHeader)) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      if (headerIdx === -1) {
+        return {
+          ok: false,
+          error:
+            "Excel sheet must include at least one name column (e.g. name, Noms, full_name, khmer_name, or latin_name).",
+        };
+      }
+
+      const headers = (matrix[headerIdx] ?? []).map(formatCell).filter(Boolean);
+      const rawDataRows = matrix.slice(headerIdx + 1).filter((r) => r.some((c) => formatCell(c) !== ""));
+      if (rawDataRows.length === 0) {
+        return {
+          ok: false,
+          error: "Excel sheet must include a header row and at least one data row.",
+        };
+      }
+      if (rawDataRows.length > MAX_CSV_ROWS) {
+        return {
+          ok: false,
+          error: `Excel sheet contains ${rawDataRows.length} rows, exceeding the ${MAX_CSV_ROWS}-row limit.`,
+        };
+      }
+
+      const previewRows: CsvPreviewRow[] = rawDataRows.slice(0, 5).map((r, idx) => {
+        const values: Record<string, string> = {};
+        headers.forEach((h, colIdx) => {
+          values[h] = formatCell(r[colIdx]);
+        });
+        return {
+          rowNumber: headerIdx + idx + 2,
+          values,
+        };
+      });
+
+      return {
+        ok: true,
+        headers,
+        totalRows: rawDataRows.length,
+        previewRows,
+        warnings: [],
+      };
+    } catch {
+      return {
+        ok: false,
+        error: "Could not read Excel (.xlsx) workbook.",
+      };
+    }
   }
 
   let text: string;
@@ -135,21 +282,11 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
   }
 
   const headers = parseCsvLine(rawLines[0]).map((h) => h.trim());
-  const missingRequired = REQUIRED_CSV_COLUMNS.filter((col) => !headers.includes(col));
-  if (missingRequired.length > 0) {
+  const hasNameColumn = headers.some(isNameHeader);
+  if (!hasNameColumn) {
     return {
       ok: false,
-      error: `Missing required CSV column(s): ${missingRequired.join(", ")}.`,
-    };
-  }
-
-  const unknownColumns = headers.filter(
-    (h) => !ALLOWED_CSV_COLUMNS.includes(h as (typeof ALLOWED_CSV_COLUMNS)[number]),
-  );
-  if (unknownColumns.length > 0) {
-    return {
-      ok: false,
-      error: `Unsupported CSV column(s): ${unknownColumns.join(", ")}.`,
+      error: "CSV must include at least one name column (e.g. name, full_name, khmer_name, or latin_name).",
     };
   }
 
