@@ -36,6 +36,7 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Plus,
   RefreshCw,
   ScanLine,
@@ -45,34 +46,55 @@ import {
   Sparkles,
   Sun,
   Trash2,
-  UploadCloud,
   UserPlus,
   Users,
   X,
   Zap,
 } from "lucide-react";
 import Button from "../../components/common/Button";
+import type { UserRole } from "../../components/navigation/sidebarConfig";
 import ChangePasswordForm from "./ChangePasswordForm";
 import { settingsNavigation, type SettingsSection } from "./settingsNavigation";
 
 type Props = {
   section: SettingsSection;
+  role: UserRole;
   language: "en" | "km";
   onLanguageChange: (language: "en" | "km") => void;
   themeMode: "light" | "dark" | "system";
   onThemeModeChange: (themeMode: "light" | "dark" | "system") => void;
 };
 
+const ROLE_META: Record<UserRole, { label: string; icon: typeof ShieldCheck; className: string }> = {
+  admin: { label: "Organization Admin", icon: ShieldCheck, className: "role-admin" },
+  reviewer: { label: "Reviewer", icon: ClipboardCheck, className: "role-reviewer" },
+  analyst: { label: "Viewer", icon: Eye, className: "role-viewer" },
+  developer: { label: "Viewer", icon: Eye, className: "role-viewer" },
+};
+
+const defaultProfile = {
+  name: "Chenda Sok",
+  email: "chenda@registry.gov.kh",
+  job: "Identity Administrator",
+  phone: "+855 23 888 999",
+};
+
 export default function SettingsPage({
   section,
+  role,
   language,
   onLanguageChange,
   themeMode,
   onThemeModeChange,
 }: Props) {
+  const roleMeta = ROLE_META[role];
+  const RoleIcon = roleMeta.icon;
   const [saved, setSaved] = useState(false);
   const [threshold, setThreshold] = useState("85");
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileDraft, setProfileDraft] = useState(defaultProfile);
+  const [profileSaved, setProfileSaved] = useState(defaultProfile);
   const [passwordPanel, setPasswordPanel] = useState<"security" | null>(null);
 
   useEffect(
@@ -87,6 +109,21 @@ export default function SettingsPage({
     setTimeout(() => setSaved(false), 2400);
   };
 
+  const updateProfile = (field: keyof typeof defaultProfile, value: string) => {
+    setProfileDraft((current) => ({ ...current, [field]: value }));
+  };
+
+  const saveProfile = () => {
+    setProfileSaved({ ...profileDraft });
+    setProfileEditing(false);
+    handleSave();
+  };
+
+  const discardProfile = () => {
+    setProfileDraft({ ...profileSaved });
+    setProfileEditing(false);
+  };
+
   return (
     <>
       <div className="settings-layout">
@@ -97,60 +134,61 @@ export default function SettingsPage({
           {section === "Profile" && (
             <div>
               <div className="settings-profile-card">
-                <div className="settings-avatar-circle" aria-hidden="true">
-                  {profilePhoto ? <img src={profilePhoto} alt="" /> : "CS"}
-                </div>
+                <label className="settings-avatar-upload" title="Upload profile picture">
+                  <span className="settings-avatar-circle">
+                    <img
+                      src={profilePhoto || "/assets/default-avatar.svg"}
+                      alt={profilePhoto ? "Profile preview" : "Default profile avatar"}
+                    />
+                  </span>
+                  <span
+                    className={`settings-avatar-role-icon ${roleMeta.className}`}
+                    title={roleMeta.label}
+                    aria-label={roleMeta.label}
+                  >
+                    <RoleIcon size={14} />
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label="Upload profile picture"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      if (file) setProfilePhoto(URL.createObjectURL(file));
+                    }}
+                  />
+                </label>
                 <div className="settings-profile-meta">
                   <div className="settings-profile-name-row">
-                    <span className="settings-profile-name">Chenda Sok</span>
-                    <span className="settings-profile-badge">
-                      <ShieldCheck size={12} /> Administrator
-                    </span>
+                    <span className="settings-profile-name">{profileSaved.name}</span>
                   </div>
                   <div className="settings-profile-email">
-                    chenda@registry.gov.kh • National Registry of Cambodia
+                    {profileSaved.email} • National Registry of Cambodia
                   </div>
                 </div>
-                <div className="settings-profile-actions">
-                  <label className="settings-btn-outline settings-file-button">
-                    <UploadCloud size={15} /> Change photo
-                    <input
-                      type="file"
-                      accept="image/*"
-                      aria-label="Change profile photo"
-                      onChange={(event) => {
-                        const file = event.currentTarget.files?.[0];
-                        if (file) setProfilePhoto(URL.createObjectURL(file));
-                      }}
-                    />
-                  </label>
-                  <button
-                    className="settings-btn-ghost"
-                    type="button"
-                    onClick={() => setProfilePhoto(null)}
-                    disabled={!profilePhoto}
-                  >
-                    Remove
+                {!profileEditing && (
+                  <button className="settings-btn-outline settings-edit-profile" type="button" onClick={() => setProfileEditing(true)}>
+                    <Pencil size={16} /> Edit profile
                   </button>
-                </div>
+                )}
               </div>
 
               <div className="settings-form">
                 <div className="settings-field">
                   <label htmlFor="pf-fullname">Full name</label>
-                  <input id="pf-fullname" defaultValue="Chenda Sok" />
+                  <input id="pf-fullname" value={profileDraft.name} disabled={!profileEditing} onChange={(event) => updateProfile("name", event.target.value)} />
                 </div>
                 <div className="settings-field">
                   <label htmlFor="pf-email">Email address</label>
-                  <input id="pf-email" type="email" defaultValue="chenda@registry.gov.kh" />
+                  <input id="pf-email" type="email" value={profileDraft.email} disabled={!profileEditing} onChange={(event) => updateProfile("email", event.target.value)} />
                 </div>
                 <div className="settings-field">
                   <label htmlFor="pf-job">Job title</label>
-                  <input id="pf-job" defaultValue="Identity Administrator" />
+                  <input id="pf-job" value={profileDraft.job} disabled={!profileEditing} onChange={(event) => updateProfile("job", event.target.value)} />
                 </div>
                 <div className="settings-field">
                   <label htmlFor="pf-phone">Phone number</label>
-                  <input id="pf-phone" defaultValue="+855 23 888 999" />
+                  <input id="pf-phone" type="tel" value={profileDraft.phone} disabled={!profileEditing} onChange={(event) => updateProfile("phone", event.target.value)} />
                 </div>
               </div>
             </div>
@@ -168,10 +206,6 @@ export default function SettingsPage({
                   </div>
                   <div className="settings-profile-email">Organization profile and public-facing identity</div>
                 </div>
-                <label className="settings-btn-outline settings-file-button">
-                  <UploadCloud size={15} /> Upload logo
-                  <input type="file" accept="image/png,image/jpeg,image/svg+xml" aria-label="Upload organization logo" />
-                </label>
               </div>
               <div className="settings-form">
                 <div className="settings-field">
@@ -180,7 +214,7 @@ export default function SettingsPage({
                 </div>
                 <div className="settings-field">
                   <label htmlFor="org-type">Organization type</label>
-                  <select id="org-type" defaultValue="government">
+                  <select id="org-type" className="settings-org-type-select" defaultValue="government">
                     <option value="government">Government agency</option>
                     <option value="civil">Civil registration authority</option>
                     <option value="research">Research institution</option>
@@ -670,17 +704,31 @@ export default function SettingsPage({
           )}
 
           <div className="settings-footer-actions">
-            {saved && (
-              <span className="settings-save-toast">
-                <CheckCircle2 size={16} /> Preferences saved successfully
-              </span>
+            {section === "Profile" && profileEditing ? (
+              <>
+                <button className="settings-btn-outline" type="button" onClick={discardProfile}>
+                  Discard
+                </button>
+                <Button onClick={saveProfile}>
+                  <Check size={16} /> Save profile
+                </Button>
+              </>
+            ) : null}
+            {section !== "Profile" && (
+              <>
+                {saved && (
+                  <span className="settings-save-toast">
+                    <CheckCircle2 size={16} /> Preferences saved successfully
+                  </span>
+                )}
+                <button className="settings-btn-outline" type="button">
+                  Discard
+                </button>
+                <Button onClick={handleSave}>
+                  <Check size={16} /> Save preferences
+                </Button>
+              </>
             )}
-            <button className="settings-btn-outline" type="button">
-              Discard
-            </button>
-            <Button onClick={handleSave}>
-              <Check size={16} /> Save preferences
-            </Button>
           </div>
         </section>
       </div>

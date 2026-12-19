@@ -15,10 +15,10 @@ import {
   Users,
 } from "lucide-react";
 import {
+  ACCEPTED_CSV_COLUMNS,
   ALLOWED_CSV_COLUMNS,
   MAX_CSV_BYTES,
   MAX_CSV_ROWS,
-  REQUIRED_CSV_COLUMNS,
   downloadCsvTemplate,
   validateCsvFileClient,
   type CsvPreviewRow,
@@ -52,10 +52,13 @@ type SelectedCsvFile = {
 
 const TARGET_FIELD_LABELS: Record<string, string> = {
   external_ref: "External Reference (Unique ID)",
-  khmer_name: "Khmer Full Name (Required)",
+  khmer_name: "Khmer Full Name",
   latin_name: "Latin Full Name (Optional)",
   date_of_birth: "Date of Birth (YYYY-MM-DD)",
   gender: "Gender (male/female/other/unknown)",
+  phone: "Phone Number",
+  province: "Province",
+  status: "Record Status",
 };
 
 function formatBytes(bytes: number): string {
@@ -179,9 +182,14 @@ export default function ImportExportPage({
       return;
     }
 
+    const normalizedFile = new File([validation.normalizedContent], file.name, {
+      type: "text/csv",
+      lastModified: file.lastModified,
+    });
+
     setSelectedFile({
       id: `${file.name}-${file.size}-${file.lastModified}`,
-      file,
+      file: normalizedFile,
       name: file.name,
       sizeLabel: formatBytes(file.size),
       totalRows: validation.totalRows,
@@ -336,7 +344,7 @@ export default function ImportExportPage({
                       </div>
                       <h4>Drag a UTF-8 CSV file to upload</h4>
                       <span className="upload-or">
-                        Required: {REQUIRED_CSV_COLUMNS.join(", ")} · Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB / {MAX_CSV_ROWS} rows
+                        Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB / {MAX_CSV_ROWS} rows
                       </span>
                       <label className="btn btn-primary dropzone-browse-label">
                         <UploadCloud size={16} />
@@ -428,7 +436,7 @@ export default function ImportExportPage({
                     <thead>
                       <tr>
                         <th>Row</th>
-                        {ALLOWED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
+                        {ACCEPTED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
                           <th key={col}>{col}</th>
                         ))}
                       </tr>
@@ -439,7 +447,7 @@ export default function ImportExportPage({
                           <td>
                             <code>#{row.rowNumber}</code>
                           </td>
-                          {ALLOWED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
+                          {ACCEPTED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
                             <td key={col} className={col === "khmer_name" ? "khmer" : undefined}>
                               {row.values[col] || "—"}
                             </td>

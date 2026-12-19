@@ -50,11 +50,11 @@ export default function RomanisationPage() {
           </div>
         </div>
         <div className="kr-input-group">
-          <label htmlFor="khmer-name-input">Khmer name</label>
           <input
             type="text"
             id="khmer-name-input"
             className="khmer kr-simple-input"
+            aria-label="Khmer name"
             aria-invalid={containsEnglish}
             aria-describedby={containsEnglish ? "khmer-name-error" : undefined}
             value={source}
