@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title>Organization building icon</title>
+  <circle cx="64" cy="64" r="64" fill="#0f766e"/>
+  <g fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M47 96V42c0-5 4-9 9-9h16c5 0 9 4 9 9v54"/>
+    <path d="M39 96h50"/>
+    <path d="M57 48h14M57 60h14M57 72h14"/>
+    <path d="M40 96V57H31v39M88 96V57h9v39"/>
+  </g>
+</svg>
