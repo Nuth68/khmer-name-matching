@@ -4945,6 +4945,41 @@ tbody tr:hover {
   display: grid;
   font-size: 13px;
   font-weight: 550;
+  position: relative;
+  overflow: visible;
+}
+
+.km-rail-avatar > img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.km-rail-role-icon {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 2px solid var(--sidebar);
+  border-radius: 50%;
+  background: #eef1f5;
+  color: #64748b;
+}
+
+.km-rail-role-icon.role-admin,
+.km-profile-role-icon.role-admin {
+  background: #e8f0ff;
+  color: #2563eb;
+}
+
+.km-rail-role-icon.role-reviewer,
+.km-profile-role-icon.role-reviewer {
+  background: #e8f7ee;
+  color: #16a34a;
 }
 
 .km-context-panel {
@@ -15016,7 +15051,7 @@ tbody tr:hover {
 }
 
 .settings-panel {
-  min-height: 520px;
+  min-height: 0;
   padding: 28px;
   border-radius: 14px;
   border: 1px solid var(--border);
@@ -15076,6 +15111,58 @@ tbody tr:hover {
   object-fit: cover;
 }
 
+.settings-avatar-upload {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  cursor: pointer;
+}
+
+.settings-avatar-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settings-avatar-upload .settings-avatar-circle {
+  width: 100%;
+  height: 100%;
+  transition: filter 160ms ease;
+}
+
+.settings-avatar-upload:hover .settings-avatar-circle,
+.settings-avatar-upload:focus-within .settings-avatar-circle {
+  filter: brightness(0.88);
+}
+
+.settings-avatar-role-icon {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: #eef1f5;
+  color: #64748b;
+}
+
+.settings-avatar-role-icon.role-admin {
+  background: #e8f0ff;
+  color: #2563eb;
+}
+
+.settings-avatar-role-icon.role-reviewer {
+  background: #e8f7ee;
+  color: #16a34a;
+}
+
 .settings-profile-meta {
   flex: 1;
   min-width: 0;
@@ -15111,6 +15198,21 @@ tbody tr:hover {
   color: #81c995;
 }
 
+.settings-profile-badge.role-admin {
+  background: #e8f0ff;
+  color: #2563eb;
+}
+
+.settings-profile-badge.role-reviewer {
+  background: #e8f7ee;
+  color: #16a34a;
+}
+
+.settings-profile-badge.role-viewer {
+  background: #eef1f5;
+  color: #64748b;
+}
+
 .settings-profile-email {
   font-size: 13.5px;
   color: #64748b;
@@ -15120,6 +15222,11 @@ tbody tr:hover {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.settings-edit-profile {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .settings-btn-outline {
@@ -15257,11 +15364,13 @@ tbody tr:hover {
   border: 1.5px solid var(--border);
   background: var(--surface);
   width: 100%;
+  height: 44px;
   min-height: 44px;
   color: var(--text);
   border-radius: 9px;
   padding: 0 14px;
   font-size: 14px;
+  line-height: 1.2;
   font-family: inherit;
   transition: border-color 160ms ease, box-shadow 160ms ease;
   box-sizing: border-box;
@@ -15270,6 +15379,20 @@ tbody tr:hover {
 .settings-field textarea {
   padding-block: 10px;
   resize: vertical;
+}
+
+.settings-org-type-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 42px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2317223d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 28px center;
+  background-size: 16px 16px;
+}
+
+.dark .settings-org-type-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e2e8f0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 .settings-field input:focus,
@@ -19904,16 +20027,14 @@ body {
   height: 52px;
 }
 
-.km-profile-avatar > span {
+.km-profile-avatar > img {
   display: grid;
   place-items: center;
   width: 52px;
   height: 52px;
-  color: #ffffff;
-  background: var(--primary);
+  background: #ffffff;
   border-radius: 50%;
-  font-size: 14px;
-  font-weight: 700;
+  object-fit: cover;
 }
 
 .km-profile-popover-head strong,
@@ -19935,19 +20056,18 @@ body {
   font-size: 10px;
 }
 
-.km-profile-popover-head b {
+.km-profile-role-icon {
   position: absolute;
-  bottom: -9px;
-  left: 50%;
-  padding: 3px 7px;
-  color: var(--primary);
-  background: #eaf7f3;
-  border: 2px solid var(--surface);
-  border-radius: 999px;
-  font-size: 7px;
-  font-weight: 650;
-  white-space: nowrap;
-  transform: translateX(-50%);
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  color: #64748b;
+  background: #eef1f5;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
 }
 
 .km-workspace-section {
@@ -20240,7 +20360,6 @@ body {
   border-color: var(--primary);
 }
 
-.dark .km-profile-popover-head b,
 .dark .km-workspace-trigger > span,
 .dark .km-workspace-list button > span {
   background: #20382f;

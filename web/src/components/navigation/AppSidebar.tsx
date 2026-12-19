@@ -6,7 +6,9 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  ClipboardCheck,
   ChevronRight,
+  Eye,
   Info,
   LogIn,
   LogOut,
@@ -14,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  ShieldCheck,
   Sun,
   X,
 } from "lucide-react";
@@ -74,11 +77,18 @@ const WORKSPACES = [
     name: "National Identity Registry",
     code: "NIR",
     initials: "NI",
-    logo: "/assets/gic-logo.png",
+    logo: "/assets/Logo.png",
   },
   { id: "civil", name: "Civil Registration", code: "CRD", initials: "CR", logo: null },
   { id: "research", name: "Khmer Name Research Lab", code: "KNR", initials: "KR", logo: null },
 ];
+
+const ROLE_META: Record<UserRole, { label: string; icon: typeof ShieldCheck; className: string }> = {
+  admin: { label: "Organization Admin", icon: ShieldCheck, className: "role-admin" },
+  reviewer: { label: "Reviewer", icon: ClipboardCheck, className: "role-reviewer" },
+  analyst: { label: "Viewer", icon: Eye, className: "role-viewer" },
+  developer: { label: "Viewer", icon: Eye, className: "role-viewer" },
+};
 
 type Props = {
   activeRoute: string;
@@ -155,6 +165,8 @@ export default function AppSidebar({
   const avatarRef = useRef<HTMLButtonElement>(null);
   const currentWorkspace =
     WORKSPACES.find((workspace) => workspace.id === workspaceId) ?? WORKSPACES[0];
+  const roleMeta = ROLE_META[role];
+  const RoleIcon = roleMeta.icon;
 
   // Close on outside click
   useEffect(() => {
@@ -200,10 +212,10 @@ export default function AppSidebar({
           title="Dashboard"
         >
           <img
-            src="/assets/gic-logo.png"
-            alt="GIC Logo"
+            src="/assets/sidebar-building-icon.svg"
+            alt="Organization"
             onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = "./assets/gic-logo.png";
+              (e.currentTarget as HTMLImageElement).src = "/assets/sidebar-building-icon.svg";
             }}
           />
         </button>
@@ -356,9 +368,12 @@ export default function AppSidebar({
               aria-label="Open profile and workspace menu"
               aria-haspopup="dialog"
               aria-expanded={profileOpen}
-              title="Chenda Sok — Administrator"
+              title={`Chenda Sok — ${roleMeta.label}`}
             >
-              CS
+              <img src="/assets/default-avatar.svg" alt="" />
+              <span className={`km-rail-role-icon ${roleMeta.className}`} aria-label={roleMeta.label}>
+                <RoleIcon size={11} />
+              </span>
             </button>
 
             {profileOpen && (
@@ -369,8 +384,10 @@ export default function AppSidebar({
               >
                 <div className="km-profile-popover-head">
                   <div className="km-profile-avatar">
-                    <span>CS</span>
-                    <b>Admin</b>
+                    <img src="/assets/default-avatar.svg" alt="" />
+                    <span className={`km-profile-role-icon ${roleMeta.className}`} title={roleMeta.label} aria-label={roleMeta.label}>
+                      <RoleIcon size={13} />
+                    </span>
                   </div>
                   <div>
                     <strong>Chenda Sok</strong>

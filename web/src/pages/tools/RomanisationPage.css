@@ -171,6 +171,8 @@
   border-radius: 10px;
   background: var(--surface);
   font-size: 19px;
+  line-height: 1.2;
+  padding-block: 0;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
@@ -179,7 +181,7 @@
 }
 
 .kr-simple-input-footer {
-  margin-top: -4px;
+  margin-top: 0;
 }
 
 .kr-simple-input-footer .btn {

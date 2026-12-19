@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import AppSidebar from "./components/navigation/AppSidebar";
 import AppBreadcrumb from "./components/navigation/AppBreadcrumb";
-import type { SidebarLanguage } from "./components/navigation/sidebarConfig";
+import type { SidebarLanguage, UserRole } from "./components/navigation/sidebarConfig";
 import type { PageKey } from "./types";
 
 // Page modules
@@ -195,6 +195,7 @@ function AuthenticatedWorkspace() {
       return (
         <SettingsPage
           section={settingsSection}
+          role={userRole}
           language={language}
           onLanguageChange={setLanguage}
           themeMode={themeMode}
