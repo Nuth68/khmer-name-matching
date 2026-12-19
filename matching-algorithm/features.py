@@ -10,6 +10,7 @@ from rapidfuzz.distance import JaroWinkler
 from khmer_nlp import (
     detect_script,
     phonetic_key,
+    phonetic_oe_i_key,
     strip_honorifics,
     to_latin_representation,
 )
@@ -38,6 +39,9 @@ FEATURE_NAMES: tuple[str, ...] = (
     "min_greedy_token_phon_sim",
     "mean_greedy_token_phon_sim",
     "dict_hit",
+    "oe_i_phon_ratio",
+    "mean_token_last_char_match",
+    "raw_last_char_match",
 )
 
 
@@ -153,6 +157,49 @@ def extract_pair_features(
     token_count_diff = float(abs(len(tokens_a) - len(tokens_b)))
     min_tok_sim, mean_tok_sim = _greedy_token_pair_stats(tokens_a, tokens_b)
 
+    oe_i_a = phonetic_oe_i_key(lat_a)
+    oe_i_b = phonetic_oe_i_key(lat_b)
+    oe_i_phon_ratio = fuzz.ratio(oe_i_a, oe_i_b) / 100.0
+
+    # Trailing-character / coda agreement helps catch hard negatives like
+    # Vanna vs Vannah, សុភា vs សុភាព, and រិទ្ធ vs រិទ្ធី.
+    raw_last_char_match = (
+        1.0 if (raw_ns_a and raw_ns_b and raw_ns_a[-1] == raw_ns_b[-1]) else 0.0
+    )
+    lat_tokens_a = lat_a.split()
+    lat_tokens_b = lat_b.split()
+    mean_token_last_char_match = 0.0
+    if lat_tokens_a and lat_tokens_b:
+        if len(lat_tokens_a) == 1 or len(lat_tokens_b) == 1:
+            ja = "".join(lat_tokens_a)
+            jb = "".join(lat_tokens_b)
+            mean_token_last_char_match = 1.0 if (ja and jb and ja[-1] == jb[-1]) else 0.0
+        else:
+            shorter, longer = (
+                (lat_tokens_a, lat_tokens_b)
+                if len(lat_tokens_a) <= len(lat_tokens_b)
+                else (lat_tokens_b, lat_tokens_a)
+            )
+            used_lat: set[int] = set()
+            last_matches: list[float] = []
+            for ta in shorter:
+                best_idx = -1
+                best_sim = -1.0
+                for idx, tb in enumerate(longer):
+                    if idx in used_lat:
+                        continue
+                    sim = fuzz.ratio(ta, tb) / 100.0
+                    if sim > best_sim:
+                        best_sim = sim
+                        best_idx = idx
+                if best_idx >= 0:
+                    used_lat.add(best_idx)
+                    last_matches.append(
+                        1.0 if (ta and longer[best_idx] and ta[-1] == longer[best_idx][-1]) else 0.0
+                    )
+            if last_matches:
+                mean_token_last_char_match = sum(last_matches) / len(last_matches)
+
     return [
         is_kh_kh,
         is_la_la,
@@ -177,4 +224,7 @@ def extract_pair_features(
         min_tok_sim,
         mean_tok_sim,
         1.0 if dict_hit else 0.0,
+        oe_i_phon_ratio,
+        mean_token_last_char_match,
+        raw_last_char_match,
     ]

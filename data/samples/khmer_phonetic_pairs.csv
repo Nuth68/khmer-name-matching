@@ -20,3 +20,15 @@ KP018,ចន្ទ សុភា,ចន្ទ សុផល,kh-kh,0,hard_negative,
 KP019,សុវណ្ណ រតនា,សុវណ្ណ តារា,kh-kh,0,hard_negative,train,Shared first name different second name
 KP020,ភិរម្យ ដារ៉ា,ភិរម្យ វិចិត្រ,kh-kh,0,hard_negative,train,Shared first name different second name
 KP021,អុី ឡុង,អុី លី,kh-kh,0,hard_negative,train,Shared first name different second name
+HN001,ម៉ៅ សុផា,ម៉ៅ សុភាព,kh-kh,0,hard_negative,train,Extra final consonant (-ព) leak-free pattern
+HN002,ម៉ៅ សុផា,Mao Sopheap,kh-la,0,hard_negative,train,Extra final consonant cross-script leak-free pattern
+HN003,នួន កញ្ញា,នួន កញ្ញះ,kh-kh,0,hard_negative,train,Trailing ា vs ះ leak-free pattern
+HN004,Noun Kanha,Noun Kanhah,la-la,0,hard_negative,train,Trailing a vs ah leak-free pattern
+HN005,កែវ វិទ្យ,កែវ វិទ្យី,kh-kh,0,hard_negative,train,Extra trailing vowel (-ី) leak-free pattern
+HN006,ពុំ សុដា,ពុំ សុដារ,kh-kh,0,hard_negative,train,Extra final consonant (-រ) leak-free pattern
+HN007,ស៊ុន ពិសី,ស៊ុន ពិសិដ្ឋ,kh-kh,0,hard_negative,train,Extra final syllable/coda leak-free pattern
+HN008,ឡុង ម៉ារី,ឡុង ម៉ារីណា,kh-kh,0,hard_negative,train,Extra trailing syllable leak-free pattern
+EP001,កញ្ញា ស្រីនាង,Kanha Sreyneang,kh-la,1,phonetic_variant,train,កញ្ញា used as given name
+EP002,រឿន នរា,រឿន ណារ៉ា,kh-kh,1,phonetic_variant,train,o-series ា vs a-series ា
+EP003,ជួន ភឹម,Choun Phim,kh-la,1,phonetic_variant,train,ឹ (oe) vs i
+EP004,ផល្លា ចិន្តា,Phalla Chantha,kh-la,1,phonetic_variant,train,d vs th / t equivalence

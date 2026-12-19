@@ -39,7 +39,7 @@ export class ImportService {
 
       for (const parsed of rows) {
         const rawRef = (parsed.values.external_ref ?? '').trim();
-        const validated = validateCsvIdentityRow(parsed.values);
+        const validated = validateCsvIdentityRow(parsed.values, parsed.rowNumber);
         if (!validated.ok) {
           rejectedRows.push({
             row: parsed.rowNumber,
@@ -89,19 +89,28 @@ export class ImportService {
           );
           const recordId = insertedRecord.rows[0].id;
 
-          await client.query(
-            `INSERT INTO identity_names (
-               identity_record_id, script, name_type, full_name, normalized_full_name, is_primary
-             ) VALUES ($1, 'khmer', 'primary', $2, $3, true)`,
-            [recordId, item.khmerName, item.khmerNormalized],
-          );
+          if (item.khmerName && item.khmerNormalized) {
+            await client.query(
+              `INSERT INTO identity_names (
+                 identity_record_id, script, name_type, full_name, normalized_full_name, is_primary
+               ) VALUES ($1, 'khmer', 'primary', $2, $3, true)`,
+              [recordId, item.khmerName, item.khmerNormalized],
+            );
+          }
 
           if (item.latinName && item.latinNormalized) {
+            const latinIsPrimary = !item.khmerName;
             await client.query(
               `INSERT INTO identity_names (
                  identity_record_id, script, name_type, full_name, normalized_full_name, romanization_source, is_primary
-               ) VALUES ($1, 'latin', 'transliteration', $2, $3, 'user_input', false)`,
-              [recordId, item.latinName, item.latinNormalized],
+               ) VALUES ($1, 'latin', $2, $3, $4, 'user_input', $5)`,
+              [
+                recordId,
+                latinIsPrimary ? 'primary' : 'transliteration',
+                item.latinName,
+                item.latinNormalized,
+                latinIsPrimary,
+              ],
             );
           }
 

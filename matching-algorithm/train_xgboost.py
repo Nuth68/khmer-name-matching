@@ -187,6 +187,27 @@ def main() -> None:
     test_probs = best_model.predict_proba(X_test)[:, 1]
     fic_probs = best_model.predict_proba(X_fic)[:, 1]
 
+    phon_test_path = REPO / "data" / "samples" / "khmer_phonetic_test.csv"
+    phon_test_report = None
+    if phon_test_path.exists():
+        X_pt, y_pt, pt_rows = load_split(phon_test_path)
+        pt_probs = best_model.predict_proba(X_pt)[:, 1]
+        phon_test_report = {
+            "at_50": compute_metrics(y_pt, pt_probs, 50),
+            "at_80": compute_metrics(y_pt, pt_probs, 80),
+            "at_recommended": compute_metrics(y_pt, pt_probs, best_thresh),
+            "pair_scores": [
+                {
+                    "pair_id": r["pair_id"],
+                    "name_a": r["name_a"],
+                    "name_b": r["name_b"],
+                    "label": int(r["label"]),
+                    "score": int(max(0, min(100, round(float(p) * 100)))),
+                }
+                for r, p in zip(pt_rows, pt_probs)
+            ],
+        }
+
     # Combined evaluation (matches T34 protocol: splits/test.csv + fictional_pairs.csv)
     y_all = np.concatenate([y_test, y_fic])
     probs_all = np.concatenate([test_probs, fic_probs])
@@ -223,6 +244,7 @@ def main() -> None:
             "at_recommended": compute_metrics(y_fic, fic_probs, best_thresh),
             "by_mode_recommended": breakdown_by_key(fic_rows, y_fic, fic_probs, "mode", best_thresh),
         },
+        "khmer_phonetic_test": phon_test_report,
         "top_feature_importances": dict(list(importances.items())[:10]),
     }
 

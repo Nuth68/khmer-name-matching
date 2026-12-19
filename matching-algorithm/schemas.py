@@ -18,6 +18,12 @@ RomanisationVariantKind = Literal[
 
 CompareMethod = Literal["levenshtein", "dictionary-assisted", "hybrid-xgboost", "unavailable"]
 
+MatchDecision = Literal["no_match", "review", "likely_match", "unavailable"]
+
+THRESHOLD_VERSION = "v1-50-80"
+REVIEW_THRESHOLD = 50
+LIKELY_MATCH_THRESHOLD = 80
+
 
 class CompareRequest(BaseModel):
     """Request body for name comparison."""
@@ -115,6 +121,14 @@ class CompareResponse(BaseModel):
     dictionaryEntry: str | None = Field(
         None, description="Khmer dictionary name used for cross-script comparison."
     )
+    decision: MatchDecision = Field(
+        "unavailable",
+        description="Threshold band: no_match (<50), review (50-79), likely_match (>=80).",
+    )
+    thresholdVersion: str | None = Field(
+        None,
+        description="Version identifier of the threshold policy applied.",
+    )
 
 
 class DuplicateCandidateResult(BaseModel):
@@ -129,8 +143,9 @@ class DuplicateCheckResponse(BaseModel):
 
     name: str
     results: list[DuplicateCandidateResult]
-    decision: Literal["not-performed"] = Field(
-        ..., description="No duplicate classification is made by this endpoint."
+    decision: Literal["no_match", "review", "likely_match", "not-performed"] = Field(
+        ...,
+        description="Highest duplicate band across candidates under v1-50-80 (<50 no_match, 50-79 review, >=80 likely_match).",
     )
     note: str = Field(..., description="Similarity evidence is for review only.")
 

@@ -1,0 +1,14 @@
+pair_id,name_a,name_b,script_pair,label,case_type,split,notes
+PT001,សុភារម្យ លី,សុភារុំ លី,kh-kh,1,phonetic_variant,test,Unseen -រម្យ vs -រុំ
+PT002,មនោរម្យ ចាន់,មនោរុំ ចាន់,kh-kh,1,phonetic_variant,test,Unseen -រម្យ vs -រុំ
+PT003,សម្ផស្ស នាង,សំផស្ស នាង,kh-kh,1,phonetic_variant,test,Unseen សម- vs សំ-
+PT004,ចន្ទ្រា សុខ,ចាន់ទ្រា សុខ,kh-kh,1,phonetic_variant,test,Unseen ចន្ទ្រា vs ចាន់ទ្រា
+PT005,វិរិយា ហេង,វិរិយ៉ា ហេង,kh-kh,1,phonetic_variant,test,Unseen យា vs យ៉ា
+PT006,សុីវ៉ាន់ កែវ,សីុវ៉ាន់ កែវ,kh-kh,1,phonetic_variant,test,Unseen vowel order ុី vs ីុ
+PT007,សុភារម្យ លី,សុភារិទ្ធ លី,kh-kh,0,hard_negative,test,Hard negative sharing prefix
+PT008,សម្ផស្ស នាង,សម្បត្តិ នាង,kh-kh,0,hard_negative,test,Hard negative sharing prefix
+PT009,គង់ សុផល,គង់ សុផល្លា,kh-kh,0,hard_negative,test,Similar prefix different name
+PT010,Sok Pich,Sok Pichey,la-la,0,hard_negative,test,Extra trailing -ey
+PT011,កញ្ញា សុភា,Kanha Sophea,kh-la,1,phonetic_variant,test,Unseen កញ្ញា given name
+PT012,វីរៈ តារា,Dara Virak,kh-la,1,phonetic_variant,test,Unseen ea->a + swapped order
+PT013,យឹម លាត,Yim Let,kh-la,1,phonetic_variant,test,Unseen ឹ (oe) vs i

@@ -9,14 +9,18 @@ from fastapi.responses import JSONResponse
 from khmer_nlp import detect_script, romanize_khmer
 from name_similarity import KHMER_VARIANTS, compare_names, normalize_name
 from schemas import (
+    LIKELY_MATCH_THRESHOLD,
     MAX_DUPLICATE_CANDIDATES,
     MAX_NAME_LENGTH,
+    REVIEW_THRESHOLD,
+    THRESHOLD_VERSION,
     CompareRequest,
     CompareResponse,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
     ErrorResponse,
     HealthResponse,
+    MatchDecision,
     RomanizeRequest,
     RomanizeResponse,
 )
@@ -198,6 +202,16 @@ async def _compare_names(payload: CompareRequest, request: Request) -> CompareRe
     return _comparison_response(payload.firstName, payload.secondName)
 
 
+def _classify_score(score: int | None) -> MatchDecision:
+    if score is None:
+        return "unavailable"
+    if score < REVIEW_THRESHOLD:
+        return "no_match"
+    if score < LIKELY_MATCH_THRESHOLD:
+        return "review"
+    return "likely_match"
+
+
 def _comparison_response(first_name: str, second_name: str) -> CompareResponse:
     result = compare_names(first_name, second_name)
     method = (
@@ -205,6 +219,7 @@ def _comparison_response(first_name: str, second_name: str) -> CompareResponse:
         if result.method == "dictionary-assisted Levenshtein"
         else result.method.lower()
     )
+    decision = _classify_score(result.score)
     return CompareResponse(
         score=result.score,
         explanation=result.explanation,
@@ -216,6 +231,8 @@ def _comparison_response(first_name: str, second_name: str) -> CompareResponse:
         dictionaryEntry=(
             result.dictionary_entry.khmer if result.dictionary_entry is not None else None
         ),
+        decision=decision,
+        thresholdVersion=THRESHOLD_VERSION if result.score is not None else None,
     )
 
 
@@ -273,19 +290,31 @@ async def check_duplicates(
     if len(raw_body) > MAX_REQUEST_BYTES:
         raise HTTPException(status_code=413, detail="Request body is too large")
 
+    results = [
+        {
+            "candidateName": candidate_name,
+            "comparison": _comparison_response(payload.name, candidate_name),
+        }
+        for candidate_name in payload.candidates
+    ]
+    decisions = {item["comparison"].decision for item in results}
+    if "likely_match" in decisions:
+        overall_decision = "likely_match"
+    elif "review" in decisions:
+        overall_decision = "review"
+    elif "no_match" in decisions:
+        overall_decision = "no_match"
+    else:
+        overall_decision = "not-performed"
+
     return DuplicateCheckResponse(
         name=payload.name,
-        results=[
-            {
-                "candidateName": candidate_name,
-                "comparison": _comparison_response(payload.name, candidate_name),
-            }
-            for candidate_name in payload.candidates
-        ],
-        decision="not-performed",
+        results=results,
+        decision=overall_decision,
         note=(
-            "Similarity scores are review evidence only. No duplicate threshold or "
-            "duplicate/not-duplicate decision is applied."
+            f"Threshold policy {THRESHOLD_VERSION}: <{REVIEW_THRESHOLD} no_match, "
+            f"{REVIEW_THRESHOLD}-{LIKELY_MATCH_THRESHOLD - 1} review, "
+            f">={LIKELY_MATCH_THRESHOLD} likely_match. Scores are review evidence only."
         ),
     )
 
