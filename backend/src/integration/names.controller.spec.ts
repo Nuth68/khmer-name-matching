@@ -41,7 +41,7 @@ describe('NamesController', () => {
       success: true,
       data: {
         score: 93,
-        confidenceLevel: null,
+        confidenceLevel: 'high',
         comparisonType: 'khmer_latin',
         method: 'hybrid-xgboost',
         explanation: 'Fictional comparison.',
@@ -53,7 +53,7 @@ describe('NamesController', () => {
           distance: 1,
           maxLength: 7,
         },
-        thresholdVersion: null,
+        thresholdVersion: 'v1-50-80',
       },
     });
     expect(compare).toHaveBeenCalledWith('សុខ ដារ៉ា', 'Sokh Dara');

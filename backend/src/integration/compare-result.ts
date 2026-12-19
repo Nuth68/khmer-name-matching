@@ -82,21 +82,40 @@ export function comparisonTypeFor(firstName: string, secondName: string): Compar
   return 'khmer_latin';
 }
 
+export const THRESHOLD_VERSION = 'v1-50-80';
+export const REVIEW_THRESHOLD = 50;
+export const LIKELY_MATCH_THRESHOLD = 80;
+
+export function confidenceLevelForScore(score: number | null): ConfidenceLevel {
+  if (score === null) {
+    return null;
+  }
+  if (score < REVIEW_THRESHOLD) {
+    return 'low';
+  }
+  if (score < LIKELY_MATCH_THRESHOLD) {
+    return 'medium';
+  }
+  return 'high';
+}
+
 /**
  * Transform raw FastAPI evidence into the approved NestJS response body.
  *
- * `confidenceLevel` and `thresholdVersion` are intentionally `null`: the
- * approved contract forbids fabricating a band before threshold values are
- * validated. `comparisonType` is derived only from the submitted scripts.
+ * Applies the approved 3-band threshold policy (`v1-50-80`):
+ * - `< 50`: `low` (no match)
+ * - `50–79`: `medium` (review)
+ * - `>= 80`: `high` (likely match)
  */
 export function toPublicCompareResult(
   result: NlpCompareResult,
   firstName: string,
   secondName: string,
 ): PublicCompareResult {
+  const confidenceLevel = confidenceLevelForScore(result.score);
   return {
     score: result.score,
-    confidenceLevel: null,
+    confidenceLevel,
     comparisonType: comparisonTypeFor(firstName, secondName),
     method: result.method,
     explanation: result.explanation,
@@ -108,6 +127,6 @@ export function toPublicCompareResult(
       distance: result.distance,
       maxLength: result.maxLength,
     },
-    thresholdVersion: null,
+    thresholdVersion: confidenceLevel === null ? null : THRESHOLD_VERSION,
   };
 }
