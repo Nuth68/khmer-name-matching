@@ -38,7 +38,7 @@ export class ImportController {
       limits: { fileSize: MAX_CSV_BYTES },
     }),
   )
-  @ApiOperation({ summary: 'Import fictional identity records from UTF-8 CSV (Admin only)' })
+  @ApiOperation({ summary: 'Import identity records from UTF-8 CSV or XLSX (Admin only)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -60,10 +60,14 @@ export class ImportController {
       });
     }
 
-    const summary = await this.importService.importCsv(file.buffer, {
-      id: req.user.id,
-      organizationId: req.user.organizationId,
-    });
+    const summary = await this.importService.importCsv(
+      file.buffer,
+      {
+        id: req.user.id,
+        organizationId: req.user.organizationId,
+      },
+      file.originalname,
+    );
 
     return {
       success: true,
