@@ -177,10 +177,14 @@ def strip_honorifics(text: str) -> tuple[str, bool]:
     for prefix in KHMER_HONORIFICS:
         if norm.startswith(prefix):
             remainder = norm[len(prefix) :].strip()
-            if remainder:
-                norm = remainder
-                had = True
-                break
+            if not remainder:
+                continue
+            # "កញ្ញា" (Kanha) is also a common given name; only strip as a title when 2+ name tokens remain.
+            if prefix == "កញ្ញា" and len(remainder.split()) < 2:
+                continue
+            norm = remainder
+            had = True
+            break
 
     tokens = norm.split()
     filtered = [t for t in tokens if t.lower() not in LATIN_HONORIFICS]
@@ -345,7 +349,7 @@ def phonetic_key(latin_text: str) -> str:
         ("au", "o"),
         ("ov", "o"),
         ("ae", "e"),
-        ("ea", "e"),
+        ("ea", "a"),
         ("ie", "i"),
         ("ua", "o"),
         ("qu", "k"),
@@ -368,3 +372,8 @@ def phonetic_key(latin_text: str) -> str:
     s = re.sub(r"([a-z])\1+", r"\1", s)
     s = WHITESPACE_RE.sub(" ", s).strip()
     return s
+
+
+def phonetic_oe_i_key(latin_text: str) -> str:
+    """Secondary phonetic key collapsing oe <-> i for Khmer ឹ/i romanization overlap (e.g. Phim/Poem)."""
+    return phonetic_key(latin_text).replace("oe", "i")
