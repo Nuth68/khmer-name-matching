@@ -34,7 +34,7 @@ export type MatchType =
 
 export type MatchingStatus = 'available' | 'unavailable' | 'not_requested';
 
-interface SearchRecordRow {
+export interface SearchRecordRow {
   id: string;
   external_ref: string | null;
   status: string;
@@ -67,7 +67,7 @@ interface WorkingRecord {
   best: BestMatch;
 }
 
-interface RankedSearchRecord extends SearchRecordRow {
+export interface RankedSearchRecord extends SearchRecordRow {
   khmer_name: string | null;
   latin_name: string | null;
   match_score: number;

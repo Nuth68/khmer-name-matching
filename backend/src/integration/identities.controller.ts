@@ -27,7 +27,10 @@ import { Roles } from '../auth/roles.decorator.js';
 import { RolesGuard } from '../auth/roles.guard.js';
 import { PG_POOL } from '../database/database.module.js';
 import { MAX_CSV_BYTES } from '../import/csv-parser.js';
-import { IdentitySearchService } from './identity-search.service.js';
+import {
+  IdentitySearchService,
+  type RankedSearchRecord,
+} from './identity-search.service.js';
 import {
   canSeeArchived,
   DEFAULT_PAGE_SIZE,
