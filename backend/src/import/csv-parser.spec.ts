@@ -1,6 +1,6 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { MAX_CSV_BYTES, MAX_CSV_ROWS, parseUtf8IdentityCsv } from './csv-parser.js';
+import { MAX_CSV_BYTES, parseUtf8IdentityCsv } from './csv-parser.js';
 import { validateCsvIdentityRow } from './import.dto.js';
 
 describe('CSV Import Parser & Row Validation', () => {
@@ -11,7 +11,7 @@ describe('CSV Import Parser & Row Validation', () => {
     expect(parsed.rows[0].values.khmer_name).toBe('សុខ ដារ៉ា');
   });
 
-  it('rejects empty, oversized, missing name column, and >500 rows', () => {
+  it('rejects empty and oversized files and files without a name column', () => {
     expect(() => parseUtf8IdentityCsv(Buffer.alloc(0))).toThrow(BadRequestException);
     expect(() => parseUtf8IdentityCsv(Buffer.alloc(MAX_CSV_BYTES + 1, 65))).toThrow(
       PayloadTooLargeException,
@@ -19,12 +19,17 @@ describe('CSV Import Parser & Row Validation', () => {
     expect(() =>
       parseUtf8IdentityCsv(Buffer.from('external_ref,grade\nKID-1,10\n')),
     ).toThrow(BadRequestException);
+  });
 
+  it('parses all data rows in a 1,595-row CSV within the file-size limit', () => {
+    const rowCount = 1_595;
     const many = [
       'external_ref,khmer_name',
-      ...Array.from({ length: MAX_CSV_ROWS + 1 }, (_, i) => `KID-${i},សុខ ដារ៉ា`),
+      ...Array.from({ length: rowCount }, (_, i) => `KID-${i},សុខ ដារ៉ា`),
     ].join('\n');
-    expect(() => parseUtf8IdentityCsv(Buffer.from(many))).toThrow(BadRequestException);
+    const { rows } = parseUtf8IdentityCsv(Buffer.from(many));
+    expect(rows).toHaveLength(rowCount);
+    expect(rows.at(-1)?.values.external_ref).toBe(`KID-${rowCount - 1}`);
   });
 
   it('accepts general CSVs with flexible name headers, extra columns, and missing external_ref', () => {

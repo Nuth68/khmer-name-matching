@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import {
   MAX_CSV_BYTES,
-  MAX_CSV_ROWS,
   downloadCsvTemplate,
   validateCsvFileClient,
   type CsvPreviewRow,
@@ -190,7 +189,7 @@ export default function ImportExportPage({
       previewRows: validation.previewRows,
       warnings: validation.warnings,
     });
-    showToast(`Validated ${file.name} (${validation.totalRows} rows)`);
+    setToastMessage(null);
   };
 
   const handleExecuteImport = async () => {
@@ -301,6 +300,14 @@ export default function ImportExportPage({
           {step === 1 && (
             <div className="step-content import-upload-layout">
               <section className="upload-panel upload-panel-source" aria-label="Choose a CSV file">
+                {selectedFile && (
+                  <div className="csv-validation-success" role="status">
+                    <CheckCircle2 size={18} />
+                    <span>
+                      Validated {selectedFile.name} ({selectedFile.totalRows} rows)
+                    </span>
+                  </div>
+                )}
                 <div
                   className={`upload-dropzone upload-dropzone-compact ${selectedFile ? "has-selected-file" : ""}`}
                   onDragOver={(event) => event.preventDefault()}
@@ -337,7 +344,7 @@ export default function ImportExportPage({
                       </div>
                       <h4>Drag a CSV or Excel (.xlsx) file to upload</h4>
                       <span className="upload-or">
-                        Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB / {MAX_CSV_ROWS} rows
+                        Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB per file
                       </span>
                       <label className="btn btn-primary dropzone-browse-label">
                         <UploadCloud size={16} />

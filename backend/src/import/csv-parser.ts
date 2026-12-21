@@ -1,7 +1,7 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 
-export const MAX_CSV_BYTES = 1_048_576; // 1 MB
-export const MAX_CSV_ROWS = 500;
+const MAX_CSV_MB = 50;
+export const MAX_CSV_BYTES = MAX_CSV_MB * 1024 * 1024;
 export const REQUIRED_CSV_COLUMNS = ['external_ref', 'khmer_name'] as const;
 export const ALLOWED_CSV_COLUMNS = [
   'external_ref',
@@ -167,7 +167,7 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
     throw new BadRequestException({ message: 'Uploaded CSV file is empty.', details: [] });
   }
   if (buffer.length > MAX_CSV_BYTES) {
-    throw new PayloadTooLargeException('Uploaded CSV exceeds the 1 MB file-size limit.');
+    throw new PayloadTooLargeException(`Uploaded CSV exceeds the ${MAX_CSV_MB} MB file-size limit.`);
   }
   if (buffer.includes(0)) {
     throw new BadRequestException({ message: 'CSV file contains invalid NUL bytes.', details: [] });
@@ -209,12 +209,6 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
   }
 
   const dataLines = lines.slice(1);
-  if (dataLines.length > MAX_CSV_ROWS) {
-    throw new BadRequestException({
-      message: `CSV contains ${dataLines.length} rows, exceeding the ${MAX_CSV_ROWS}-row limit.`,
-      details: [],
-    });
-  }
 
   const rows: ParsedCsvRow[] = dataLines.map((line, index) => {
     const cols = parseCsvLine(line);
@@ -263,7 +257,7 @@ export async function parseXlsxIdentityRows(buffer: Buffer): Promise<{
     throw new BadRequestException({ message: 'Uploaded XLSX file is empty.', details: [] });
   }
   if (buffer.length > MAX_CSV_BYTES) {
-    throw new PayloadTooLargeException('Uploaded XLSX exceeds the 1 MB file-size limit.');
+    throw new PayloadTooLargeException(`Uploaded XLSX exceeds the ${MAX_CSV_MB} MB file-size limit.`);
   }
 
   const ExcelJS = await import('exceljs');
@@ -326,12 +320,6 @@ export async function parseXlsxIdentityRows(buffer: Buffer): Promise<{
     });
     if (!hasAnyValue) continue;
     rows.push({ rowNumber: r, values });
-    if (rows.length > MAX_CSV_ROWS) {
-      throw new BadRequestException({
-        message: `XLSX exceeds the ${MAX_CSV_ROWS}-row limit.`,
-        details: [],
-      });
-    }
   }
 
   if (rows.length === 0) {

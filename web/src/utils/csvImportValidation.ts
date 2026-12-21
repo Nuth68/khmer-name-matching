@@ -1,5 +1,4 @@
-export const MAX_CSV_BYTES = 1_048_576; // 1 MB
-export const MAX_CSV_ROWS = 500;
+export const MAX_CSV_BYTES = 50 * 1024 * 1024;
 export const REQUIRED_CSV_COLUMNS = ["external_ref", "khmer_name"] as const;
 export const ALLOWED_CSV_COLUMNS = [
   "external_ref",
@@ -224,12 +223,6 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
           error: "Excel sheet must include a header row and at least one data row.",
         };
       }
-      if (rawDataRows.length > MAX_CSV_ROWS) {
-        return {
-          ok: false,
-          error: `Excel sheet contains ${rawDataRows.length} rows, exceeding the ${MAX_CSV_ROWS}-row limit.`,
-        };
-      }
 
       const previewRows: CsvPreviewRow[] = rawDataRows.slice(0, 5).map((r, idx) => {
         const values: Record<string, string> = {};
@@ -291,12 +284,6 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
   }
 
   const dataLines = rawLines.slice(1);
-  if (dataLines.length > MAX_CSV_ROWS) {
-    return {
-      ok: false,
-      error: `CSV contains ${dataLines.length} rows, exceeding the ${MAX_CSV_ROWS}-row limit.`,
-    };
-  }
 
   const warnings: string[] = [];
   const previewRows: CsvPreviewRow[] = dataLines.slice(0, 5).map((line, index) => {

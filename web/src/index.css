@@ -8766,7 +8766,8 @@ tbody tr:hover {
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: calc(100vh - 120px);
+  min-width: 0;
+  min-height: 0;
 }
 
 .records-card, .operational-table {
@@ -9683,13 +9684,13 @@ tbody tr:hover {
   color: #dc2626;
 }
 
-/* Identity Records page layout */
-.app-main:has(> .content > .identity-records-page) {
+/* Records pages with pagination outside the scrollable list */
+.app-main:has(> .content > .records-page-container) {
   display: flex;
   flex-direction: column;
 }
 
-.app-main > .content:has(> .identity-records-page) {
+.app-main > .content:has(> .records-page-container) {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -9697,17 +9698,11 @@ tbody tr:hover {
   margin: 0;
 }
 
-.identity-records-page {
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-}
-
-.identity-records-page .records-card {
+.records-page-container .records-card {
   min-width: 0;
 }
 
-.identity-records-page .table-scroll {
+.records-page-container .table-scroll {
   width: 100%;
   min-width: 0;
   min-height: 0;
@@ -9741,7 +9736,7 @@ tbody tr:hover {
 }
 
 @media (max-width: 820px) {
-  .app-main:has(> .content > .identity-records-page) {
+  .app-main:has(> .content > .records-page-container) {
     height: 100dvh;
     min-height: 0;
   }
@@ -9871,9 +9866,11 @@ tbody tr:hover {
 }
 
 /* Duplicate Detection Page Utilities */
-.duplicate-detection-page {
-  width: 100%;
-  min-width: 0;
+.duplicate-list-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .duplicate-detection-page .records-header-section {
@@ -9968,7 +9965,30 @@ tbody tr:hover {
 }
 
 .duplicate-detection-page .records-card {
-  min-width: 0;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+
+.duplicate-detection-page > .records-pagination {
+  border: 1px solid var(--border);
+  border-radius: 0 0 14px 14px;
+}
+
+.duplicate-detection-page .pagination-controls {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 820px), (max-height: 650px) {
+  .duplicate-list-content {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .duplicate-detection-page .records-card,
+  .duplicate-detection-page .table-scroll {
+    flex: 1 0 auto;
+  }
 }
 
 .duplicate-detection-page .records-toolbar-card {
@@ -10097,12 +10117,6 @@ tbody tr:hover {
 
 .duplicate-detection-page .records-control-bar > .records-popover-anchor > .btn {
   min-width: 112px;
-}
-
-.duplicate-detection-page .table-scroll {
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
 }
 
 .duplicate-detection-page .records-table {
@@ -10497,7 +10511,7 @@ tbody tr:hover {
   margin-top: auto;
 }
 
-.identity-records-page .records-pagination {
+.records-page-container .records-pagination {
   flex-shrink: 0;
 }
 
@@ -11376,6 +11390,37 @@ tbody tr:hover {
   gap: 8px;
   padding: 13px 20px;
   display: flex;
+}
+
+.records-delete-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+}
+
+.records-delete-dialog::backdrop {
+  background: #0f172a7a;
+}
+
+.records-delete-message {
+  padding: 16px 20px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.records-delete-message p {
+  margin: 0;
+}
+
+.records-delete-message .records-delete-error {
+  margin-top: 10px;
+  color: var(--error);
 }
 
 .toast-message {
@@ -13523,6 +13568,37 @@ tbody tr:hover {
   margin: 7px 0 0;
   color: #737b89;
   font-size: 13px;
+}
+
+.csv-validation-success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+  padding: 14px 18px;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #16a34a;
+  box-shadow: 0 8px 24px rgba(22, 163, 74, 0.08);
+}
+
+.csv-validation-success span {
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dark .csv-validation-success {
+  border-color: #1f4a3c;
+  background: #143026;
+  color: #4ade80;
+}
+
+.dark .csv-validation-success span {
+  color: #cbd5e1;
 }
 
 .upload-dropzone-compact {
@@ -18370,6 +18446,16 @@ body {
   font-weight: 500;
 }
 
+.review-confirm-action {
+  margin-top: 18px;
+}
+
+.review-confirm-action p {
+  margin: 8px 0 0;
+  color: var(--rv-muted);
+  font-size: 12px;
+}
+
 /* Dark mode ------------------------------------------------- */
 .dark .manual-review-page {
   --rv-ink: #f1f5f4;
@@ -19301,6 +19387,24 @@ body {
   min-height: 250px;
   height: 260px;
   margin-top: 14px;
+}
+
+.simple-dashboard-chart-message {
+  display: grid;
+  flex: 1;
+  min-height: 250px;
+  place-items: center;
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.simple-stat-caption {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .simple-quality-carousel {

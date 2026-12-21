@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   MAX_CSV_BYTES,
-  MAX_CSV_ROWS,
   buildCsvTemplateContent,
   validateCsvFileClient,
 } from "./csvImportValidation.ts";
@@ -59,16 +58,21 @@ test("validateCsvFileClient accepts name aliases and preserves additional column
   assert.deepEqual(result.previewRows[0].values, { Noms: "Sok Dara", extra_col: "foo" });
 });
 
-test("validateCsvFileClient rejects files without a name column or with >500 rows", async () => {
+test("validateCsvFileClient rejects files without a name column", async () => {
   const missingName = await validateCsvFileClient(
     makeCsvFile("external_ref,extra_col\nKID-1,foo\n"),
   );
   assert.equal(missingName.ok, false);
+});
 
+test("validateCsvFileClient accepts 1,595 rows within the file-size limit", async () => {
+  const rowCount = 1_595;
   const manyRows = [
     "external_ref,khmer_name",
-    ...Array.from({ length: MAX_CSV_ROWS + 1 }, (_, i) => `KID-${i},សុខ ដារ៉ា`),
+    ...Array.from({ length: rowCount }, (_, i) => `KID-${i},សុខ ដារ៉ា`),
   ].join("\n");
-  const tooMany = await validateCsvFileClient(makeCsvFile(manyRows));
-  assert.equal(tooMany.ok, false);
+  const result = await validateCsvFileClient(makeCsvFile(manyRows));
+  assert.ok(result.ok);
+  assert.equal(result.totalRows, rowCount);
+  assert.equal(result.previewRows.length, 5);
 });
