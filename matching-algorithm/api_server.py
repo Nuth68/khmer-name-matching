@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from column_detection_api import COLUMN_DETECTION_PATH, MAX_COLUMN_REQUEST_BYTES, router as column_router
 from khmer_nlp import detect_script, romanize_khmer
 from name_similarity import KHMER_VARIANTS, compare_names, normalize_name
 from schemas import (
@@ -43,6 +44,7 @@ app = FastAPI(
         413: {"model": ErrorResponse, "description": "Request too large."},
     },
 )
+app.include_router(column_router)
 
 
 def _validation_error_response(exc: RequestValidationError) -> JSONResponse:
@@ -161,10 +163,11 @@ async def validation_exception_handler(
 
 @app.middleware("http")
 async def limit_request_size(request: Request, call_next):
+    limit = MAX_COLUMN_REQUEST_BYTES if request.url.path == COLUMN_DETECTION_PATH else MAX_REQUEST_BYTES
     content_length = request.headers.get("content-length")
     if content_length:
         try:
-            if int(content_length) > MAX_REQUEST_BYTES:
+            if int(content_length) > limit:
                 return JSONResponse(
                     status_code=413, content={"error": "Request body is too large"}
                 )

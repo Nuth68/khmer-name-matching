@@ -33,6 +33,22 @@ export interface NlpCompareResult {
   dictionaryEntry: NlpDictionaryEntry | null;
 }
 
+export interface NlpColumnDetection {
+  index: number;
+  field: string;
+  confidence: 'high' | 'review' | 'low';
+  automatic: boolean;
+  nonNameEvidence: boolean;
+  script: 'khmer' | 'latin' | 'mixed' | 'unknown';
+  explanation: string;
+  predictions: Array<{
+    field: string;
+    score: number;
+    headerCosine: number | null;
+    sampleCosine: number | null;
+  }>;
+}
+
 export interface NlpRomanizeResult {
   romanizedNames: string[];
   method: 'dictionary' | 'rule-based';
@@ -237,6 +253,37 @@ export class NlpService {
     }
   }
 
+  async detectImportColumns(columns: Array<{ index: number; header: string; samples: string[] }>) {
+    const response = await this.request('/api/import/columns', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ columns }),
+    }, 90_000);
+    if (!response.ok) throw new ServiceUnavailableException('Local column detection is unavailable.');
+    const body: unknown = await response.json();
+    if (!isRecord(body) || body.model !== 'BAAI/bge-m3' || !Array.isArray(body.columns)
+      || body.columns.length !== columns.length) {
+      throw new BadGatewayException('Invalid column detection response.');
+    }
+    const predictions = new Map<number, NlpColumnDetection>();
+    for (const result of body.columns) {
+      if (!isRecord(result) || typeof result.index !== 'number' || !columns[result.index]
+        || predictions.has(result.index) || typeof result.field !== 'string'
+        || !['high', 'review', 'low'].includes(String(result.confidence))
+        || typeof result.automatic !== 'boolean' || typeof result.nonNameEvidence !== 'boolean'
+        || typeof result.explanation !== 'string'
+        || !['khmer', 'latin', 'mixed', 'unknown'].includes(String(result.script))
+        || !Array.isArray(result.predictions) || !result.predictions.every((p) => isRecord(p)
+          && typeof p.field === 'string' && typeof p.score === 'number' && Number.isFinite(p.score)
+          && (p.headerCosine === null || typeof p.headerCosine === 'number' && Number.isFinite(p.headerCosine))
+          && (p.sampleCosine === null || typeof p.sampleCosine === 'number' && Number.isFinite(p.sampleCosine)))) {
+        throw new BadGatewayException('Invalid column detection response.');
+      }
+      predictions.set(result.index, result as unknown as NlpColumnDetection);
+    }
+    return { model: body.model, predictions };
+  }
+
   private async requestWithRetry(
     path: string,
     init: RequestInit,
@@ -269,11 +316,11 @@ export class NlpService {
     throw new ServiceUnavailableException('The NLP service is unavailable.');
   }
 
-  private async request(path: string, init: RequestInit): Promise<Response> {
+  private async request(path: string, init: RequestInit, timeoutMs = this.config.timeoutMs): Promise<Response> {
     try {
       return await fetch(`${this.config.baseUrl}${path}`, {
         ...init,
-        signal: AbortSignal.timeout(this.config.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
