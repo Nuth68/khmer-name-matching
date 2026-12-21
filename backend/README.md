@@ -70,7 +70,13 @@ Open <http://localhost:8080>. The one-shot `migrate` service applies
 | `GET` | `/api/health` | Minimal liveness |
 | `GET` | `/api/v1/system/health` | PostgreSQL + FastAPI dependency health |
 | `POST` | `/api/v1/names/compare` | Validate and forward a comparison to FastAPI |
-| `GET` | `/api/v1/identities` | Read seeded identity records from PostgreSQL |
+| `GET` | `/api/v1/identities` | Paginated, searchable identity list (authenticated) |
+| `GET` | `/api/v1/identities/search` | Ranked exact + fuzzy Khmer/Latin search |
+| `GET` | `/api/v1/identities/{id}` | Identity detail by UUID or external reference |
+| `POST` | `/api/v1/identities` | Create an identity record (Admin) |
+| `PATCH` | `/api/v1/identities/{id}` | Update names/demographics (Admin) |
+| `DELETE` | `/api/v1/identities/{id}` | Soft delete / archive (Admin) |
+| `POST` | `/api/v1/identities/{id}/restore` | Restore an archived record (Admin) |
 
 React calls only NestJS; FastAPI and PostgreSQL stay internal. A completion that
 FastAPI cannot serve returns 502/503/504 instead of an invented score.

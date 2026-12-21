@@ -4,10 +4,12 @@ import { DashboardController } from './dashboard.controller.js';
 import { DuplicateMetricsController } from './duplicate-metrics.controller.js';
 import { HealthController } from './health.controller.js';
 import { IdentitiesController } from './identities.controller.js';
+import { IdentitySearchService } from './identity-search.service.js';
 import { NamesController } from './names.controller.js';
 
 @Module({
   imports: [NlpModule],
   controllers: [NamesController, HealthController, IdentitiesController, DuplicateMetricsController, DashboardController],
+  providers: [IdentitySearchService],
 })
 export class IntegrationModule {}
