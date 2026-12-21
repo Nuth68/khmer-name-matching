@@ -36,6 +36,9 @@ export interface NlpCompareResult {
 export interface NlpRomanizeResult {
   romanizedNames: string[];
   method: 'dictionary' | 'rule-based';
+  note: string;
+}
+
 export interface NlpDuplicateCandidate {
   candidateName: string;
   comparison: NlpCompareResult;
@@ -95,6 +98,10 @@ function isRomanizeResult(value: unknown): value is NlpRomanizeResult {
     Array.isArray(value.romanizedNames) &&
     value.romanizedNames.every((item) => typeof item === 'string') &&
     (value.method === 'dictionary' || value.method === 'rule-based') &&
+    typeof value.note === 'string'
+  );
+}
+
 function isDuplicateCheckResult(value: unknown): value is NlpDuplicateCheckResult {
   return (
     isRecord(value) &&
@@ -209,35 +216,7 @@ export class NlpService {
   }
 
   async romanize(khmerName: string): Promise<NlpRomanizeResult> {
-    const response = await this.requestWithRetry('/api/romanize', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ khmerName }),
-    });
-
-    const body: unknown = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const message = upstreamMessage(body) ?? `The NLP service failed (${response.status}).`;
-
-      if (response.status === 413) {
-        throw new PayloadTooLargeException(message);
-      }
-
-      if (response.status === 503) {
-        throw new ServiceUnavailableException(message);
-      }
-
-      if (response.status === 504) {
-        throw new GatewayTimeoutException(message);
-      }
-
-      if (response.status >= 400 && response.status < 500) {
-        throw new BadRequestException(message);
-      }
-
-      throw new BadGatewayException(message);
-    }
+    const body = await this.postJson('/api/romanize', { khmerName });
 
     if (!isRomanizeResult(body)) {
       throw new BadGatewayException('The NLP service response has an unexpected format.');
