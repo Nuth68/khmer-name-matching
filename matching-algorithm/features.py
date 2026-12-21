@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Sequence
 
 from rapidfuzz import fuzz
@@ -42,7 +43,108 @@ FEATURE_NAMES: tuple[str, ...] = (
     "oe_i_phon_ratio",
     "mean_token_last_char_match",
     "raw_last_char_match",
+    "min_token_consonant_ratio",
+    "unmatched_token_initial_match",
+    "min_token_vowel_norm_ratio",
+    "unmatched_token_coda_match",
 )
+
+_VOWELS_RE = re.compile(r"[aeiouy]")
+_VOWEL_IEY_RE = re.compile(r"[iey]")
+_VOWEL_OU_RE = re.compile(r"[ou]")
+
+
+def _strip_vowels(tok: str) -> str:
+    return _VOWELS_RE.sub("", tok)
+
+
+def _norm_vowels(tok: str) -> str:
+    return _VOWEL_OU_RE.sub("o", _VOWEL_IEY_RE.sub("i", tok))
+
+
+def _unmatched_token_features(
+    lat_tokens_a: Sequence[str],
+    lat_tokens_b: Sequence[str],
+) -> tuple[float, float, float, float]:
+    """Compare only the unmatched tokens after removing shared exact/phonetic tokens.
+
+    Returns (min_token_consonant_ratio, unmatched_token_initial_match,
+             min_token_vowel_norm_ratio, unmatched_token_coda_match).
+    """
+    if not lat_tokens_a or not lat_tokens_b:
+        return 0.0, 0.0, 0.0, 0.0
+
+    # Single-token pairs: treat the whole token as the unmatched token.
+    if len(lat_tokens_a) == 1 and len(lat_tokens_b) == 1:
+        pairs = [(lat_tokens_a[0], lat_tokens_b[0])]
+    else:
+        # Remove shared exact tokens (multiset matching).
+        rem_a = list(lat_tokens_a)
+        rem_b = list(lat_tokens_b)
+        still_a: list[str] = []
+        for ta in rem_a:
+            if ta in rem_b:
+                rem_b.remove(ta)
+            else:
+                still_a.append(ta)
+
+        # Also remove shared phonetic tokens if any remain on both sides.
+        if still_a and rem_b:
+            phon_b = [phonetic_key(tb) for tb in rem_b]
+            final_a: list[str] = []
+            for ta in still_a:
+                pa = phonetic_key(ta)
+                if pa in phon_b:
+                    idx = phon_b.index(pa)
+                    phon_b.pop(idx)
+                    rem_b.pop(idx)
+                else:
+                    final_a.append(ta)
+            still_a = final_a
+
+        if not still_a and not rem_b:
+            return 1.0, 1.0, 1.0, 1.0
+        if not still_a or not rem_b:
+            return 0.0, 0.0, 0.0, 0.0
+
+        # Greedily align remaining unmatched tokens.
+        shorter, longer = (still_a, rem_b) if len(still_a) <= len(rem_b) else (rem_b, still_a)
+        used: set[int] = set()
+        pairs = []
+        for ta in shorter:
+            best_idx = -1
+            best_sim = -1.0
+            for idx, tb in enumerate(longer):
+                if idx in used:
+                    continue
+                sim = fuzz.ratio(ta, tb) / 100.0
+                if sim > best_sim:
+                    best_sim = sim
+                    best_idx = idx
+            if best_idx >= 0:
+                used.add(best_idx)
+                pairs.append((ta, longer[best_idx]))
+
+    cons_ratios: list[float] = []
+    init_matches: list[float] = []
+    vowel_ratios: list[float] = []
+    coda_matches: list[float] = []
+
+    for ta, tb in pairs:
+        ca, cb = _strip_vowels(ta), _strip_vowels(tb)
+        cons_ratios.append(fuzz.ratio(ca, cb) / 100.0 if (ca or cb) else 1.0)
+        # Keep initial comparison strict (do not collapse d/t).
+        init_matches.append(1.0 if (ta and tb and ta[0] == tb[0]) else 0.0)
+        va, vb = _norm_vowels(ta), _norm_vowels(tb)
+        vowel_ratios.append(fuzz.ratio(va, vb) / 100.0 if (va or vb) else 1.0)
+        coda_matches.append(1.0 if (ta and tb and ta[-1] == tb[-1]) else 0.0)
+
+    return (
+        min(cons_ratios),
+        min(init_matches),
+        min(vowel_ratios),
+        min(coda_matches),
+    )
 
 
 def _ngrams(text: str, n: int) -> set[str]:
@@ -200,6 +302,13 @@ def extract_pair_features(
             if last_matches:
                 mean_token_last_char_match = sum(last_matches) / len(last_matches)
 
+    (
+        min_token_consonant_ratio,
+        unmatched_token_initial_match,
+        min_token_vowel_norm_ratio,
+        unmatched_token_coda_match,
+    ) = _unmatched_token_features(lat_tokens_a, lat_tokens_b)
+
     return [
         is_kh_kh,
         is_la_la,
@@ -227,4 +336,8 @@ def extract_pair_features(
         oe_i_phon_ratio,
         mean_token_last_char_match,
         raw_last_char_match,
+        min_token_consonant_ratio,
+        unmatched_token_initial_match,
+        min_token_vowel_norm_ratio,
+        unmatched_token_coda_match,
     ]

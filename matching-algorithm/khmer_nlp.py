@@ -38,7 +38,6 @@ LATIN_HONORIFICS = {
     "neak",
     "lok",
     "chomteav",
-    "srey",
     "mr",
     "mrs",
     "ms",
@@ -161,6 +160,8 @@ def normalize_text(text: str) -> str:
     cleaned = ZERO_WIDTH_RE.sub("", cleaned)
     # Normalize visually identical Khmer vowel typing orders (e.g. ុី vs ីុ, ុំ vs ំុ)
     cleaned = re.sub("([\u17b7\u17b8\u17b9\u17ba\u17c6])\u17bb", "\u17bb\\1", cleaned)
+    # Split camelCase before lowercasing (e.g. "pichRoth" -> "pich Roth")
+    cleaned = re.sub(r"([a-z])([A-Z])", r"\1 \2", cleaned)
     cleaned = cleaned.replace("-", " ").replace("_", " ").replace(".", " ")
     cleaned = PUNCT_RE.sub(" ", cleaned)
     cleaned = WHITESPACE_RE.sub(" ", cleaned).strip()
