@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect, type FormEvent } from "react";
 import SearchInput from "../common/SearchInput";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -41,7 +41,7 @@ export type IdentityRecord = {
   khmer: string;
   latin: string;
   dob: string;
-  gender: "Male" | "Female";
+  gender: "Male" | "Female" | "Other" | "Unknown" | "—";
   phone: string;
   province: string;
   docId: string;
@@ -51,6 +51,9 @@ export type IdentityRecord = {
   createdAt: string;
   accuracy: number;
 };
+
+type ListedIdentityRecord = IdentityRecord & { recordId: string };
+type DeleteTarget = { ids: string[]; recordLabel?: string };
 
 interface ApiIdentityRow {
   id: string;
@@ -63,16 +66,19 @@ interface ApiIdentityRow {
   latin_name: string | null;
 }
 
-function mapApiIdentityToRecord(row: ApiIdentityRow): IdentityRecord {
+function mapApiIdentityToRecord(row: ApiIdentityRow): ListedIdentityRecord {
   const dob = row.date_of_birth ? row.date_of_birth.slice(0, 10) : "—";
   const createdAt = row.created_at ? row.created_at.slice(0, 10) : "—";
-  const genderRaw = (row.gender ?? "").toLowerCase();
-  const gender: "Male" | "Female" = genderRaw === "female" ? "Female" : "Male";
+  const genderLabels: Record<string, IdentityRecord["gender"]> = {
+    male: "Male", female: "Female", other: "Other", unknown: "Unknown",
+  };
+  const gender = genderLabels[row.gender?.toLowerCase() ?? ""] ?? "—";
   const hasBothNames = Boolean(row.khmer_name && row.latin_name);
   const status: IdentityRecord["status"] =
     row.status === "review" ? "Review" : hasBothNames ? "Verified" : "Incomplete";
   return {
     id: row.external_ref || row.id,
+    recordId: row.id,
     khmer: row.khmer_name ?? "—",
     latin: row.latin_name ?? "—",
     dob,
@@ -103,12 +109,14 @@ export default function RecordsPage({
 }: {
   onViewRecord?: (record: IdentityRecord) => void;
 }) {
-  const { accessToken } = useAuth();
-  const [records, setRecords] = useState<IdentityRecord[]>([]);
+  const { accessToken, user } = useAuth();
+  const canManageRecords = Boolean(accessToken) && (user?.role === "ADMIN" || user?.role === "SUPERADMIN");
+  const [records, setRecords] = useState<ListedIdentityRecord[]>([]);
 
   useEffect(() => {
+    if (!accessToken) return;
     let active = true;
-    fetch("/api/v1/identities")
+    fetch("/api/v1/identities/workspace", { headers: { Authorization: `Bearer ${accessToken}` } })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return (await res.json()) as { success?: boolean; data?: ApiIdentityRow[] };
@@ -123,15 +131,25 @@ export default function RecordsPage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [accessToken]);
   const [query, setQuery] = useState("");
   const [statusTab, setStatusTab] = useState<"All" | "Verified" | "Review" | "Incomplete">("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteReturnFocus = useRef<HTMLElement | null>(null);
+  const selectRowsButtonRef = useRef<HTMLButtonElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [isSelectMode, setIsSelectMode] = useState(false);
   const [showSelectPopover, setShowSelectPopover] = useState(false);
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const [showColumnsPopover, setShowColumnsPopover] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [actionMenuRowId, setActionMenuRowId] = useState<string | null>(null);
   const [detailModalRecord, setDetailModalRecord] = useState<IdentityRecord | null>(null);
   const [isDetailClosing, setIsDetailClosing] = useState(false);
@@ -240,10 +258,27 @@ export default function RecordsPage({
   if (lastPageButton + 1 < totalPages) pageButtons.push("ellipsis");
   if (lastPageButton < totalPages) pageButtons.push(totalPages);
   const pageRows = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
+  const deleteCount = deleteTarget?.ids.length ?? 0;
+  const deleteSubject = deleteTarget?.recordLabel
+    ? `Record ${deleteTarget.recordLabel}`
+    : `${deleteCount.toLocaleString()} selected ${deleteCount === 1 ? "record" : "records"}`;
 
   useEffect(() => {
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
   }, [page, pageSize, query, statusTab]);
+
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
+    if (!dialog) return;
+    if (deleteTarget && !dialog.open) {
+      dialog.showModal();
+    } else if (!deleteTarget && dialog.open) {
+      dialog.close();
+      const trigger = deleteReturnFocus.current;
+      (trigger?.isConnected ? trigger : selectRowsButtonRef.current)?.focus();
+      deleteReturnFocus.current = null;
+    }
+  }, [deleteTarget]);
 
   const toggleSelectRow = (id: string) => {
     setSelectedIds((prev) =>
@@ -251,10 +286,81 @@ export default function RecordsPage({
     );
   };
 
-  const handleBulkDelete = () => {
-    setRecords((prev) => prev.filter((r) => !selectedIds.includes(r.id)));
-    showToast(`Deleted ${selectedIds.length} records.`);
-    setSelectedIds([]);
+  const postRecords = async (path: string, body: FormData | string) => {
+    const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+    if (typeof body === "string") headers["Content-Type"] = "application/json";
+    const response = await fetch(`/api/v1/identities${path}`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new Error(body?.error?.message ?? `HTTP ${response.status}`);
+    }
+    return response;
+  };
+
+  const requestRecordAction = (action: "bulk-delete" | "export", ids: string[]) => {
+    const body = new FormData();
+    body.append("ids", new Blob([JSON.stringify(ids)], { type: "application/json" }), "selection.json");
+    return postRecords(`/${action}`, body);
+  };
+
+  const closeCreateModal = () => {
+    if (isCreating) return;
+    setShowCreateModal(false);
+    setCreateError(null);
+  };
+
+  const handleCreateRecord = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canManageRecords || isCreating) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    setCreateError(null);
+    setIsCreating(true);
+    try {
+      const response = await postRecords("", JSON.stringify(fields));
+      const { data } = (await response.json()) as { data: ApiIdentityRow };
+      const record = mapApiIdentityToRecord(data);
+      setRecords((current) => [record, ...current]);
+      setShowCreateModal(false);
+      showToast(`Record ${record.id} created successfully.`);
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Unable to create the record.");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const openDeleteDialog = (target: DeleteTarget, trigger: HTMLElement | null) => {
+    if (!canManageRecords || target.ids.length === 0) return;
+    deleteReturnFocus.current = trigger;
+    setDeleteError(null);
+    setDeleteTarget(target);
+  };
+
+  const handleConfirmedDelete = async () => {
+    if (!canManageRecords || isDeleting || !deleteTarget) return;
+    const { ids, recordLabel } = deleteTarget;
+
+    setDeleteError(null);
+    setIsDeleting(true);
+    try {
+      const response = await requestRecordAction("bulk-delete", ids);
+      const { data } = (await response.json()) as { data: { deletedIds: string[] } };
+      const deleted = new Set(data.deletedIds);
+      setRecords((prev) => prev.filter((record) => !deleted.has(record.recordId)));
+      setSelectedIds((prev) => prev.filter((id) => !deleted.has(id)));
+      setDeleteTarget(null);
+      showToast(deleted.size === ids.length
+        ? recordLabel ? `Record ${recordLabel} deleted.` : `Deleted ${deleted.size.toLocaleString()} records.`
+        : `Deleted ${deleted.size.toLocaleString()} of ${ids.length.toLocaleString()} selected records. Refresh to check the rest.`);
+    } catch (error) {
+      setDeleteError(`Delete failed: ${error instanceof Error ? error.message : "Unable to reach the API."}`);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const handleSort = (field: SortField) => {
@@ -266,36 +372,23 @@ export default function RecordsPage({
     }
   };
 
-  const exportCSV = () => {
-    const headers = [
-      "ID",
-      "Khmer Name",
-      "Latin Name",
-      "DOB",
-      "Gender",
-      "Phone",
-      "Province",
-      "Status",
-    ];
-    const rows = filteredRecords.map((r) => [
-      r.id,
-      r.khmer,
-      r.latin,
-      r.dob,
-      r.gender,
-      r.phone,
-      r.province,
-      r.status,
-    ]);
-    const csvContent = [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `identity-records-${Date.now()}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    showToast("Records exported to CSV successfully.");
+  const exportCSV = async (ids: string[]) => {
+    if (!canManageRecords || isExporting || ids.length === 0) return;
+    setIsExporting(true);
+    try {
+      const response = await requestRecordAction("export", ids);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `identity-records-${Date.now()}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast("Records exported to CSV successfully.");
+    } catch (error) {
+      showToast(`Export failed: ${error instanceof Error ? error.message : "Unable to reach the API."}`);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -306,12 +399,18 @@ export default function RecordsPage({
           <h1>Identity Records</h1>
         </div>
         <div className="page-actions">
-          <button className="btn btn-secondary" onClick={exportCSV} type="button">
+          <button
+            className="btn btn-secondary"
+            disabled={!canManageRecords || isExporting || filteredRecords.length === 0}
+            onClick={() => void exportCSV(filteredRecords.map((record) => record.recordId))}
+            type="button"
+          >
             <Download size={16} />
             <span>Export</span>
           </button>
           <button
             className="btn btn-primary"
+            disabled={!canManageRecords}
             onClick={() => setShowCreateModal(true)}
             type="button"
           >
@@ -341,6 +440,7 @@ export default function RecordsPage({
             <div className="select-control-group records-popover-anchor" ref={selectDropdownRef}>
               <button
                 className={`btn btn-secondary select-toggle-btn ${isSelectMode || selectedIds.length > 0 ? "active" : ""}`}
+                ref={selectRowsButtonRef}
                 onClick={() => {
                   if (selectedIds.length > 0) {
                     setSelectedIds([]);
@@ -381,9 +481,10 @@ export default function RecordsPage({
                     <button
                       type="button"
                       className="filter-option-item"
+                      disabled={filteredRecords.length === 0}
                       onClick={() => {
                         setIsSelectMode(true);
-                        setSelectedIds(pageRows.map((r) => r.id));
+                        setSelectedIds(filteredRecords.map((record) => record.recordId));
                         setShowSelectPopover(false);
                       }}
                     >
@@ -391,7 +492,7 @@ export default function RecordsPage({
                         <CheckCheck size={15} className="filter-status-icon icon-verified" />
                         <span>Select all</span>
                       </span>
-                      <span className="filter-option-count">{pageRows.length}</span>
+                      <span className="filter-option-count">{filteredRecords.length.toLocaleString()}</span>
                     </button>
 
                     <button
@@ -583,12 +684,18 @@ export default function RecordsPage({
               <strong>{selectedIds.length}</strong> records selected
             </span>
             <div className="bulk-actions">
-              <button className="btn btn-secondary btn-sm" onClick={exportCSV} type="button">
+              <button
+                className="btn btn-secondary btn-sm"
+                disabled={!canManageRecords || isExporting || isDeleting}
+                onClick={() => void exportCSV(selectedIds)}
+                type="button"
+              >
                 <Download size={14} /> Export Selected
               </button>
               <button
                 className="btn btn-secondary btn-sm danger"
-                onClick={handleBulkDelete}
+                disabled={!canManageRecords || isDeleting || isExporting}
+                onClick={(event) => openDeleteDialog({ ids: selectedIds }, event.currentTarget)}
                 type="button"
               >
                 <Trash2 size={14} /> Delete
@@ -761,13 +868,13 @@ export default function RecordsPage({
               <tbody>
                 {pageRows.map((row, rowIndex) => (
                   <tr
-                    key={row.id}
-                    className={`${selectedIds.includes(row.id) ? "row-selected" : ""} ${
+                    key={row.recordId}
+                    className={`${selectedIdSet.has(row.recordId) ? "row-selected" : ""} ${
                       isSelectMode ? "is-select-mode" : ""
                     }`}
                     onClick={() => {
                       if (isSelectMode) {
-                        toggleSelectRow(row.id);
+                        toggleSelectRow(row.recordId);
                       } else if (onViewRecord) {
                         onViewRecord(row);
                       } else {
@@ -914,36 +1021,13 @@ export default function RecordsPage({
                             type="button"
                             className="row-action-item danger"
                             role="menuitem"
-                            onClick={async (e) => {
+                            disabled={!canManageRecords}
+                            onClick={(e) => {
                               e.stopPropagation();
+                              const trigger = e.currentTarget.closest(".row-action-cell")
+                                ?.querySelector<HTMLButtonElement>(".row-action-trigger") ?? null;
                               setActionMenuRowId(null);
-                              try {
-                                const headers: Record<string, string> = {};
-                                if (accessToken) {
-                                  headers.Authorization = `Bearer ${accessToken}`;
-                                }
-                                const res = await fetch(
-                                  `/api/v1/identities/${encodeURIComponent(row.id)}`,
-                                  { method: "DELETE", headers },
-                                );
-                                if (!res.ok) {
-                                  const errBody = (await res.json().catch(() => null)) as {
-                                    error?: { message?: string };
-                                    message?: string;
-                                  } | null;
-                                  const msg =
-                                    errBody?.error?.message ??
-                                    errBody?.message ??
-                                    `HTTP ${res.status}`;
-                                  showToast(`Delete failed: ${msg}`);
-                                  return;
-                                }
-                                setRecords((prev) => prev.filter((r) => r.id !== row.id));
-                                setSelectedIds((prev) => prev.filter((id) => id !== row.id));
-                                showToast(`Record ${row.id} deleted.`);
-                              } catch {
-                                showToast("Delete failed: unable to reach API.");
-                              }
+                              openDeleteDialog({ ids: [row.recordId], recordLabel: row.id }, trigger);
                             }}
                           >
                             <Trash2 size={15} />
@@ -1060,9 +1144,38 @@ export default function RecordsPage({
         </nav>
       </section>
 
+      <dialog
+        ref={deleteDialogRef}
+        className="form-modal records-delete-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="records-delete-title"
+        aria-describedby="records-delete-description"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!isDeleting) setDeleteTarget(null);
+        }}
+      >
+        <div className="modal-head">
+          <h2 id="records-delete-title">{deleteCount === 1 ? "Delete record?" : "Delete records?"}</h2>
+        </div>
+        <div className="records-delete-message">
+          <p id="records-delete-description">{deleteSubject} will be permanently deleted.</p>
+          {deleteError && <p className="records-delete-error" role="alert">{deleteError}</p>}
+        </div>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" type="button" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>
+            Cancel
+          </button>
+          <button className="btn btn-danger" type="button" disabled={isDeleting} onClick={() => void handleConfirmedDelete()}>
+            {isDeleting ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      </dialog>
+
       {/* Create New Record Modal */}
       {showCreateModal && (
-        <div className="modal-backdrop" onClick={() => setShowCreateModal(false)}>
+        <div className="modal-backdrop" onClick={closeCreateModal}>
           <div
             className="form-modal"
             role="dialog"
@@ -1073,82 +1186,41 @@ export default function RecordsPage({
               <div>
                 <h2>Create Identity Record</h2>
                 <p>
-                  Enter the citizen's official credentials as shown on their identification card.
+                  Enter the identity details to save in the records list.
                 </p>
               </div>
-              <button onClick={() => setShowCreateModal(false)} aria-label="Close" type="button">
+              <button onClick={closeCreateModal} disabled={isCreating} aria-label="Close" type="button">
                 <X size={18} />
               </button>
             </div>
 
-            <form
-              className="modal-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const newRec: IdentityRecord = {
-                  id: `KID-${Math.floor(10000 + Math.random() * 90000)}`,
-                  khmer: (form.elements.namedItem("khmerName") as HTMLInputElement).value || "ឈ្មោះថ្មី",
-                  latin:
-                    (form.elements.namedItem("latinName") as HTMLInputElement).value ||
-                    "New Citizen",
-                  dob: (form.elements.namedItem("dob") as HTMLInputElement).value || "01 Jan 1995",
-                  gender:
-                    ((form.elements.namedItem("gender") as HTMLSelectElement).value as any) ||
-                    "Female",
-                  phone:
-                    (form.elements.namedItem("phone") as HTMLInputElement).value ||
-                    "+855 12 000 000",
-                  province:
-                    (form.elements.namedItem("province") as HTMLInputElement).value || "Phnom Penh",
-                  docId:
-                    (form.elements.namedItem("docId") as HTMLInputElement).value || "091000000",
-                  docType: "National ID",
-                  status: "Verified",
-                  source: "Civil Registry",
-                  createdAt: "Just now",
-                  accuracy: 99.0,
-                };
-                setRecords([newRec, ...records]);
-                setShowCreateModal(false);
-                showToast(`Record ${newRec.id} created successfully.`);
-              }}
-            >
+            <form className="modal-form" onSubmit={handleCreateRecord}>
               <label>
                 <span>Khmer full name (ឈ្មោះពេញ)</span>
-                <input name="khmerName" className="khmer" placeholder="សុខ ចាន់ដា" required />
+                <input name="khmer_name" className="khmer" placeholder="សុខ ចាន់ដា" required />
               </label>
               <label>
                 <span>Latin full name</span>
-                <input name="latinName" placeholder="Sok Chanda" required />
+                <input name="latin_name" placeholder="Sok Chanda" />
               </label>
               <label>
                 <span>Date of birth</span>
-                <input name="dob" type="date" required />
+                <input name="date_of_birth" type="date" />
               </label>
               <label>
                 <span>Gender</span>
                 <select name="gender">
-                  <option value="Female">Female</option>
-                  <option value="Male">Male</option>
+                  <option value="">Select gender</option>
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="other">Other</option>
+                  <option value="unknown">Unknown</option>
                 </select>
               </label>
-              <label>
-                <span>Phone number</span>
-                <input name="phone" placeholder="+855 12 345 678" required />
-              </label>
-              <label>
-                <span>Province / Municipality</span>
-                <input name="province" placeholder="Phnom Penh" required />
-              </label>
-              <label>
-                <span>National Document ID</span>
-                <input name="docId" placeholder="091842761" required />
-              </label>
-
               <div className="modal-actions">
-                <button className="btn btn-primary" type="submit">
-                  <CheckCircle2 size={16} /> Save Record
+                {createError && <span role="alert">{createError}</span>}
+                <button className="btn btn-primary" type="submit" disabled={isCreating}>
+                  <CheckCircle2 size={16} /> {isCreating ? "Saving…" : "Save Record"}
                 </button>
               </div>
             </form>

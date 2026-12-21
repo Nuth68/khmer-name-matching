@@ -30,6 +30,7 @@ type ReviewMergePageProps = {
   duplicateCase: DuplicateCase | null;
   requestedCaseId: string;
   onBack: () => void;
+  onConfirmMatch: () => void;
 };
 
 const FIELD_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -99,16 +100,13 @@ export default function ReviewMergePage({
   duplicateCase,
   requestedCaseId,
   onBack,
+  onConfirmMatch,
 }: ReviewMergePageProps) {
   if (!duplicateCase) {
     return <MissingCase caseId={requestedCaseId} onBack={onBack} />;
   }
 
-  return (
-    <CaseReview
-      duplicateCase={duplicateCase}
-    />
-  );
+  return <CaseReview duplicateCase={duplicateCase} onConfirmMatch={onConfirmMatch} />;
 }
 
 function MissingCase({ caseId, onBack }: { caseId: string; onBack: () => void }) {
@@ -136,8 +134,9 @@ function MissingCase({ caseId, onBack }: { caseId: string; onBack: () => void })
   );
 }
 
-function CaseReview({ duplicateCase }: {
+function CaseReview({ duplicateCase, onConfirmMatch }: {
   duplicateCase: DuplicateCase;
+  onConfirmMatch: () => void;
 }) {
   const fields = buildFields(duplicateCase);
   const selectableFields = fields.filter((field) => field.status !== "same");
@@ -146,6 +145,8 @@ function CaseReview({ duplicateCase }: {
       selectableFields.map((field) => [field.id, field.status === "variant" ? "a" : undefined]),
     ),
   );
+  const isResolved = duplicateCase.status === "Resolved";
+  const hasUnresolvedFields = selectableFields.some((field) => !selections[field.id]);
 
   const signals = [
     { label: "Name similarity", ok: duplicateCase.score >= 85 },
@@ -250,6 +251,18 @@ function CaseReview({ duplicateCase }: {
                 );
               })}
             </dl>
+            <div className="review-confirm-action">
+              <Button
+                className="full-btn"
+                onClick={onConfirmMatch}
+                disabled={isResolved || hasUnresolvedFields}
+              >
+                <Check size={16} /> {isResolved ? "Case resolved" : "Confirm match"}
+              </Button>
+              {!isResolved && hasUnresolvedFields && (
+                <p>Choose a value for each conflicting field to confirm this match.</p>
+              )}
+            </div>
           </div>
 
         </aside>

@@ -35,7 +35,8 @@ export class ImportController {
   @HttpCode(200)
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: MAX_CSV_BYTES },
+      // The multipart parser rejects at its cutoff. The file parser accepts exactly MAX_CSV_BYTES.
+      limits: { fileSize: MAX_CSV_BYTES + 1 },
     }),
   )
   @ApiOperation({ summary: 'Import identity records from UTF-8 CSV or XLSX (Admin only)' })

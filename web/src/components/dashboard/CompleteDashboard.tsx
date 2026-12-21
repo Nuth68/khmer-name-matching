@@ -28,57 +28,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useAuth } from "../../context/AuthContext";
 
-type Navigate = (page: string) => void;
+type DashboardData = {
+  totalRecords: number;
+  potentialDuplicates: number;
+  verifiedIdentities: number | null;
+  coreFieldCompleteness: number | null;
+  bucketSize: "day" | "month" | "year";
+  activity: { bucket: string; comparisons: number }[];
+  scripts: { scriptPair: string; count: number }[];
+};
 
-const activityData = [
-  { day: "Mon", requests: 100 },
-  { day: "Tue", requests: 172 },
-  { day: "Wed", requests: 136 },
-  { day: "Thu", requests: 250 },
-  { day: "Fri", requests: 201 },
-  { day: "Sat", requests: 300 },
-  { day: "Sun", requests: 262 },
-];
-
-const overviewStats = [
-  {
-    label: "Total records",
-    value: "12,580",
-    change: "+320 this month",
-    tone: "blue",
-    direction: "up",
-    icon: Database,
-    trend: [26, 29, 28, 34, 37, 41, 45],
-  },
-  {
-    label: "Potential duplicates",
-    value: "342",
-    change: "−24 this month",
-    tone: "orange",
-    direction: "down",
-    icon: Fingerprint,
-    trend: [50, 47, 49, 43, 40, 38, 35],
-  },
-  {
-    label: "Verified identities",
-    value: "10,845",
-    change: "+128 this month",
-    tone: "green",
-    direction: "up",
-    icon: ShieldCheck,
-    trend: [20, 23, 22, 27, 30, 34, 39],
-  },
-  {
-    label: "Data quality score",
-    value: "96.4%",
-    change: "+2.1 percentage points",
-    tone: "green",
-    direction: "up",
-    icon: CircleGauge,
-    trend: [70, 72, 75, 74, 78, 82, 86],
-  },
-];
+const numberFormat = new Intl.NumberFormat();
+const percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 
 const periodModes = [
   { id: "day", label: "Day", icon: Calendar1 },
@@ -89,6 +52,14 @@ const periodModes = [
 
 type PeriodMode = (typeof periodModes)[number]["id"];
 type DateSelection = { start: Date; end: Date | null };
+type AppliedPeriod = { mode: PeriodMode; selection: DateSelection };
+
+function formatCalendarDay(date: Date) {
+  const year = String(date.getFullYear()).padStart(4, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 function createInitialSelection(): DateSelection {
   const end = new Date();
@@ -128,12 +99,11 @@ function isSameDay(first: Date, second: Date) {
   );
 }
 
-function DashboardHeader({ navigate }: { navigate: Navigate }) {
+function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: (period: AppliedPeriod) => void }) {
+  const { mode: appliedMode, selection: appliedSelection } = period;
   const [periodOpen, setPeriodOpen] = useState(false);
   const [modeListOpen, setModeListOpen] = useState(false);
-  const [appliedMode, setAppliedMode] = useState<PeriodMode>("range");
   const [draftMode, setDraftMode] = useState<PeriodMode>("range");
-  const [appliedSelection, setAppliedSelection] = useState<DateSelection>(createInitialSelection);
   const [draftSelection, setDraftSelection] = useState<DateSelection>(createInitialSelection);
   const [selectingRangeEnd, setSelectingRangeEnd] = useState(false);
   const [viewMonth, setViewMonth] = useState(() => {
@@ -424,10 +394,9 @@ function DashboardHeader({ navigate }: { navigate: Navigate }) {
                   disabled={!draftSelection.end}
                   onClick={() => {
                     if (!draftSelection.end) return;
-                    setAppliedMode(draftMode);
-                    setAppliedSelection({
-                      start: new Date(draftSelection.start),
-                      end: new Date(draftSelection.end),
+                    onApply({
+                      mode: draftMode,
+                      selection: { start: draftSelection.start, end: draftSelection.end },
                     });
                     setPeriodOpen(false);
                   }}
@@ -443,10 +412,25 @@ function DashboardHeader({ navigate }: { navigate: Navigate }) {
   );
 }
 
-function OverviewCards() {
+function OverviewCards({ data }: { data: DashboardData | null }) {
+  const stats = [
+    { label: "Total records", value: data?.totalRecords, tone: "blue", icon: Database },
+    { label: "Potential duplicates", value: data?.potentialDuplicates, tone: "orange", icon: Fingerprint },
+    {
+      label: "Verified identities", value: data?.verifiedIdentities, tone: "green", icon: ShieldCheck,
+      caption: data?.verifiedIdentities === null ? "Verification status unavailable" : undefined,
+    },
+    {
+      label: "Data quality score",
+      value: data?.coreFieldCompleteness == null ? null : percentFormat.format(data.coreFieldCompleteness / 100),
+      tone: "green", icon: CircleGauge,
+      caption: "Records with a reference and primary name",
+    },
+  ];
+
   return (
     <section className="simple-stat-grid" aria-label="Identity overview">
-      {overviewStats.map((stat) => (
+      {stats.map((stat) => (
         <article className="simple-stat-card" key={stat.label}>
           <div className="simple-stat-label">
             <span>{stat.label}</span>
@@ -454,7 +438,8 @@ function OverviewCards() {
               <stat.icon size={23} strokeWidth={2} />
             </span>
           </div>
-          <strong>{stat.value}</strong>
+          <strong>{typeof stat.value === "number" ? numberFormat.format(stat.value) : stat.value ?? "—"}</strong>
+          {stat.caption && <small className="simple-stat-caption">{stat.caption}</small>}
         </article>
       ))}
     </section>
@@ -497,65 +482,87 @@ function DashboardPanel({
   );
 }
 
-function MatchingActivity() {
+function MatchingActivity({ data, message }: { data: DashboardData | null; message: string | null }) {
+  const activity = data?.activity ?? [];
+  const hasComparisons = activity.some((bucket) => bucket.comparisons > 0);
+  const formatter = new Intl.DateTimeFormat(undefined, {
+    timeZone: "UTC",
+    ...(data?.bucketSize === "year"
+      ? { year: "numeric" }
+      : data?.bucketSize === "month"
+        ? { month: "short", year: "numeric" }
+        : { month: "short", day: "numeric" }),
+  });
+  const formatBucket = (bucket: string) => formatter.format(new Date(`${bucket}T00:00:00Z`));
+
   return (
-    <DashboardPanel title="Matching activity" className="simple-activity-panel">
-      <div className="simple-activity-chart">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={activityData} margin={{ top: 10, right: 6, left: -18, bottom: 0 }}>
-            <defs>
-              <linearGradient id="simpleDashboardFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.2} />
-                <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.04} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 5" />
-            <XAxis
-              dataKey="day"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "var(--muted)", fontSize: 11 }}
-              dy={8}
-            />
-            <YAxis
-              domain={[0, 320]}
-              ticks={[0, 100, 200, 300]}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: "var(--muted)", fontSize: 10 }}
-            />
-            <Tooltip
-              cursor={{ stroke: "var(--primary)", strokeDasharray: "3 3", strokeOpacity: 0.4 }}
-              contentStyle={{
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                background: "var(--surface)",
-                color: "var(--text)",
-                fontSize: 12,
-                boxShadow: "0 8px 24px rgba(15, 23, 42, 0.1)",
-              }}
-            />
-            <Area
-              type="linear"
-              dataKey="requests"
-              stroke="var(--primary)"
-              fill="url(#simpleDashboardFill)"
-              strokeWidth={3}
-              dot={false}
-              activeDot={{ r: 4, fill: "var(--primary)" }}
-              isAnimationActive={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+    <DashboardPanel title="Matching activity" subtitle="Saved comparisons · UTC" className="simple-activity-panel">
+      {hasComparisons ? (
+        <div className="simple-activity-chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={activity} margin={{ top: 10, right: 6, left: -18, bottom: 0 }}>
+              <defs>
+                <linearGradient id="simpleDashboardFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.2} />
+                  <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.04} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 5" />
+              <XAxis
+                dataKey="bucket"
+                tickFormatter={formatBucket}
+                minTickGap={18}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "var(--muted)", fontSize: 11 }}
+                dy={8}
+              />
+              <YAxis
+                domain={[0, "auto"]}
+                allowDecimals={false}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "var(--muted)", fontSize: 10 }}
+              />
+              <Tooltip
+                labelFormatter={(bucket) => formatBucket(String(bucket))}
+                cursor={{ stroke: "var(--primary)", strokeDasharray: "3 3", strokeOpacity: 0.4 }}
+                contentStyle={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 8,
+                  background: "var(--surface)",
+                  color: "var(--text)",
+                  fontSize: 12,
+                  boxShadow: "0 8px 24px rgba(15, 23, 42, 0.1)",
+                }}
+              />
+              <Area
+                type="linear"
+                dataKey="comparisons"
+                name="Saved comparisons"
+                stroke="var(--primary)"
+                fill="url(#simpleDashboardFill)"
+                strokeWidth={3}
+                dot={activity.length === 1}
+                activeDot={{ r: 4, fill: "var(--primary)" }}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <p className="simple-dashboard-chart-message">{message ?? "No saved comparisons for this period."}</p>
+      )}
     </DashboardPanel>
   );
 }
 
-const scriptMatchData = [
-  { name: "Khmer vs Latin", value: 45, color: "#2f8f74" },
-  { name: "Khmer vs Khmer", value: 30, color: "#6366f1" },
-  { name: "Latin vs Latin", value: 25, color: "#0ea5e9" },
+const scriptCategories = [
+  { id: "khmer-latin", name: "Khmer vs Latin", color: "#2f8f74" },
+  { id: "khmer-khmer", name: "Khmer vs Khmer", color: "#6366f1" },
+  { id: "latin-latin", name: "Latin vs Latin", color: "#0ea5e9" },
+  { id: "mixed", name: "Mixed scripts", color: "#b45309" },
+  { id: "unknown", name: "Unknown script", color: "#64748b" },
 ];
 
 const renderActiveDonutSector = (props: any) => {
@@ -587,8 +594,8 @@ const CustomDonutTooltip = ({ active, payload }: any) => {
           <span className="simple-donut-tooltip-title">{data.name}</span>
         </div>
         <div className="simple-donut-tooltip-stat">
-          <strong>{data.value}%</strong>
-          <span>matches</span>
+          <strong>{data.payload.percentage}</strong>
+          <span>of saved comparisons</span>
         </div>
       </div>
     );
@@ -596,89 +603,137 @@ const CustomDonutTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-function ScriptMatchingDistribution() {
-  const [activeIndex, setActiveIndex] = useState<number | undefined>(undefined);
+function ScriptMatchingDistribution({ scripts, message }: { scripts: DashboardData["scripts"]; message: string | null }) {
+  const [activeCategory, setActiveCategory] = useState<string>();
+  const total = scripts.reduce((sum, script) => sum + script.count, 0);
+  const scriptMatchData = scriptCategories.flatMap((category) => {
+    const count = scripts.find((script) => script.scriptPair === category.id)?.count ?? 0;
+    return count > 0 ? [{ ...category, count, percentage: percentFormat.format(count / total) }] : [];
+  });
+  const activeScript = scriptMatchData.find((script) => script.id === activeCategory);
 
   return (
     <DashboardPanel title="Script distribution" className="simple-script-panel">
-      <div className="simple-donut-wrapper">
-        <ResponsiveContainer width="100%" height={210}>
-          <PieChart>
-            <Pie
-              data={scriptMatchData}
-              dataKey="value"
-              nameKey="name"
-              cx="50%"
-              cy="50%"
-              startAngle={90}
-              endAngle={-270}
-              innerRadius={52}
-              outerRadius={86}
-              stroke="var(--surface)"
-              strokeWidth={3}
-              isAnimationActive={true}
-              animationBegin={100}
-              animationDuration={900}
-              animationEasing="ease-out"
-              activeShape={renderActiveDonutSector}
-              onMouseEnter={(_, index) => setActiveIndex(index)}
-              onMouseLeave={() => setActiveIndex(undefined)}
-            >
-              {scriptMatchData.map((entry) => (
-                <Cell key={entry.name} fill={entry.color} />
-              ))}
-            </Pie>
-            <Tooltip content={<CustomDonutTooltip />} />
-            <text
-              x="50%"
-              y="48%"
-              textAnchor="middle"
-              dominantBaseline="middle"
-              className="simple-donut-center-val"
-            >
-              {activeIndex !== undefined ? `${scriptMatchData[activeIndex].value}%` : "100%"}
-            </text>
-            <text
-              x="50%"
-              y="59%"
-              textAnchor="middle"
-              dominantBaseline="middle"
-              className="simple-donut-center-label"
-            >
-              {activeIndex !== undefined
-                ? scriptMatchData[activeIndex].name.split(" ")[0]
-                : "Total"}
-            </text>
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="simple-donut-legend">
-          {scriptMatchData.map((item, index) => (
-            <button
-              type="button"
-              key={item.name}
-              className={`simple-donut-legend-item ${activeIndex === index ? "is-active" : ""}`}
-              onMouseEnter={() => setActiveIndex(index)}
-              onMouseLeave={() => setActiveIndex(undefined)}
-            >
-              <i style={{ background: item.color }} />
-              <span>{item.name}</span>
-              <span className="simple-donut-legend-val">{item.value}%</span>
-            </button>
-          ))}
+      {scriptMatchData.length > 0 ? (
+        <div className="simple-donut-wrapper">
+          <ResponsiveContainer width="100%" height={210}>
+            <PieChart>
+              <Pie
+                data={scriptMatchData}
+                dataKey="count"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                startAngle={90}
+                endAngle={-270}
+                innerRadius={52}
+                outerRadius={86}
+                stroke="var(--surface)"
+                strokeWidth={3}
+                isAnimationActive={true}
+                animationBegin={100}
+                animationDuration={900}
+                animationEasing="ease-out"
+                activeShape={renderActiveDonutSector}
+                onMouseEnter={(_, index) => setActiveCategory(scriptMatchData[index]?.id)}
+                onMouseLeave={() => setActiveCategory(undefined)}
+              >
+                {scriptMatchData.map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip content={<CustomDonutTooltip />} />
+              <text
+                x="50%"
+                y="48%"
+                textAnchor="middle"
+                dominantBaseline="middle"
+                className="simple-donut-center-val"
+              >
+                {activeScript?.percentage ?? "100%"}
+              </text>
+              <text
+                x="50%"
+                y="59%"
+                textAnchor="middle"
+                dominantBaseline="middle"
+                className="simple-donut-center-label"
+              >
+                {activeScript?.name ?? "Total"}
+              </text>
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="simple-donut-legend">
+            {scriptMatchData.map((item) => (
+              <button
+                type="button"
+                key={item.name}
+                className={`simple-donut-legend-item ${activeCategory === item.id ? "is-active" : ""}`}
+                onMouseEnter={() => setActiveCategory(item.id)}
+                onMouseLeave={() => setActiveCategory(undefined)}
+                onFocus={() => setActiveCategory(item.id)}
+                onBlur={() => setActiveCategory(undefined)}
+              >
+                <i style={{ background: item.color }} />
+                <span>{item.name}</span>
+                <span className="simple-donut-legend-val">{item.percentage}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <p className="simple-dashboard-chart-message">{message ?? "No saved comparisons for this period."}</p>
+      )}
     </DashboardPanel>
   );
 }
 
-export default function CompleteDashboard({ navigate }: { navigate: Navigate }) {
+export default function CompleteDashboard() {
+  const { accessToken, user } = useAuth();
+  const canLoadDashboard = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
+  const [period, setPeriod] = useState<AppliedPeriod>(() => ({ mode: "range", selection: createInitialSelection() }));
+  const [report, setReport] = useState<{ query: string; data: DashboardData | null } | null>(null);
+  const from = formatCalendarDay(period.selection.start);
+  const to = formatCalendarDay(period.selection.end ?? period.selection.start);
+  const query = new URLSearchParams({ from, to }).toString();
+
+  useEffect(() => {
+    if (!canLoadDashboard || !accessToken) return;
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const response = await fetch(`/api/v1/dashboard?${query}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = (await response.json()) as { success: boolean; data?: DashboardData };
+        if (!payload.success || !payload.data) throw new Error("Invalid dashboard response");
+        if (!controller.signal.aborted) setReport({ query, data: payload.data });
+      } catch {
+        if (!controller.signal.aborted) setReport({ query, data: null });
+      }
+    })();
+
+    return () => controller.abort();
+  }, [accessToken, canLoadDashboard, query]);
+
+  const currentReport = report?.query === query ? report : null;
+  const data = canLoadDashboard && accessToken ? currentReport?.data ?? null : null;
+  const message = !canLoadDashboard
+    ? "Dashboard metrics are available to administrators."
+    : !accessToken || (currentReport && !data)
+      ? "Dashboard metrics are unavailable."
+      : data ? null : "Loading saved comparisons…";
+
   return (
     <div className="simple-dashboard">
-      <DashboardHeader navigate={navigate} />
-      <OverviewCards />
+      <DashboardHeader period={period} onApply={setPeriod} />
+      <OverviewCards data={data} />
       <div className="simple-dashboard-insights">
-        <MatchingActivity />
-        <ScriptMatchingDistribution />
+        <MatchingActivity data={data} message={message} />
+        <ScriptMatchingDistribution scripts={data?.scripts ?? []} message={message} />
       </div>
     </div>
   );

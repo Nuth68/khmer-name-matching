@@ -161,8 +161,8 @@ function AuthenticatedWorkspace() {
         />
       );
     }
-    if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard navigate={handleNavigate} />;
-    if (active === "Dashboard") return <CompleteDashboard navigate={handleNavigate} />;
+    if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard />;
+    if (active === "Dashboard") return <CompleteDashboard />;
     // Identity Management
     if (active === "Identity Records") {
       return <RecordsPage />;
