@@ -15,8 +15,6 @@ import {
   Users,
 } from "lucide-react";
 import {
-  ACCEPTED_CSV_COLUMNS,
-  ALLOWED_CSV_COLUMNS,
   MAX_CSV_BYTES,
   MAX_CSV_ROWS,
   downloadCsvTemplate,
@@ -182,14 +180,9 @@ export default function ImportExportPage({
       return;
     }
 
-    const normalizedFile = new File([validation.normalizedContent], file.name, {
-      type: "text/csv",
-      lastModified: file.lastModified,
-    });
-
     setSelectedFile({
       id: `${file.name}-${file.size}-${file.lastModified}`,
-      file: normalizedFile,
+      file,
       name: file.name,
       sizeLabel: formatBytes(file.size),
       totalRows: validation.totalRows,
@@ -436,7 +429,7 @@ export default function ImportExportPage({
                     <thead>
                       <tr>
                         <th>Row</th>
-                        {ACCEPTED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
+                        {selectedFile.headers.map((col) => (
                           <th key={col}>{col}</th>
                         ))}
                       </tr>
@@ -447,7 +440,7 @@ export default function ImportExportPage({
                           <td>
                             <code>#{row.rowNumber}</code>
                           </td>
-                          {ACCEPTED_CSV_COLUMNS.filter((c) => selectedFile.headers.includes(c)).map((col) => (
+                          {selectedFile.headers.map((col) => (
                             <td key={col} className={col === "khmer_name" ? "khmer" : undefined}>
                               {row.values[col] || "—"}
                             </td>
