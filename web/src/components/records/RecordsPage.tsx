@@ -30,7 +30,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  UserCheck,
   UserRound,
   UserPlus,
   Users,
@@ -152,10 +151,11 @@ export default function RecordsPage({
   });
 
   // Pagination
-  const [page, setPage] = useState(1);
+  const [requestedPage, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [showRowsDropdown, setShowRowsDropdown] = useState(false);
   const rowsDropdownRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
   const selectDropdownRef = useRef<HTMLDivElement>(null);
   const leaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -230,20 +230,25 @@ export default function RecordsPage({
   }, [records, statusTab, query, sortField, sortAsc]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const firstPageButton = Math.max(1, Math.min(page, totalPages - 1));
+  const lastPageButton = Math.min(firstPageButton + 1, totalPages);
+  const pageButtons: (number | "ellipsis")[] = Array.from(
+    { length: lastPageButton - firstPageButton + 1 },
+    (_, index) => firstPageButton + index,
+  );
+  if (lastPageButton + 1 < totalPages) pageButtons.push("ellipsis");
+  if (lastPageButton < totalPages) pageButtons.push(totalPages);
   const pageRows = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
+  }, [page, pageSize, query, statusTab]);
 
   const toggleSelectRow = (id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
-  };
-
-  const handleBulkVerify = () => {
-    setRecords((prev) =>
-      prev.map((r) => (selectedIds.includes(r.id) ? { ...r, status: "Verified" } : r)),
-    );
-    showToast(`Marked ${selectedIds.length} records as Verified.`);
-    setSelectedIds([]);
   };
 
   const handleBulkDelete = () => {
@@ -578,9 +583,6 @@ export default function RecordsPage({
               <strong>{selectedIds.length}</strong> records selected
             </span>
             <div className="bulk-actions">
-              <button className="btn btn-secondary btn-sm" onClick={handleBulkVerify} type="button">
-                <UserCheck size={14} /> Mark Verified
-              </button>
               <button className="btn btn-secondary btn-sm" onClick={exportCSV} type="button">
                 <Download size={14} /> Export Selected
               </button>
@@ -606,7 +608,7 @@ export default function RecordsPage({
         )}
 
         {/* Records Table */}
-        <div className="table-scroll">
+        <div className="table-scroll" ref={tableScrollRef}>
           <table className="records-table">
             <thead>
               <tr>
@@ -755,9 +757,9 @@ export default function RecordsPage({
                 />
               </tr>
             </thead>
-            <tbody>
-              {pageRows.length > 0 ? (
-                pageRows.map((row, rowIndex) => (
+            {pageRows.length > 0 && (
+              <tbody>
+                {pageRows.map((row, rowIndex) => (
                   <tr
                     key={row.id}
                     className={`${selectedIds.includes(row.id) ? "row-selected" : ""} ${
@@ -951,24 +953,21 @@ export default function RecordsPage({
                       )}
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={11} className="empty-table-cell">
-                    <div className="empty-table-state">
-                      <AlertCircle size={28} />
-                      <strong>No records found</strong>
-                      <span>Try adjusting your search keywords or filter options.</span>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
+                ))}
+              </tbody>
+            )}
           </table>
         </div>
 
-        {/* Functional Pagination Bar */}
-        <div className="records-pagination">
+        {pageRows.length === 0 && (
+          <div className="empty-table-state" role="status">
+            <AlertCircle size={28} aria-hidden="true" />
+            <strong>No records found</strong>
+            <span>Try adjusting your search keywords or filter options.</span>
+          </div>
+        )}
+
+        <nav className="records-pagination" aria-label="Records pagination">
           <div className="pagination-left">
             <span className="pagination-info">
               Showing{" "}
@@ -1025,35 +1024,40 @@ export default function RecordsPage({
             <button
               className="pagination-btn"
               disabled={page === 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => setPage(page - 1)}
               aria-label="Previous page"
               type="button"
             >
               <ChevronLeft size={16} />
             </button>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                className={`pagination-num ${page === p ? "active" : ""}`}
-                onClick={() => setPage(p)}
-                type="button"
-              >
-                {p}
-              </button>
-            ))}
+            {pageButtons.map((pageNumber) =>
+              pageNumber === "ellipsis" ? (
+                <span key={pageNumber} className="pagination-ellipsis" aria-hidden="true">…</span>
+              ) : (
+                <button
+                  key={pageNumber}
+                  className={`pagination-num ${page === pageNumber ? "active" : ""}`}
+                  aria-current={page === pageNumber ? "page" : undefined}
+                  onClick={() => setPage(pageNumber)}
+                  type="button"
+                >
+                  {pageNumber}
+                </button>
+              ),
+            )}
 
             <button
               className="pagination-btn"
               disabled={page === totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => setPage(page + 1)}
               aria-label="Next page"
               type="button"
             >
               <ChevronRight size={16} />
             </button>
           </div>
-        </div>
+        </nav>
       </section>
 
       {/* Create New Record Modal */}

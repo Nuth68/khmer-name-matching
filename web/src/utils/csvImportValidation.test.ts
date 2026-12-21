@@ -50,16 +50,20 @@ test("validateCsvFileClient rejects non-csv, empty, oversized, and invalid UTF-8
   assert.equal(invalidUtf8.ok, false);
 });
 
-test("validateCsvFileClient rejects missing required columns, unknown columns, and >500 rows", async () => {
-  const missingCol = await validateCsvFileClient(
-    makeCsvFile("external_ref,latin_name\nKID-1,Sok Dara\n"),
+test("validateCsvFileClient accepts name aliases and preserves additional columns for preview", async () => {
+  const result = await validateCsvFileClient(
+    makeCsvFile("Noms,extra_col\nSok Dara,foo\n"),
   );
-  assert.equal(missingCol.ok, false);
+  assert.ok(result.ok);
+  assert.deepEqual(result.headers, ["Noms", "extra_col"]);
+  assert.deepEqual(result.previewRows[0].values, { Noms: "Sok Dara", extra_col: "foo" });
+});
 
-  const unknownCol = await validateCsvFileClient(
-    makeCsvFile("external_ref,khmer_name,extra_col\nKID-1,សុខ ដារ៉ា,foo\n"),
+test("validateCsvFileClient rejects files without a name column or with >500 rows", async () => {
+  const missingName = await validateCsvFileClient(
+    makeCsvFile("external_ref,extra_col\nKID-1,foo\n"),
   );
-  assert.equal(unknownCol.ok, false);
+  assert.equal(missingName.ok, false);
 
   const manyRows = [
     "external_ref,khmer_name",
