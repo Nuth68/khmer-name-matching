@@ -98,3 +98,20 @@ cd matching-algorithm
 
 - `name_similarity.py` contains the comparison logic and dictionary-assisted Khmer-Latin matching.
 - The internal contract is documented in `docs/api/openapi-internal-nlp.yaml`.
+## Multilingual import column detection
+
+The internal `POST /api/import/columns` route runs dense embeddings with the pinned BGE-M3 model. It loads the model and its reference embeddings on the first request. In Docker Compose, the downloaded weights are cached in the `column-model-cache` volume. Warm the cache before opening the import page on a new deployment.
+
+```sh
+docker compose run --rm nlp python -c 'from column_detection import get_column_detector; get_column_detector()'
+```
+
+For an offline host, seed that cache in advance and set `HF_HUB_OFFLINE=1`, or set `COLUMN_MODEL_PATH` to a local copy of the pinned model. If the model is unavailable, admins can still map columns manually.
+
+Run the evaluation with the fictional, separate validation and test splits in `evaluation/`. Substitute labeled files with the same JSON structure for organization-specific evaluation. A `null` field marks an ambiguous column that should be reviewed. The report separates name precision, recall and F1 from specific field accuracy. It also reports automatic mapping coverage, the rate of incorrect automatic mappings among accepted proposals, and warm batched inference latency. Scores and margins are tuned on the validation split and measured on the held-out test split.
+
+```sh
+python evaluate_columns.py --calibration-out evaluation/column_calibration.json
+```
+
+The engine uses a matching bundled calibration when available. Set `COLUMN_CALIBRATION_PATH` to use a deployment-specific report. Fields without a validation threshold require review. The application never displays a cosine similarity as a correctness probability.

@@ -1,0 +1,78 @@
+{
+  "model": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "scoringVersion": 2,
+  "thresholds": {
+    "latin_name": {
+      "score": 0.6928827430477141,
+      "margin": 0.021792694496154758
+    },
+    "khmer_name": {
+      "score": 0.6014199985733032,
+      "margin": 0.021520636247634922
+    },
+    "first_name": {
+      "score": 0.6769393851032256,
+      "margin": 0.09544791953468326
+    },
+    "last_name": {
+      "score": 0.5967613698711395,
+      "margin": 0.05016543404960641
+    },
+    "external_ref": {
+      "score": 0.7039225663414,
+      "margin": 0.14406434850597374
+    },
+    "date_of_birth": {
+      "score": 0.9018254269828796,
+      "margin": 0.3332209803333282
+    },
+    "gender": {
+      "score": 0.9576419319381714,
+      "margin": 0.46815258042716973
+    },
+    "address": {
+      "score": 0.7990465356578826,
+      "margin": 0.2960553367605209
+    },
+    "description": {
+      "score": 0.6632519318332671,
+      "margin": 0.17754519777202596
+    },
+    "latin_name:sample": {
+      "score": 0.6291743673553466,
+      "margin": 0.16197218077087397
+    },
+    "khmer_name:sample": {
+      "score": 0.6477713741531371,
+      "margin": 0.20281227009201044
+    }
+  },
+  "validation": {
+    "columns": 59,
+    "namePrecision": 0.9090909090909091,
+    "nameRecall": 1.0,
+    "nameF1": 0.9523809523809523,
+    "fieldAccuracy": 0.9090909090909091,
+    "automaticMappings": 40,
+    "automaticMappingCoverage": 0.6779661016949152,
+    "incorrectAutomaticMappings": 0,
+    "incorrectAutomaticMappingRate": 0.0,
+    "ambiguousColumnsAutomaticallyMapped": 0
+  },
+  "test": {
+    "columns": 43,
+    "namePrecision": 0.875,
+    "nameRecall": 1.0,
+    "nameF1": 0.9333333333333333,
+    "fieldAccuracy": 0.8205128205128205,
+    "automaticMappings": 18,
+    "automaticMappingCoverage": 0.4186046511627907,
+    "incorrectAutomaticMappings": 0,
+    "incorrectAutomaticMappingRate": 0.0,
+    "ambiguousColumnsAutomaticallyMapped": 0
+  },
+  "modelStartupSeconds": 6.413892582990229,
+  "testBatchMedianMs": 1205.8509159833193,
+  "testBatchP95Ms": 1213.5539035429247
+}

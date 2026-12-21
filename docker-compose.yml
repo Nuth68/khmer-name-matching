@@ -52,6 +52,13 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    environment:
+      HF_HOME: /model-cache
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+      COLUMN_MODEL_PATH: ${COLUMN_MODEL_PATH:-BAAI/bge-m3}
+      COLUMN_CALIBRATION_PATH: ${COLUMN_CALIBRATION_PATH:-}
+    volumes:
+      - column-model-cache:/model-cache
     healthcheck:
       test:
         [
@@ -135,6 +142,7 @@ services:
 
 volumes:
   pgdata:
+  column-model-cache:
 
 networks:
   k-id:

@@ -14187,6 +14187,44 @@ tbody tr:hover {
   overflow-x: auto;
 }
 
+.import-mapping-controls,
+.import-mapping-template {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.import-mapping-controls input,
+.import-mapping-template input,
+.import-mapping-template select,
+.mapping-table select {
+  margin: 0.25rem;
+  padding: 0.5rem;
+  color: var(--text);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.import-mapping-controls input {
+  width: 5rem;
+}
+
+.mapping-table small {
+  display: block;
+  margin-top: 0.35rem;
+}
+
+.import-mapping-samples {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  min-width: 9rem;
+  overflow-wrap: anywhere;
+}
+
 .mapping-table {
   width: 100%;
   border-collapse: collapse;
