@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import csv
 import json
+import random
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -42,6 +44,137 @@ def _has_dict_hit(name_a: str, name_b: str) -> bool:
             if any(v.latin.lower() == lat_lower for v in entry.variants):
                 return True
     return False
+
+
+_LATIN_ONLY_RE = re.compile(r"^[A-Za-z][A-Za-z\s'-]*$")
+_VOWEL_SWAPS = {"i": "e", "e": "i", "o": "u", "u": "o"}
+_CONSONANT_SWAPS = {
+    "b": "m",
+    "c": "t",
+    "d": "t",
+    "g": "k",
+    "k": "n",
+    "l": "r",
+    "m": "b",
+    "n": "r",
+    "p": "r",
+    "r": "n",
+    "s": "t",
+    "t": "d",
+    "v": "r",
+    "w": "m",
+    "y": "l",
+}
+_TRAILING_EXTRAS = ("p", "h", "r", "n", "t", "k")
+
+
+def _build_train_only_augmentation(
+    train_rows: list[dict[str, str]],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Generate balanced, deterministic synthetic pairs solely from train.csv Latin names.
+
+    Targets:
+    (a) Single-token vowel-variant positives (i<->e, o<->u) and consonant-swap negatives.
+    (b) Multi-token same-surname 1-consonant-swap / trailing-char hard negatives.
+    """
+    rng = random.Random(42)
+    single_tokens: set[str] = set()
+    multi_names: set[str] = set()
+
+    for r in train_rows:
+        for col in ("name_a", "name_b"):
+            val = (r.get(col) or "").strip()
+            if not val or not _LATIN_ONLY_RE.match(val):
+                continue
+            toks = [t for t in val.lower().split() if t.isalpha() and 3 <= len(t) <= 12]
+            if len(toks) >= 2:
+                multi_names.add(" ".join(toks[:2]))
+            for t in toks:
+                if 3 <= len(t) <= 8:
+                    single_tokens.add(t)
+
+    sorted_single = sorted(single_tokens)
+    sorted_multi = sorted(multi_names)
+    rng.shuffle(sorted_single)
+    rng.shuffle(sorted_multi)
+
+    pairs: list[tuple[str, str, int]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add_pair(a: str, b: str, label: int) -> bool:
+        if not a or not b or a == b:
+            return False
+        key = (a, b) if a <= b else (b, a)
+        if key in seen:
+            return False
+        seen.add(key)
+        pairs.append((a, b, label))
+        return True
+
+    # (a) Single-token vowel-variant positives (label=1)
+    pos_single = 0
+    for tok in sorted_single:
+        if pos_single >= 150:
+            break
+        vowel_idxs = [i for i, ch in enumerate(tok) if ch in _VOWEL_SWAPS]
+        if not vowel_idxs:
+            continue
+        idx = vowel_idxs[rng.randrange(len(vowel_idxs))]
+        swapped = tok[:idx] + _VOWEL_SWAPS[tok[idx]] + tok[idx + 1 :]
+        if add_pair(tok, swapped, 1):
+            pos_single += 1
+
+    # (a) Single-token consonant-swap negatives (label=0)
+    neg_single = 0
+    for tok in sorted_single:
+        if neg_single >= 150:
+            break
+        cons_idxs = [i for i, ch in enumerate(tok) if ch in _CONSONANT_SWAPS]
+        if not cons_idxs:
+            continue
+        idx = cons_idxs[0] if (neg_single % 2 == 0) else cons_idxs[-1]
+        swapped = tok[:idx] + _CONSONANT_SWAPS[tok[idx]] + tok[idx + 1 :]
+        if add_pair(tok, swapped, 0):
+            neg_single += 1
+
+    # (b) Multi-token same-surname 1-consonant-swap & trailing-char hard negatives (label=0)
+    neg_multi = 0
+    for name in sorted_multi:
+        if neg_multi >= 160:
+            break
+        t0, t1 = name.split(" ", 1)
+        if neg_multi % 3 == 0:
+            # Extra trailing consonant on second token (e.g. sophea -> sopheap, vanna -> vannah)
+            extra = _TRAILING_EXTRAS[neg_multi % len(_TRAILING_EXTRAS)]
+            if not t1.endswith(extra):
+                if add_pair(name, f"{t0} {t1}{extra}", 0):
+                    neg_multi += 1
+        elif t1 and t1[0] in _CONSONANT_SWAPS:
+            # Initial consonant swap on given name (e.g. neang reng -> neang neng)
+            swapped = _CONSONANT_SWAPS[t1[0]] + t1[1:]
+            if add_pair(name, f"{t0} {swapped}", 0):
+                neg_multi += 1
+
+    # (b) Multi-token same-surname vowel-variant positives (label=1) to stay balanced
+    pos_multi = 0
+    for name in sorted_multi:
+        if pos_multi >= 100:
+            break
+        t0, t1 = name.split(" ", 1)
+        vowel_idxs = [i for i, ch in enumerate(t1) if ch in _VOWEL_SWAPS]
+        if not vowel_idxs:
+            continue
+        idx = vowel_idxs[rng.randrange(len(vowel_idxs))]
+        swapped = t1[:idx] + _VOWEL_SWAPS[t1[idx]] + t1[idx + 1 :]
+        if add_pair(name, f"{t0} {swapped}", 1):
+            pos_multi += 1
+
+    X_syn = np.array(
+        [extract_pair_features(a, b, False) for a, b, _ in pairs],
+        dtype=np.float32,
+    )
+    y_syn = np.array([lbl for _, _, lbl in pairs], dtype=np.int32)
+    return X_syn, y_syn
 
 
 def load_split(path: Path) -> tuple[np.ndarray, np.ndarray, list[dict[str, str]]]:
@@ -121,7 +254,11 @@ def breakdown_by_key(rows: list[dict[str, str]], y_true: np.ndarray, probs: np.n
 
 
 def main() -> None:
-    X_train, y_train, _ = load_split(REPO / "data" / "splits" / "train.csv")
+    X_train, y_train, train_rows = load_split(REPO / "data" / "splits" / "train.csv")
+    X_syn, y_syn = _build_train_only_augmentation(train_rows)
+    if len(y_syn) > 0:
+        X_train = np.vstack([X_train, X_syn])
+        y_train = np.concatenate([y_train, y_syn])
     phonetic_aug_path = REPO / "data" / "samples" / "khmer_phonetic_pairs.csv"
     if phonetic_aug_path.exists():
         X_aug, y_aug, _ = load_split(phonetic_aug_path)

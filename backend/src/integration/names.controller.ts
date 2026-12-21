@@ -130,4 +130,51 @@ export class NamesController {
       data: toPublicCompareResult(result, firstName.value, secondName.value),
     };
   }
+
+  @Post('romanize')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Romanize a Khmer name through the internal NLP service' })
+  @ApiBody({
+    description: 'Khmer name to romanize into Latin spelling candidates.',
+    schema: {
+      type: 'object',
+      required: ['khmerName'],
+      properties: {
+        khmerName: { type: 'string', example: 'សុខ ដារ៉ា' },
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'Romanized Latin candidate(s) returned by FastAPI.' })
+  @ApiBadGatewayResponse({ description: 'The internal NLP service failed or was unavailable.' })
+  async romanize(@Body() body: unknown) {
+    if (!isRecord(body)) {
+      throw new BadRequestException({
+        message: 'Request body must be a JSON object.',
+        details: [],
+      });
+    }
+
+    const details: FieldIssue[] = Object.keys(body)
+      .filter((key) => key !== 'khmerName')
+      .map((field) => ({ field, message: 'Field is not allowed.' }));
+
+    const khmerName = validateName(body.khmerName);
+    if ('error' in khmerName) {
+      details.push({ field: 'khmerName', message: khmerName.error });
+    }
+
+    if (details.length > 0 || !('value' in khmerName)) {
+      throw new BadRequestException({
+        message: 'Invalid romanization input.',
+        details,
+      });
+    }
+
+    const result = await this.nlp.romanize(khmerName.value);
+
+    return {
+      success: true,
+      data: result,
+    };
+  }
 }
