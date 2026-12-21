@@ -54,7 +54,7 @@ describe('POST /api/v1/names/compare (e2e contract)', () => {
       success: true,
       data: {
         score: 100,
-        confidenceLevel: null,
+        confidenceLevel: 'high',
         comparisonType: 'khmer_latin',
         method: 'dictionary-assisted',
         explanation: 'The Khmer name matches a known romanisation variant.',
@@ -66,7 +66,7 @@ describe('POST /api/v1/names/compare (e2e contract)', () => {
           distance: 0,
           maxLength: 8,
         },
-        thresholdVersion: null,
+        thresholdVersion: 'v1-50-80',
       },
     });
     expect(compare).toHaveBeenCalledWith('សុខ ដារ៉ា', 'Sokh Dara');

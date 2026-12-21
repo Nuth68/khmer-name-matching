@@ -36,6 +36,15 @@ export interface NlpCompareResult {
 export interface NlpRomanizeResult {
   romanizedNames: string[];
   method: 'dictionary' | 'rule-based';
+export interface NlpDuplicateCandidate {
+  candidateName: string;
+  comparison: NlpCompareResult;
+}
+
+export interface NlpDuplicateCheckResult {
+  name: string;
+  results: NlpDuplicateCandidate[];
+  decision: string;
   note: string;
 }
 
@@ -86,6 +95,18 @@ function isRomanizeResult(value: unknown): value is NlpRomanizeResult {
     Array.isArray(value.romanizedNames) &&
     value.romanizedNames.every((item) => typeof item === 'string') &&
     (value.method === 'dictionary' || value.method === 'rule-based') &&
+function isDuplicateCheckResult(value: unknown): value is NlpDuplicateCheckResult {
+  return (
+    isRecord(value) &&
+    typeof value.name === 'string' &&
+    Array.isArray(value.results) &&
+    value.results.every(
+      (item) =>
+        isRecord(item) &&
+        typeof item.candidateName === 'string' &&
+        isCompareResult(item.comparison),
+    ) &&
+    typeof value.decision === 'string' &&
     typeof value.note === 'string'
   );
 }
@@ -123,10 +144,35 @@ export class NlpService {
   }
 
   async compare(firstName: string, secondName: string): Promise<NlpCompareResult> {
-    const response = await this.requestWithRetry('/api/compare', {
+    const body = await this.postJson('/api/compare', { firstName, secondName });
+
+    if (!isCompareResult(body)) {
+      throw new BadGatewayException('The NLP service response has an unexpected format.');
+    }
+
+    return body;
+  }
+
+  /**
+   * Compare one name against a bounded batch of candidate names (max 50 in the
+   * upstream contract). Used by intelligent search to rank records without
+   * issuing one HTTP request per record.
+   */
+  async checkDuplicates(name: string, candidates: string[]): Promise<NlpDuplicateCheckResult> {
+    const body = await this.postJson('/api/duplicates/check', { name, candidates });
+
+    if (!isDuplicateCheckResult(body)) {
+      throw new BadGatewayException('The NLP service response has an unexpected format.');
+    }
+
+    return body;
+  }
+
+  private async postJson(path: string, payload: unknown): Promise<unknown> {
+    const response = await this.requestWithRetry(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ firstName, secondName }),
+      body: JSON.stringify(payload),
     });
 
     let body: unknown;
@@ -157,10 +203,6 @@ export class NlpService {
       }
 
       throw new BadGatewayException(message);
-    }
-
-    if (!isCompareResult(body)) {
-      throw new BadGatewayException('The NLP service response has an unexpected format.');
     }
 
     return body;

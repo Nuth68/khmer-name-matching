@@ -346,7 +346,9 @@ export default function DuplicateDetectionPage({
   const runRealScan = async (notify = true) => {
     setIsScanning(true);
     try {
-      const res = await fetch("/api/v1/identities");
+      const res = await fetch("/api/v1/identities?limit=100", {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const payload = (await res.json()) as { data?: ApiIdentityRow[] };
       const rows = Array.isArray(payload.data) ? payload.data : [];

@@ -107,6 +107,42 @@ describe('NlpService', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('checks a bounded batch of duplicate candidates', async () => {
+    const upstream = {
+      name: 'សុខ ដារ៉ា',
+      results: [{ candidateName: 'Sok Dara', comparison: RAW_RESULT }],
+      decision: 'likely_match',
+      note: 'Similarity evidence is for review only.',
+    };
+    fetchMock.mockResolvedValue(jsonResponse(upstream));
+
+    await expect(
+      service.checkDuplicates('សុខ ដារ៉ា', ['Sok Dara', 'Sokh Dara']),
+    ).resolves.toEqual(upstream);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://nlp.test/api/duplicates/check',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ name: 'សុខ ដារ៉ា', candidates: ['Sok Dara', 'Sokh Dara'] }),
+      }),
+    );
+  });
+
+  it('rejects a malformed duplicate-check payload', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        name: 'A',
+        results: [{ candidateName: 'B', comparison: { score: 'high' } }],
+        decision: 'review',
+        note: '',
+      }),
+    );
+
+    await expect(service.checkDuplicates('A', ['B'])).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+  });
+
   it('reports health without retrying', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'ok' }));
     await expect(service.health()).resolves.toBeUndefined();
