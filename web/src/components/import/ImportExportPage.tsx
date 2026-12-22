@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -13,15 +14,15 @@ import {
   UploadCloud,
   Users,
 } from "lucide-react";
-import { MAX_CSV_BYTES } from "../../utils/csvImportValidation";
-import ImportColumnMapping from "./ImportColumnMapping";
+import {
+  MAX_CSV_BYTES,
+  downloadCsvTemplate,
+  validateCsvFileClient,
+  type CsvPreviewRow,
+} from "../../utils/csvImportValidation";
 import {
   ImportApiError,
-  isDatabaseExport,
   refreshIdentityRecords,
-  requestIdentityPreview,
-  type ImportField,
-  type ImportPreview,
   uploadIdentityCsv,
   type CsvImportSummary,
 } from "../../utils/identityImportApi";
@@ -36,15 +37,26 @@ type Props = {
 };
 
 type SelectedCsvFile = {
+  id: string;
   file: File;
   name: string;
   sizeLabel: string;
-  preview: ImportPreview;
+  totalRows: number;
+  headers: string[];
+  previewRows: CsvPreviewRow[];
+  warnings: string[];
 };
 
-const NAME_FIELDS: ReadonlySet<ImportField> = new Set([
-  "name", "khmer_name", "latin_name", "first_name", "last_name", "alternative_name",
-]);
+const TARGET_FIELD_LABELS: Record<string, string> = {
+  external_ref: "External Reference (Unique ID)",
+  khmer_name: "Khmer Full Name",
+  latin_name: "Latin Full Name (Optional)",
+  date_of_birth: "Date of Birth (YYYY-MM-DD)",
+  gender: "Gender (male/female/other/unknown)",
+  phone: "Phone Number",
+  province: "Province",
+  status: "Record Status",
+};
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -54,7 +66,7 @@ function formatBytes(bytes: number): string {
 
 function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel: () => void }) {
   return (
-    <div className="upload-processing-state" aria-label="Uploading your import file">
+    <div className="upload-processing-state" aria-label="Uploading your CSV file">
       <div className="upload-transfer-scene" aria-hidden="true">
         <svg className="upload-scene-folder" viewBox="0 0 512 512" fill="none">
           <path d="M74 99h130l59 67h171a48 48 0 0 1 48 48v68H62V147a48 48 0 0 1 12-48Z" fill="#f59e0b" stroke="#101827" strokeWidth="22" strokeLinejoin="round" />
@@ -70,13 +82,13 @@ function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel
       </div>
       <div className="upload-progress-status">
         <div className="upload-progress-heading">
-          <span>Uploading &amp; importing records</span>
+          <span>Uploading &amp; importing CSV</span>
           <strong>{progress}%</strong>
         </div>
         <div
           className="upload-progress-track"
           role="progressbar"
-          aria-label="File upload progress"
+          aria-label="CSV upload progress"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
@@ -119,13 +131,9 @@ export default function ImportExportPage({
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const previewControllerRef = useRef<AbortController | null>(null);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedFile, setSelectedFile] = useState<SelectedCsvFile | null>(null);
-  const [fields, setFields] = useState<ImportField[]>([]);
-  const [templateName, setTemplateName] = useState("");
-  const [previewBusy, setPreviewBusy] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -134,9 +142,6 @@ export default function ImportExportPage({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const isAuthorized = userRole === "SUPERADMIN" || userRole === "ADMIN";
-  const hasNameField = fields.some((field) => NAME_FIELDS.has(field));
-  const conflictingFields = (["external_ref", "date_of_birth", "gender"] as const)
-    .some((field) => fields.filter((value) => value === field).length > 1);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -146,12 +151,7 @@ export default function ImportExportPage({
   const resetWizard = () => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
-    previewControllerRef.current?.abort();
-    previewControllerRef.current = null;
-    setPreviewBusy(false);
     setSelectedFile(null);
-    setFields([]);
-    setTemplateName("");
     setClientError(null);
     setApiError(null);
     setIsUploading(false);
@@ -160,49 +160,40 @@ export default function ImportExportPage({
     setStep(1);
   };
 
-  const previewFile = async (file: File, headerRow?: number) => {
-    if (!isAuthorized) return;
-    previewControllerRef.current?.abort();
-    if (headerRow === undefined) {
-      setSelectedFile(null);
-      setFields([]);
-      setTemplateName("");
-      setImportSummary(null);
+  const handleFileSelection = async (files: File[]) => {
+    if (!isAuthorized) {
+      setClientError("Permission denied: only Admin users can import identity CSV files.");
+      return;
     }
+    const file = files[0];
+    if (!file) return;
+
     setClientError(null);
     setApiError(null);
-    if (!/\.(csv|xlsx|json)$/i.test(file.name) || file.size === 0 || file.size > MAX_CSV_BYTES) {
-      setClientError("Choose a nonempty CSV, Excel, or database JSON export.");
+    setImportSummary(null);
+
+    const validation = await validateCsvFileClient(file);
+    if (!validation.ok) {
+      setSelectedFile(null);
+      setClientError(validation.error);
       return;
     }
 
-    const controller = new AbortController();
-    previewControllerRef.current = controller;
-    setPreviewBusy(true);
-    try {
-      const preview = await requestIdentityPreview(file, { accessToken, headerRow, signal: controller.signal });
-      if (controller.signal.aborted) return;
-      setSelectedFile({ file, name: file.name, sizeLabel: formatBytes(file.size), preview });
-      setFields(preview.columns.map((column) => column.assignedField));
-      setToastMessage(null);
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        setClientError(error instanceof ImportApiError ? error.message : "Could not preview the file.");
-      }
-    } finally {
-      if (previewControllerRef.current === controller) {
-        previewControllerRef.current = null;
-        setPreviewBusy(false);
-      }
-    }
-  };
-
-  const handleFileSelection = (files: File[]) => {
-    if (files[0]) void previewFile(files[0]);
+    setSelectedFile({
+      id: `${file.name}-${file.size}-${file.lastModified}`,
+      file,
+      name: file.name,
+      sizeLabel: formatBytes(file.size),
+      totalRows: validation.totalRows,
+      headers: validation.headers,
+      previewRows: validation.previewRows,
+      warnings: validation.warnings,
+    });
+    setToastMessage(null);
   };
 
   const handleExecuteImport = async () => {
-    if (!selectedFile || !isAuthorized || !hasNameField || conflictingFields || previewBusy) return;
+    if (!selectedFile || !isAuthorized) return;
 
     setStep(3);
     setIsUploading(true);
@@ -217,14 +208,7 @@ export default function ImportExportPage({
         onProgress: setUploadProgress,
         signal: controller.signal,
         accessToken,
-        mapping: {
-          headerRow: selectedFile.preview.headerRow,
-          signature: selectedFile.preview.signature,
-          fields,
-          templateName: templateName.trim() || undefined,
-        },
       });
-      if (controller.signal.aborted) return;
       setImportSummary(summary);
       setIsUploading(false);
       setStep(4);
@@ -234,15 +218,14 @@ export default function ImportExportPage({
       const updatedTotal = await refreshIdentityRecords(accessToken);
       onRecordsImported?.(updatedTotal);
     } catch (error) {
-      if (controller.signal.aborted) return;
       setIsUploading(false);
       if (error instanceof ImportApiError) {
         setApiError(error.message);
       } else {
-        setApiError("Unexpected error while importing records.");
+        setApiError("Unexpected error while importing CSV.");
       }
     } finally {
-      if (abortControllerRef.current === controller) abortControllerRef.current = null;
+      abortControllerRef.current = null;
     }
   };
 
@@ -259,7 +242,7 @@ export default function ImportExportPage({
       {/* Page Header */}
       <div className="page-header">
         <div className="import-page-heading">
-          <h1>Identity Import</h1>
+          <h1>CSV Identity Import</h1>
         </div>
 
       </div>
@@ -278,8 +261,8 @@ export default function ImportExportPage({
         <div className="card import-stepper-card">
           <div className="import-stepper">
             {[
-              { num: 1, label: "Select file", icon: UploadCloud },
-              { num: 2, label: "Map columns", icon: FileSpreadsheet },
+              { num: 1, label: "Select CSV", icon: UploadCloud },
+              { num: 2, label: "Preview Schema", icon: FileSpreadsheet },
               { num: 3, label: "Upload & Import", icon: ShieldCheck },
               { num: 4, label: "Import Results", icon: Database },
             ].map((st) => {
@@ -313,19 +296,18 @@ export default function ImportExportPage({
 
         {/* Main Interactive Workspace Card */}
         <section className={`card import-workspace-card ${step === 1 ? "import-workspace-card-upload" : ""}`}>
-          {/* Step 1: File selection and preview */}
+          {/* Step 1: CSV File Selection & Client Pre-Validation */}
           {step === 1 && (
             <div className="step-content import-upload-layout">
-              <section className="upload-panel upload-panel-source" aria-label="Choose an import file">
+              <section className="upload-panel upload-panel-source" aria-label="Choose a CSV file">
                 {selectedFile && (
                   <div className="csv-validation-success" role="status">
                     <CheckCircle2 size={18} />
                     <span>
-                      Validated {selectedFile.name} ({selectedFile.preview.totalRows} rows)
+                      Validated {selectedFile.name} ({selectedFile.totalRows} rows)
                     </span>
                   </div>
                 )}
-                {previewBusy && <p role="status">Analyzing columns…</p>}
                 <div
                   className={`upload-dropzone upload-dropzone-compact ${selectedFile ? "has-selected-file" : ""}`}
                   onDragOver={(event) => event.preventDefault()}
@@ -335,15 +317,15 @@ export default function ImportExportPage({
                   }}
                 >
                   {selectedFile ? (
-                    <div className="upload-file-list" aria-label="Selected import file">
+                    <div className="upload-file-list" aria-label="Selected CSV file">
                       <article className="upload-file-item">
                         <div className="upload-file-icon">
                           <FileSpreadsheet size={25} />
-                          <span>{selectedFile.name.split(".").pop()?.toUpperCase()}</span>
+                          <span>CSV</span>
                         </div>
                         <strong title={selectedFile.name}>{selectedFile.name}</strong>
                         <span className="upload-file-size">
-                          {selectedFile.sizeLabel} · {selectedFile.preview.totalRows} rows
+                          {selectedFile.sizeLabel} · {selectedFile.totalRows} rows
                         </span>
                         <button
                           className="upload-file-menu-trigger"
@@ -360,17 +342,17 @@ export default function ImportExportPage({
                       <div className="dropzone-icon">
                         <UploadCloud size={30} />
                       </div>
-                      <h4>Drag a CSV, Excel, or database JSON export to upload</h4>
+                      <h4>Drag a CSV or Excel (.xlsx) file to upload</h4>
                       <span className="upload-or">
-                        CSV and Excel up to {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB. JSON up to 95 KB.
+                        Max {(MAX_CSV_BYTES / (1024 * 1024)).toFixed(0)} MB per file
                       </span>
                       <label className="btn btn-primary dropzone-browse-label">
                         <UploadCloud size={16} />
-                        <span>Browse files</span>
+                        <span>Browse CSV / XLSX file</span>
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept=".csv,.xlsx,.json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json"
+                          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                           disabled={!isAuthorized}
                           style={{ display: "none" }}
                           onChange={(event) => {
@@ -386,30 +368,96 @@ export default function ImportExportPage({
             </div>
           )}
 
+          {/* Step 2: Schema & Row Preview */}
           {step === 2 && selectedFile && (
             <div className="step-content">
               <div className="step-head-banner">
                 <div>
-                  <h3>Map import columns</h3>
+                  <h3>CSV Schema &amp; Preview</h3>
                   <p>
-                    {selectedFile.name} · {selectedFile.preview.columns.length} columns · {selectedFile.preview.totalRows} rows
+                    Detected <b>{selectedFile.headers.length} columns</b> and{" "}
+                    <b>{selectedFile.totalRows} data rows</b> in <code>{selectedFile.name}</code> ({selectedFile.sizeLabel}).
                   </p>
                 </div>
+                <span className="status-badge-green">
+                  <Check size={14} /> UTF-8 Validated
+                </span>
               </div>
-              <ImportColumnMapping
-                key={selectedFile.preview.signature + selectedFile.preview.headerRow}
-                preview={selectedFile.preview}
-                fields={fields}
-                onChange={setFields}
-                templateName={templateName}
-                onTemplateNameChange={setTemplateName}
-                busy={previewBusy}
-                error={clientError}
-                onChangeHeader={(row) => void previewFile(selectedFile.file, row)}
-                editableHeader={!isDatabaseExport(selectedFile.file)}
-              />
-              {!hasNameField && <p role="status">Map at least one column to a name field.</p>}
-              {conflictingFields && <p role="alert">Choose one source column per reference, date of birth, or gender field.</p>}
+
+              {selectedFile.warnings.length > 0 && (
+                <div className="upload-input-error" role="alert" style={{ marginBottom: "1rem" }}>
+                  <AlertTriangle size={17} />
+                  <span>{selectedFile.warnings.join(" ")}</span>
+                </div>
+              )}
+
+              <div className="mapping-table-section">
+                <div className="mapping-table-wrap">
+                  <table className="mapping-table">
+                    <thead>
+                      <tr>
+                        <th>CSV Column</th>
+                        <th className="mapping-arrow-heading">Maps to</th>
+                        <th>K-ID Target Field</th>
+                        <th>First Row Sample</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedFile.headers.map((col) => (
+                        <tr key={col}>
+                          <td>
+                            <span className="source-col-tag">{col}</span>
+                          </td>
+                          <td className="mapping-arrow-cell">
+                            <ArrowRight size={15} />
+                          </td>
+                          <td>
+                            <div className="target-select-btn">
+                              <CheckCircle2 size={15} className="text-success" />
+                              <span>{TARGET_FIELD_LABELS[col] ?? col}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="sample-val-text khmer">
+                              {selectedFile.previewRows[0]?.values[col] || "—"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="validation-preview-card" style={{ marginTop: "1.25rem" }}>
+                <h4>First {selectedFile.previewRows.length} Row(s) Preview</h4>
+                <div className="mini-preview-table-wrap">
+                  <table className="mini-preview-table">
+                    <thead>
+                      <tr>
+                        <th>Row</th>
+                        {selectedFile.headers.map((col) => (
+                          <th key={col}>{col}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedFile.previewRows.map((row) => (
+                        <tr key={row.rowNumber}>
+                          <td>
+                            <code>#{row.rowNumber}</code>
+                          </td>
+                          {selectedFile.headers.map((col) => (
+                            <td key={col} className={col === "khmer_name" ? "khmer" : undefined}>
+                              {row.values[col] || "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
@@ -422,7 +470,7 @@ export default function ImportExportPage({
                 <div className="step-head-banner">
                   <div>
                     <h3>Import Failed</h3>
-                    <p>The backend could not complete the import request.</p>
+                    <p>The backend could not complete the CSV import request.</p>
                   </div>
                 </div>
                 {apiError && (
@@ -451,8 +499,8 @@ export default function ImportExportPage({
               </div>
               <h2>
                 {importSummary.rejectedCount === 0
-                  ? "Import complete"
-                  : "Import complete with rejected rows"}
+                  ? "CSV Imported Successfully"
+                  : "CSV Import Completed with Row Rejections"}
               </h2>
               <p>
                 Processed <b>{importSummary.totalRows} row(s)</b> from{" "}
@@ -481,7 +529,7 @@ export default function ImportExportPage({
                     <table className="mini-preview-table">
                       <thead>
                         <tr>
-                          <th>Source row</th>
+                          <th>CSV Row</th>
                           <th>External Ref</th>
                           <th>Code</th>
                           <th>Reason</th>
@@ -517,7 +565,7 @@ export default function ImportExportPage({
                 </button>
                 <button className="btn btn-secondary" onClick={resetWizard} type="button">
                   <Plus size={16} />
-                  <span>Import another file</span>
+                  <span>Import Another CSV</span>
                 </button>
               </div>
             </div>
@@ -535,10 +583,10 @@ export default function ImportExportPage({
           )}
           <button
             className={`btn upload-continue-button ${selectedFile ? "is-ready" : ""}`}
-            disabled={!isAuthorized || previewBusy}
+            disabled={!isAuthorized}
             onClick={() => {
               if (selectedFile) setStep(2);
-              else setClientError("Choose an import file before continuing.");
+              else setClientError("Please select a valid UTF-8 CSV file before continuing.");
             }}
             type="button"
           >
@@ -550,12 +598,12 @@ export default function ImportExportPage({
 
       {step === 2 && selectedFile && (
         <ImportStepActionFooter
-          disabled={!isAuthorized || !hasNameField || conflictingFields || previewBusy}
+          disabled={!isAuthorized}
           onClick={() => void handleExecuteImport()}
           className="import-page-action-footer"
         >
           <CheckCircle2 size={16} />
-          <span>Import {selectedFile.preview.totalRows} rows</span>
+          <span>Import {selectedFile.totalRows} CSV Row(s)</span>
         </ImportStepActionFooter>
       )}
 
