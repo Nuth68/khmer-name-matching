@@ -1,19 +1,8 @@
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Pool } from 'pg';
 import { PG_POOL } from '../database/database.module.js';
-import { NlpService } from '../nlp/nlp.service.js';
-import { canonicalizeCsvHeader, parseUtf8IdentityCsv, parseXlsxIdentityRows } from './csv-parser.js';
-import { IMPORT_FIELDS, NAME_FIELDS, readFileTable, sampleColumns, type ApprovedMapping, type ImportField, type ImportTable } from './import-columns.js';
+import { parseUtf8IdentityCsv, parseXlsxIdentityRows } from './csv-parser.js';
 import { validateCsvIdentityRow } from './import.dto.js';
-import { projectMappedRow } from './mapped-names.js';
-
-type ImportActor = { id: string; organizationId: string };
-type ImportRow = {
-  rowNumber: number;
-  values: Record<string, string>;
-  mappedNames?: ReturnType<typeof projectMappedRow>['mappedNames'];
-  error?: string;
-};
 
 export interface CsvImportRowError {
   row: number;
@@ -33,77 +22,17 @@ export interface CsvImportSummary {
 export class ImportService {
   private readonly logger = new Logger(ImportService.name);
 
-  constructor(@Inject(PG_POOL) private readonly pool: Pool, private readonly nlp: NlpService) {}
-
-  async preview(table: ImportTable, organizationId: string) {
-    const samples = sampleColumns(table);
-    const [detection, templates] = await Promise.all([
-      this.nlp.detectImportColumns(samples).catch(() => null),
-      this.pool.query<{ name: string; fields: ImportField[] }>(
-        'SELECT name, fields FROM import_mapping_templates WHERE organization_id = $1 AND signature = $2 ORDER BY name',
-        [organizationId, table.signature],
-      ),
-    ]);
-    const columns = samples.map((column) => {
-      const ai = detection?.predictions.get(column.index);
-      const header = table.headers[column.index];
-      const literal = (ai ? header.trim().toLowerCase() : canonicalizeCsvHeader(header)) as ImportField;
-      const explicit = IMPORT_FIELDS.includes(literal) ? literal : null;
-      const suggested = IMPORT_FIELDS.includes(ai?.field as ImportField) ? ai?.field as ImportField : null;
-      const autoField = ai?.automatic && ai.confidence === 'high' ? suggested : null;
-      // Literal contract fields are valid explicit mappings. Give the AI's
-      // script evidence precedence when a labeled name has conflicting values.
-      const scriptConflict = (explicit === 'khmer_name' || explicit === 'latin_name')
-        && ai && ai.script !== 'unknown' && !explicit.startsWith(ai.script);
-      const nameConflict = explicit && NAME_FIELDS.has(explicit) && ai?.nonNameEvidence;
-      return {
-        ...column, header, ai: ai ?? null,
-        assignedField: explicit && !scriptConflict && !nameConflict ? explicit : autoField ?? 'ignore',
-        suggestedField: suggested,
-      };
-    });
-    for (const field of ['external_ref', 'date_of_birth', 'gender']) {
-      const matches = columns.filter((column) => column.assignedField === field);
-      if (matches.length > 1) matches.forEach((column) => { column.assignedField = 'ignore'; });
-    }
-    return {
-      headerRow: table.headerRow, signature: table.signature, totalRows: table.rows.length,
-      model: detection?.model ?? null, columns, templates: templates.rows,
-      previewRows: table.rows.slice(0, 5).map(({ rowNumber, cells }) => ({
-        rowNumber,
-        cells: Array.from({ length: table.headers.length }, (_, index) =>
-          Array.from(cells[index] ?? '').slice(0, 180).join(''),
-        ),
-      })),
-    };
-  }
-
-  importMappedTable(table: ImportTable, actor: ImportActor, mapping: ApprovedMapping) {
-    if (mapping.signature !== table.signature || mapping.fields.length !== table.headers.length
-      || mapping.headerRow !== table.headerRow) {
-      throw new BadRequestException('The source layout changed. Preview the file and approve the mapping again.');
-    }
-    const rows = table.rows.map((row) => projectMappedRow(row, mapping.fields));
-    return this.persist(rows, actor, mapping);
-  }
+  constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
   async importCsv(
     buffer: Buffer,
-    actor: ImportActor,
+    actor: { id: string; organizationId: string },
     filename = '',
-    mapping?: ApprovedMapping,
   ): Promise<CsvImportSummary> {
-    if (mapping) {
-      return this.importMappedTable(await readFileTable(buffer, filename, mapping.headerRow), actor, mapping);
-    }
     const isXlsx = filename.toLowerCase().endsWith('.xlsx');
     const { rows } = isXlsx
       ? await parseXlsxIdentityRows(buffer)
       : parseUtf8IdentityCsv(buffer);
-    return this.persist(rows, actor);
-  }
-
-  private async persist(rows: ImportRow[], actor: ImportActor, mapping?: ApprovedMapping): Promise<CsvImportSummary> {
     const seenRefs = new Set<string>();
     const rejectedRows: CsvImportRowError[] = [];
     let acceptedCount = 0;
@@ -114,10 +43,6 @@ export class ImportService {
 
       for (const parsed of rows) {
         const rawRef = (parsed.values.external_ref ?? '').trim();
-        if (parsed.error) {
-          rejectedRows.push({ row: parsed.rowNumber, externalRef: rawRef || undefined, code: 'VALIDATION_ERROR', reason: parsed.error });
-          continue;
-        }
         const validated = validateCsvIdentityRow(parsed.values, parsed.rowNumber);
         if (!validated.ok) {
           rejectedRows.push({
@@ -168,22 +93,7 @@ export class ImportService {
           );
           const recordId = insertedRecord.rows[0].id;
 
-          if (parsed.mappedNames) {
-            for (const [index, name] of parsed.mappedNames.entries()) {
-              const isPrimary = index === 0;
-              const transliteration = !isPrimary && !name.alternative && name.script === 'latin'
-                && parsed.mappedNames[0].script === 'khmer';
-              await client.query(
-                `INSERT INTO identity_names (
-                   identity_record_id, script, name_type, full_name, normalized_full_name,
-                   given_name, family_name, romanization_source, is_primary
-                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                [recordId, name.script, isPrimary ? 'primary' : transliteration ? 'transliteration' : 'alias',
-                  name.original, name.normalized, name.given ?? null, name.family ?? null,
-                  transliteration ? 'user_input' : null, isPrimary],
-              );
-            }
-          } else if (item.khmerName && item.khmerNormalized) {
+          if (item.khmerName && item.khmerNormalized) {
             await client.query(
               `INSERT INTO identity_names (
                  identity_record_id, script, name_type, full_name, normalized_full_name, is_primary
@@ -192,7 +102,7 @@ export class ImportService {
             );
           }
 
-          if (!parsed.mappedNames && item.latinName && item.latinNormalized) {
+          if (item.latinName && item.latinNormalized) {
             const latinIsPrimary = !item.khmerName;
             await client.query(
               `INSERT INTO identity_names (
@@ -221,14 +131,6 @@ export class ImportService {
         }
       }
 
-      if (mapping?.templateName && acceptedCount > 0) {
-        await client.query(
-          `INSERT INTO import_mapping_templates (organization_id, signature, name, fields)
-           VALUES ($1, $2, $3, $4::jsonb)
-           ON CONFLICT (organization_id, signature, name) DO UPDATE SET fields = EXCLUDED.fields`,
-          [actor.organizationId, mapping.signature, mapping.templateName, JSON.stringify(mapping.fields)],
-        );
-      }
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => undefined);

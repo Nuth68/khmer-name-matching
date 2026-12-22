@@ -228,7 +228,7 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
   return { headers, rows };
 }
 
-export function cellValueToString(value: unknown): string {
+function cellValueToString(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? '' : value.toISOString().slice(0, 10);
@@ -249,7 +249,10 @@ export function cellValueToString(value: unknown): string {
   return String(value).trim();
 }
 
-export async function readIdentityWorksheet(buffer: Buffer) {
+export async function parseXlsxIdentityRows(buffer: Buffer): Promise<{
+  headers: string[];
+  rows: ParsedCsvRow[];
+}> {
   if (!buffer || buffer.length === 0) {
     throw new BadRequestException({ message: 'Uploaded XLSX file is empty.', details: [] });
   }
@@ -268,14 +271,7 @@ export async function readIdentityWorksheet(buffer: Buffer) {
     });
   }
 
-  return workbook.worksheets[0];
-}
-
-export async function parseXlsxIdentityRows(buffer: Buffer): Promise<{
-  headers: string[];
-  rows: ParsedCsvRow[];
-}> {
-  const sheet = await readIdentityWorksheet(buffer);
+  const sheet = workbook.worksheets[0];
   if (!sheet || sheet.rowCount < 2) {
     throw new BadRequestException({
       message: 'XLSX must contain a header row and at least one data row.',
