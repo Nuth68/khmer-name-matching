@@ -1,6 +1,7 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { MAX_CSV_BYTES, parseUtf8IdentityCsv } from './csv-parser.js';
+import ExcelJS from 'exceljs';
+import { MAX_CSV_BYTES, parseUtf8IdentityCsv, parseXlsxIdentityRows } from './csv-parser.js';
 import { validateCsvIdentityRow } from './import.dto.js';
 
 describe('CSV Import Parser & Row Validation', () => {
@@ -52,6 +53,32 @@ describe('CSV Import Parser & Row Validation', () => {
       expect(row2.data.khmerName).toBe('មុនី រម្យ');
       expect(row2.data.gender).toBe('female');
     }
+  });
+
+  it('imports Khmer student spreadsheet headers into the expected identity fields', async () => {
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet('Cover').addRow(['Student directory']);
+    const sheet = workbook.addWorksheet('Students');
+    sheet.addRow(['លេខរៀង', 'អត្តលេខនិស្សិត', 'ឈ្មោះជាឡាតាំង', 'ឈ្មោះជា\u200Bខ្មែរ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ភេទ', 'group']);
+    sheet.addRow([1, 'STU-001', 'Sok Dara', 'សុខ ដារ៉ា', '2003-05-15', 'ប្រុស', 'A']);
+    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+
+    const parsed = await parseXlsxIdentityRows(buffer);
+    expect(parsed.headers).toContain('khmer_name');
+    expect(parsed.headers).toContain('latin_name');
+    expect(parsed.rows[0].values.external_ref).toBe('STU-001');
+    expect(parsed.rows[0].values.khmer_name).toBe('សុខ ដារ៉ា');
+    expect(parsed.rows[0].values.latin_name).toBe('Sok Dara');
+    expect(parsed.rows[0].values.date_of_birth).toBe('2003-05-15');
+    const validated = validateCsvIdentityRow(parsed.rows[0].values, parsed.rows[0].rowNumber);
+    expect(validated.ok).toBe(true);
+    if (validated.ok) expect(validated.data.gender).toBe('male');
+  });
+
+  it('recognizes Khmer name headers in CSV files', () => {
+    const parsed = parseUtf8IdentityCsv(Buffer.from('ឈ្មោះជាខ្មែរ,ឈ្មោះជាឡាតាំង\nសុខ ដារ៉ា,Sok Dara\n'));
+    expect(parsed.rows[0].values.khmer_name).toBe('សុខ ដារ៉ា');
+    expect(parsed.rows[0].values.latin_name).toBe('Sok Dara');
   });
 
   it('validates row fields and rejects markup, missing Khmer script, and future DOB', () => {

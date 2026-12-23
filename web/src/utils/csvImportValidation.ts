@@ -139,12 +139,22 @@ const NAME_HEADER_ALIASES = new Set([
   "nom_complet",
   "nomcomplet",
   "ឈ្មោះ",
+  "ឈ្មោះខ្មែរ",
+  "ឈ្មោះជាខ្មែរ",
+  "ឈ្មោះឡាតាំង",
+  "ឈ្មោះជាឡាតាំង",
+  "ឈ្មោះជាអង់គ្លេស",
   "គោត្តនាម",
   "នាម",
 ]);
 
 function isNameHeader(rawHeader: string): boolean {
-  const key = rawHeader.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const key = rawHeader
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
   return NAME_HEADER_ALIASES.has(key) || NAME_HEADER_ALIASES.has(key.replace(/_/g, ""));
 }
 
@@ -178,16 +188,9 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
       const XLSX = await import("xlsx");
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
-      const sheetName = workbook.SheetNames[0];
-      if (!sheetName) {
+      if (workbook.SheetNames.length === 0) {
         return { ok: false, error: "Excel workbook contains no worksheets." };
       }
-      const sheet = workbook.Sheets[sheetName];
-      const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-        header: 1,
-        defval: "",
-        blankrows: false,
-      });
 
       const formatCell = (val: unknown): string => {
         if (val === null || val === undefined) return "";
@@ -197,50 +200,55 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
         return String(val).trim();
       };
 
-      const maxScan = Math.min(matrix.length, 10);
-      let headerIdx = -1;
-      for (let i = 0; i < maxScan; i += 1) {
-        const candidate = (matrix[i] ?? []).map(formatCell);
-        if (candidate.some(isNameHeader)) {
-          headerIdx = i;
-          break;
-        }
-      }
-
-      if (headerIdx === -1) {
-        return {
-          ok: false,
-          error:
-            "Excel sheet must include at least one name column (e.g. name, Noms, full_name, khmer_name, or latin_name).",
-        };
-      }
-
-      const headers = (matrix[headerIdx] ?? []).map(formatCell).filter(Boolean);
-      const rawDataRows = matrix.slice(headerIdx + 1).filter((r) => r.some((c) => formatCell(c) !== ""));
-      if (rawDataRows.length === 0) {
-        return {
-          ok: false,
-          error: "Excel sheet must include a header row and at least one data row.",
-        };
-      }
-
-      const previewRows: CsvPreviewRow[] = rawDataRows.slice(0, 5).map((r, idx) => {
-        const values: Record<string, string> = {};
-        headers.forEach((h, colIdx) => {
-          values[h] = formatCell(r[colIdx]);
+      let foundNameHeader = false;
+      for (const sheetName of workbook.SheetNames) {
+        const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], {
+          header: 1,
+          defval: "",
+          blankrows: false,
         });
+        const maxScan = Math.min(matrix.length, 10);
+        let headerIdx = -1;
+        for (let i = 0; i < maxScan; i += 1) {
+          const candidate = (matrix[i] ?? []).map(formatCell);
+          if (candidate.some(isNameHeader)) {
+            headerIdx = i;
+            foundNameHeader = true;
+            break;
+          }
+        }
+        if (headerIdx === -1) continue;
+
+        const headerCells = (matrix[headerIdx] ?? []).map(formatCell);
+        const headers = headerCells.filter(Boolean);
+        const rawDataRows = matrix.slice(headerIdx + 1).filter((r) => r.some((c) => formatCell(c) !== ""));
+        if (rawDataRows.length === 0) continue;
+
+        const previewRows: CsvPreviewRow[] = rawDataRows.slice(0, 5).map((r, idx) => {
+          const values: Record<string, string> = {};
+          headerCells.forEach((h, colIdx) => {
+            if (h) values[h] = formatCell(r[colIdx]);
+          });
+          return {
+            rowNumber: headerIdx + idx + 2,
+            values,
+          };
+        });
+
         return {
-          rowNumber: headerIdx + idx + 2,
-          values,
+          ok: true,
+          headers,
+          totalRows: rawDataRows.length,
+          previewRows,
+          warnings: [],
         };
-      });
+      }
 
       return {
-        ok: true,
-        headers,
-        totalRows: rawDataRows.length,
-        previewRows,
-        warnings: [],
+        ok: false,
+        error: foundNameHeader
+          ? "Excel sheet must include at least one student data row below the headers."
+          : "Excel sheet must include at least one name column (e.g. ឈ្មោះជាខ្មែរ, ឈ្មោះជាឡាតាំង, name, khmer_name, or latin_name).",
       };
     } catch {
       return {
@@ -279,7 +287,7 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
   if (!hasNameColumn) {
     return {
       ok: false,
-      error: "CSV must include at least one name column (e.g. name, full_name, khmer_name, or latin_name).",
+      error: "CSV must include at least one name column (e.g. ឈ្មោះជាខ្មែរ, ឈ្មោះជាឡាតាំង, name, khmer_name, or latin_name).",
     };
   }
 

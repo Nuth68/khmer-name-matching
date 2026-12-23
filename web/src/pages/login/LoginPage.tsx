@@ -193,13 +193,6 @@ export default function LoginPage() {
 
             <LoginIllustrationCarousel />
           </div>
-          <img
-            className="login-romdoul"
-            src="/assets/login-romdoul.webp"
-            alt=""
-            width={1040}
-            height={1040}
-          />
         </div>
       </div>
     </main>
