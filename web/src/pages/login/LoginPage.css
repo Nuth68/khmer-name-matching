@@ -26,32 +26,6 @@
   width: min(100%, 1080px);
 }
 
-.login-romdoul {
-  --romdoul-size: clamp(210px, 24vw, 360px);
-  position: absolute;
-  z-index: 1;
-  left: calc(var(--romdoul-size) * -0.64);
-  bottom: calc(var(--romdoul-size) * -0.23);
-  width: var(--romdoul-size);
-  height: auto;
-  pointer-events: none;
-  filter: drop-shadow(0 7px 16px #14392f29);
-  transform-origin: bottom left;
-  animation: login-romdoul-pop 720ms cubic-bezier(0.2, 0.65, 0.28, 1) both;
-}
-
-@keyframes login-romdoul-pop {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.94);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 .login-content {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
@@ -331,9 +305,6 @@
     transition: none;
   }
 
-  .login-romdoul {
-    animation: none;
-  }
 }
 
 @media (width > 680px) {
@@ -386,12 +357,6 @@
   .login-panel {
     max-width: 440px;
     padding-inline: clamp(16px, 5vw, 22px);
-  }
-
-  .login-romdoul {
-    --romdoul-size: clamp(140px, 38vw, 190px);
-    left: -18px;
-    bottom: calc(var(--romdoul-size) * -0.95);
   }
 
   .login-content {
