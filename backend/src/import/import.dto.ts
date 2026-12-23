@@ -132,7 +132,11 @@ export function validateCsvIdentityRow(
 
   const rawGenderInput = (values.gender ?? '').trim().toLowerCase();
   const rawGender =
-    rawGenderInput === 'm' ? 'male' : rawGenderInput === 'f' ? 'female' : rawGenderInput;
+    rawGenderInput === 'm' || rawGenderInput === 'ប្រុស' || rawGenderInput === 'បុរស'
+      ? 'male'
+      : rawGenderInput === 'f' || rawGenderInput === 'ស្រី' || rawGenderInput === 'ស្ត្រី'
+        ? 'female'
+        : rawGenderInput;
   let gender: ValidatedIdentityCsvRow['gender'] = null;
   if (rawGender) {
     if (!VALID_GENDERS.has(rawGender)) {

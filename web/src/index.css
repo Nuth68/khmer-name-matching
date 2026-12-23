@@ -13345,6 +13345,7 @@ tbody tr:hover {
   align-items: center;
   justify-content: center;
   padding: 36px 24px;
+  border: 2px dashed #c7cbd1;
   border-radius: 28px;
   background: #fff;
   color: #334155;
@@ -13433,6 +13434,12 @@ tbody tr:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.upload-processing-caption {
+  margin: 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
 .upload-progress-track {
   height: 8px;
   overflow: hidden;
@@ -13487,12 +13494,8 @@ tbody tr:hover {
   background-repeat: no-repeat;
   background-size: 400% 200%;
   background-position: 0% 0%;
-  animation: upload-walk-across 2.8s linear forwards, upload-step-cycle 800ms steps(1, end) infinite;
-}
-
-@keyframes upload-walk-across {
-  from { left: 0; }
-  to { left: calc(100% - 88px); }
+  animation: upload-step-cycle 800ms steps(1, end) infinite;
+  transition: left 100ms linear, transform 100ms linear;
 }
 
 @keyframes upload-step-cycle {
@@ -13541,7 +13544,7 @@ tbody tr:hover {
   .upload-running-sprite,
   .upload-laptop-sprite {
     animation: none;
-    left: 0;
+    transition: none;
     background-position: 0% 0%;
   }
 }

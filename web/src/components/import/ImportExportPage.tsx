@@ -64,9 +64,17 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel: () => void }) {
+function UploadRunAnimation({
+  progress,
+  isProcessing,
+  onCancel,
+}: {
+  progress: number;
+  isProcessing: boolean;
+  onCancel: () => void;
+}) {
   return (
-    <div className="upload-processing-state" aria-label="Uploading your CSV file">
+    <div className="upload-processing-state" aria-label="Uploading your file">
       <div className="upload-transfer-scene" aria-hidden="true">
         <svg className="upload-scene-folder" viewBox="0 0 512 512" fill="none">
           <path d="M74 99h130l59 67h171a48 48 0 0 1 48 48v68H62V147a48 48 0 0 1 12-48Z" fill="#f59e0b" stroke="#101827" strokeWidth="22" strokeLinejoin="round" />
@@ -74,7 +82,10 @@ function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel
         </svg>
         <div className="upload-transfer-track">
           <span className="upload-transfer-line" />
-          <div className="upload-running-sprite" />
+          <div
+            className="upload-running-sprite"
+            style={{ left: `${progress}%`, transform: `translateX(-${progress}%)` }}
+          />
         </div>
         <svg className="upload-scene-cloud" viewBox="0 0 512 512" fill="none">
           <path d="M130 387h267a87 87 0 0 0 23-171 126 126 0 0 0-231-39 103 103 0 0 0-59 210Z" stroke="#1689df" strokeWidth="34" strokeLinecap="round" strokeLinejoin="round" />
@@ -82,21 +93,22 @@ function UploadRunAnimation({ progress, onCancel }: { progress: number; onCancel
       </div>
       <div className="upload-progress-status">
         <div className="upload-progress-heading">
-          <span>Uploading &amp; importing CSV</span>
+          <span aria-live="polite">{isProcessing ? "Processing imported records…" : "Uploading file…"}</span>
           <strong>{progress}%</strong>
         </div>
         <div
           className="upload-progress-track"
           role="progressbar"
-          aria-label="CSV upload progress"
+          aria-label="File upload progress"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
         >
           <span style={{ width: `${progress}%` }} />
         </div>
+        {isProcessing && <p className="upload-processing-caption">Upload complete. Waiting for import results…</p>}
         <button className="upload-cancel-button" onClick={onCancel} type="button">
-          Cancel upload
+          {isProcessing ? "Cancel import" : "Cancel upload"}
         </button>
       </div>
     </div>
@@ -138,6 +150,7 @@ export default function ImportExportPage({
   const [apiError, setApiError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [isProcessingImport, setIsProcessingImport] = useState(false);
   const [importSummary, setImportSummary] = useState<CsvImportSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -156,6 +169,7 @@ export default function ImportExportPage({
     setApiError(null);
     setIsUploading(false);
     setUploadProgress(0);
+    setIsProcessingImport(false);
     setImportSummary(null);
     setStep(1);
   };
@@ -198,6 +212,7 @@ export default function ImportExportPage({
     setStep(3);
     setIsUploading(true);
     setUploadProgress(0);
+    setIsProcessingImport(false);
     setApiError(null);
 
     const controller = new AbortController();
@@ -206,6 +221,7 @@ export default function ImportExportPage({
     try {
       const summary = await uploadIdentityCsv(selectedFile.file, {
         onProgress: setUploadProgress,
+        onUploadComplete: () => setIsProcessingImport(true),
         signal: controller.signal,
         accessToken,
       });
@@ -234,6 +250,7 @@ export default function ImportExportPage({
     abortControllerRef.current = null;
     setIsUploading(false);
     setUploadProgress(0);
+    setIsProcessingImport(false);
     setStep(2);
   };
 
@@ -464,7 +481,11 @@ export default function ImportExportPage({
           {/* Step 3: Real API Upload & Error Handling */}
           {step === 3 && (
             isUploading ? (
-              <UploadRunAnimation progress={uploadProgress} onCancel={handleCancelUpload} />
+              <UploadRunAnimation
+                progress={uploadProgress}
+                isProcessing={isProcessingImport}
+                onCancel={handleCancelUpload}
+              />
             ) : (
               <div className="step-content">
                 <div className="step-head-banner">

@@ -20,6 +20,7 @@ const HEADER_ALIASES: Record<string, string> = {
   recordid: 'external_ref',
   student_id: 'external_ref',
   studentid: 'external_ref',
+  'អត្តលេខនិស្សិត': 'external_ref',
   patient_id: 'external_ref',
   patientid: 'external_ref',
   person_id: 'external_ref',
@@ -82,6 +83,11 @@ const HEADER_ALIASES: Record<string, string> = {
   nom_complet: 'name',
   nomcomplet: 'name',
   'ឈ្មោះ': 'khmer_name',
+  'ឈ្មោះខ្មែរ': 'khmer_name',
+  'ឈ្មោះជាខ្មែរ': 'khmer_name',
+  'ឈ្មោះឡាតាំង': 'latin_name',
+  'ឈ្មោះជាឡាតាំង': 'latin_name',
+  'ឈ្មោះជាអង់គ្លេស': 'latin_name',
   'គោត្តនាម_និងនាម': 'khmer_name',
   'គោត្តនាម': 'khmer_name',
   'នាម': 'khmer_name',
@@ -97,6 +103,7 @@ const HEADER_ALIASES: Record<string, string> = {
   dob: 'date_of_birth',
   birth_date: 'date_of_birth',
   birthdate: 'date_of_birth',
+  'ថ្ងៃខែឆ្នាំកំណើត': 'date_of_birth',
   date_de_naissance: 'date_of_birth',
   datedenaissance: 'date_of_birth',
   naissance: 'date_of_birth',
@@ -109,6 +116,8 @@ const HEADER_ALIASES: Record<string, string> = {
 
 export function canonicalizeCsvHeader(rawHeader: string): string {
   const key = rawHeader
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
@@ -203,7 +212,7 @@ export function parseUtf8IdentityCsv(buffer: Buffer): {
   );
   if (!hasNameColumn) {
     throw new BadRequestException({
-      message: 'CSV must contain at least one name column (e.g. name, full_name, khmer_name, or latin_name).',
+      message: 'CSV must contain at least one name column (e.g. ឈ្មោះជាខ្មែរ, ឈ្មោះជាឡាតាំង, name, khmer_name, or latin_name).',
       details: [{ field: 'name', message: 'A name column is required.' }],
     });
   }
@@ -271,63 +280,59 @@ export async function parseXlsxIdentityRows(buffer: Buffer): Promise<{
     });
   }
 
-  const sheet = workbook.worksheets[0];
-  if (!sheet || sheet.rowCount < 2) {
+  if (workbook.worksheets.length === 0) {
     throw new BadRequestException({
-      message: 'XLSX must contain a header row and at least one data row.',
+      message: 'XLSX workbook contains no worksheets.',
       details: [],
     });
   }
 
-  // Scan the first 10 rows to find the actual header row (handles title banners above headers).
+  // Scan each worksheet's first 10 rows (handles cover sheets and title banners).
   const NAME_KEYS = new Set(['khmer_name', 'latin_name', 'name', 'first_name', 'last_name']);
-  let headerRowIndex = -1;
-  let headers: string[] = [];
-  const maxHeaderScan = Math.min(sheet.rowCount, 10);
-  for (let r = 1; r <= maxHeaderScan; r += 1) {
-    const candidateRow = sheet.getRow(r);
-    const rawHeaders: string[] = [];
-    candidateRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
-      rawHeaders[colNumber - 1] = cellValueToString(cell.value);
-    });
-    const canonical = rawHeaders.map((h) => canonicalizeCsvHeader(h ?? ''));
-    if (canonical.some((h) => NAME_KEYS.has(h))) {
-      headerRowIndex = r;
-      headers = canonical;
-      break;
-    }
-  }
-
-  if (headerRowIndex === -1) {
-    throw new BadRequestException({
-      message: 'XLSX must contain at least one name column (e.g. name, Noms, full_name, khmer_name, or latin_name).',
-      details: [{ field: 'name', message: 'A name column is required.' }],
-    });
-  }
-
-  const rows: ParsedCsvRow[] = [];
-  for (let r = headerRowIndex + 1; r <= sheet.rowCount; r += 1) {
-    const row = sheet.getRow(r);
-    const values: Record<string, string> = {};
-    let hasAnyValue = false;
-    headers.forEach((h, idx) => {
-      if (!h) return;
-      const val = cellValueToString(row.getCell(idx + 1).value);
-      if (val) hasAnyValue = true;
-      if (!(h in values) || (!values[h] && val)) {
-        values[h] = val;
+  let foundNameHeader = false;
+  for (const sheet of workbook.worksheets) {
+    let headerRowIndex = -1;
+    let headers: string[] = [];
+    const maxHeaderScan = Math.min(sheet.rowCount, 10);
+    for (let r = 1; r <= maxHeaderScan; r += 1) {
+      const candidateRow = sheet.getRow(r);
+      const rawHeaders: string[] = [];
+      candidateRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+        rawHeaders[colNumber - 1] = cellValueToString(cell.value);
+      });
+      const canonical = rawHeaders.map((h) => canonicalizeCsvHeader(h ?? ''));
+      if (canonical.some((h) => NAME_KEYS.has(h))) {
+        headerRowIndex = r;
+        headers = canonical;
+        foundNameHeader = true;
+        break;
       }
-    });
-    if (!hasAnyValue) continue;
-    rows.push({ rowNumber: r, values });
+    }
+    if (headerRowIndex === -1) continue;
+
+    const rows: ParsedCsvRow[] = [];
+    for (let r = headerRowIndex + 1; r <= sheet.rowCount; r += 1) {
+      const row = sheet.getRow(r);
+      const values: Record<string, string> = {};
+      let hasAnyValue = false;
+      headers.forEach((h, idx) => {
+        if (!h) return;
+        const val = cellValueToString(row.getCell(idx + 1).value);
+        if (val) hasAnyValue = true;
+        if (!(h in values) || (!values[h] && val)) {
+          values[h] = val;
+        }
+      });
+      if (!hasAnyValue) continue;
+      rows.push({ rowNumber: r, values });
+    }
+    if (rows.length > 0) return { headers, rows };
   }
 
-  if (rows.length === 0) {
-    throw new BadRequestException({
-      message: 'XLSX must contain a header row and at least one data row.',
-      details: [],
-    });
-  }
-
-  return { headers, rows };
+  throw new BadRequestException({
+    message: foundNameHeader
+      ? 'XLSX must contain at least one student data row below the headers.'
+      : 'XLSX must contain at least one name column (e.g. ឈ្មោះជាខ្មែរ, ឈ្មោះជាឡាតាំង, name, khmer_name, or latin_name).',
+    details: foundNameHeader ? [] : [{ field: 'name', message: 'A name column is required.' }],
+  });
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as XLSX from "xlsx";
 import {
   MAX_CSV_BYTES,
   buildCsvTemplateContent,
@@ -56,6 +57,28 @@ test("validateCsvFileClient accepts name aliases and preserves additional column
   assert.ok(result.ok);
   assert.deepEqual(result.headers, ["Noms", "extra_col"]);
   assert.deepEqual(result.previewRows[0].values, { Noms: "Sok Dara", extra_col: "foo" });
+});
+
+test("validateCsvFileClient accepts Khmer name headers in Excel sheets", async () => {
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["Student directory"]]), "Cover");
+  const khmerNameHeader = "ឈ្មោះជា\u200Bខ្មែរ";
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ["លេខរៀង", "អត្តលេខនិស្សិត", "ឈ្មោះជាឡាតាំង", khmerNameHeader, "ថ្ងៃខែឆ្នាំកំណើត", "ភេទ", "group"],
+    [1, "STU-001", "Sok Dara", "សុខ ដារ៉ា", "2003-05-15", "ប្រុស", "A"],
+  ]);
+  XLSX.utils.book_append_sheet(workbook, sheet, "Students");
+  const bytes = XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as Uint8Array;
+  const file = new File([bytes], "students.xlsx", {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+
+  const result = await validateCsvFileClient(file);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.totalRows, 1);
+    assert.equal(result.previewRows[0].values[khmerNameHeader], "សុខ ដារ៉ា");
+  }
 });
 
 test("validateCsvFileClient rejects files without a name column", async () => {

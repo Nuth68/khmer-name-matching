@@ -82,11 +82,12 @@ export function uploadIdentityCsv(
   file: File,
   options: {
     onProgress?: (percent: number) => void;
+    onUploadComplete?: () => void;
     signal?: AbortSignal;
     accessToken?: string;
   } = {},
 ): Promise<CsvImportSummary> {
-  const { onProgress, signal, accessToken } = options;
+  const { onProgress, onUploadComplete, signal, accessToken } = options;
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -111,8 +112,13 @@ export function uploadIdentityCsv(
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
-        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+        onProgress(Math.min(100, Math.floor((event.loaded / event.total) * 100)));
       }
+    };
+
+    xhr.upload.onload = () => {
+      onProgress?.(100);
+      onUploadComplete?.();
     };
 
     xhr.onload = () => {

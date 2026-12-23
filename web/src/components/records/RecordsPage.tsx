@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, useEffect, type FormEvent } from "react";
 import SearchInput from "../common/SearchInput";
 import { useAuth } from "../../context/AuthContext";
+import { fetchAllIdentityRecords } from "../../utils/identityWorkspaceApi";
 import {
   AlertCircle,
   ArrowDown,
@@ -112,24 +113,31 @@ export default function RecordsPage({
   const { accessToken, user } = useAuth();
   const canManageRecords = Boolean(accessToken) && (user?.role === "ADMIN" || user?.role === "SUPERADMIN");
   const [records, setRecords] = useState<ListedIdentityRecord[]>([]);
+  const [recordsError, setRecordsError] = useState<string | null>(null);
+  const [isLoadingRecords, setIsLoadingRecords] = useState(false);
 
   useEffect(() => {
-    if (!accessToken) return;
-    let active = true;
-    fetch("/api/v1/identities/workspace", { headers: { Authorization: `Bearer ${accessToken}` } })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return (await res.json()) as { success?: boolean; data?: ApiIdentityRow[] };
+    if (!accessToken) {
+      setRecords([]);
+      setIsLoadingRecords(false);
+      return;
+    }
+    const controller = new AbortController();
+    setRecordsError(null);
+    setIsLoadingRecords(true);
+    void fetchAllIdentityRecords<ApiIdentityRow>(accessToken, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setRecords(rows.map(mapApiIdentityToRecord));
       })
-      .then((payload) => {
-        if (!active || !Array.isArray(payload.data)) return;
-        setRecords(payload.data.map(mapApiIdentityToRecord));
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setRecordsError(error instanceof Error ? error.message : "Could not load identity records.");
       })
-      .catch(() => {
-        if (active) setRecords([]);
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingRecords(false);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [accessToken]);
   const [query, setQuery] = useState("");
@@ -422,6 +430,8 @@ export default function RecordsPage({
 
       {/* Main Records Card */}
       <section className="card records-card">
+        {recordsError && <div className="upload-input-error" role="alert">{recordsError}</div>}
+        {isLoadingRecords && <div role="status">Loading identity records…</div>}
         {/* Toolbar: Search + Filter & Columns buttons */}
         <div className="records-toolbar">
           <div className="records-toolbar-left">
@@ -1043,7 +1053,7 @@ export default function RecordsPage({
           </table>
         </div>
 
-        {pageRows.length === 0 && (
+        {pageRows.length === 0 && !isLoadingRecords && !recordsError && (
           <div className="empty-table-state" role="status">
             <AlertCircle size={28} aria-hidden="true" />
             <strong>No records found</strong>
