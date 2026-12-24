@@ -7,10 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
-  Copy,
   Eye,
   EyeOff,
-  Filter,
   LockKeyhole,
   Mail,
   Pencil,
@@ -90,10 +88,6 @@ export default function UserRegistrationPage({
   const [limit, setLimit] = useState(10);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const filterRef = useRef<HTMLDivElement>(null);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
@@ -153,8 +147,6 @@ export default function UserRegistrationPage({
       try {
         const params = new URLSearchParams({ page: String(page), limit: String(limit) });
         if (query) params.set("search", query);
-        if (roleFilter) params.set("role", roleFilter);
-        if (statusFilter) params.set("status", statusFilter);
         const response = await fetch(`/api/v1/users?${params}`, {
           headers: { Authorization: `Bearer ${accessToken}` },
           credentials: "include",
@@ -181,7 +173,7 @@ export default function UserRegistrationPage({
       setListError("Sign in to view users.");
     }
     return () => controller.abort();
-  }, [accessToken, page, limit, query, roleFilter, statusFilter, reload]);
+  }, [accessToken, page, limit, query, reload]);
 
   useEffect(() => {
     if (!createOpen) return;
@@ -222,22 +214,6 @@ export default function UserRegistrationPage({
       if (editAvatarPreview?.startsWith("blob:")) URL.revokeObjectURL(editAvatarPreview);
     };
   }, [editAvatarPreview]);
-
-  useEffect(() => {
-    if (!filterOpen) return;
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!filterRef.current?.contains(event.target as Node)) setFilterOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFilterOpen(false);
-    };
-    document.addEventListener("mousedown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("mousedown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [filterOpen]);
 
   useEffect(() => {
     if (!rowMenu) return;
@@ -298,7 +274,7 @@ export default function UserRegistrationPage({
       return;
     }
     const bounds = button.getBoundingClientRect();
-    const height = user.email ? 194 : 160;
+    const height = 120;
     const top =
       bounds.bottom + height > window.innerHeight
         ? Math.max(8, bounds.top - height)
@@ -325,16 +301,6 @@ export default function UserRegistrationPage({
     setEditPassword("");
     setEditConfirmPassword("");
     setShowEditPassword(false);
-  }
-
-  async function copyUserDetail(value: string, label: string) {
-    setRowMenu(null);
-    try {
-      await navigator.clipboard.writeText(value);
-      setActionMessage(`${label} copied.`);
-    } catch {
-      setActionMessage(`Could not copy ${label.toLowerCase()}.`);
-    }
   }
 
   async function handleEdit(event: FormEvent<HTMLFormElement>) {
@@ -471,8 +437,6 @@ export default function UserRegistrationPage({
       setCreateOpen(false);
       setSearch("");
       setQuery("");
-      setRoleFilter("");
-      setStatusFilter("");
       setPage(1);
       setReload((value) => value + 1);
     } catch (cause) {
@@ -528,74 +492,6 @@ export default function UserRegistrationPage({
               placeholder="Search by name, email or user ID..."
             />
           </label>
-          <div className="user-directory-filters" ref={filterRef}>
-            <button
-              className={`btn btn-secondary user-directory-filter-trigger${roleFilter || statusFilter ? " is-active" : ""}`}
-              type="button"
-              aria-expanded={filterOpen}
-              aria-haspopup="true"
-              onClick={() => setFilterOpen((open) => !open)}
-            >
-              <Filter size={16} /> Filter
-              {(roleFilter || statusFilter) && (
-                <span className="user-directory-filter-count">
-                  {Number(Boolean(roleFilter)) + Number(Boolean(statusFilter))}
-                </span>
-              )}
-            </button>
-            {filterOpen && (
-              <div className="user-directory-filter-menu">
-                <strong>Filter users</strong>
-                <label>
-                  Role
-                  <select
-                    value={roleFilter}
-                    onChange={(event) => {
-                      setRoleFilter(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">All roles</option>
-                    <option value="SUPERADMIN">Super Admin</option>
-                    <option value="ADMIN">Admin</option>
-                    <option value="REVIEWER">Reviewer</option>
-                    <option value="VIEWER">Viewer</option>
-                  </select>
-                </label>
-                <label>
-                  Status
-                  <select
-                    value={statusFilter}
-                    onChange={(event) => {
-                      setStatusFilter(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">All statuses</option>
-                    <option value="ACTIVE">Active</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="SUSPENDED">Suspended</option>
-                    <option value="REJECTED">Rejected</option>
-                  </select>
-                </label>
-                <div className="user-directory-filter-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRoleFilter("");
-                      setStatusFilter("");
-                      setPage(1);
-                    }}
-                  >
-                    Clear
-                  </button>
-                  <button type="button" onClick={() => setFilterOpen(false)}>
-                    Done
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
         </div>
         <div className="table-scroll user-directory-table-wrap">
           <table className="user-directory-table">
@@ -708,17 +604,21 @@ export default function UserRegistrationPage({
             </div>
             <label className="pagination-rows-select user-directory-page-size">
               Rows per page:
-              <select
-                value={limit}
-                onChange={(event) => {
-                  setLimit(Number(event.target.value));
-                  setPage(1);
-                }}
-              >
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-              </select>
+              <span className="user-directory-page-size-control">
+                <select
+                  value={limit}
+                  onChange={(event) => {
+                    setLimit(Number(event.target.value));
+                    setPage(1);
+                  }}
+                  aria-label="Rows per page"
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+                <ChevronDown className="user-directory-page-size-icon" size={17} aria-hidden="true" />
+              </span>
             </label>
           </div>
           <nav className="user-directory-pagination" aria-label="User list pages">
@@ -780,14 +680,6 @@ export default function UserRegistrationPage({
           >
             <Eye size={16} aria-hidden="true" /> View details
           </button>
-          <button type="button" onClick={() => void copyUserDetail(rowMenu.user.id, "User ID")}>
-            <Copy size={16} aria-hidden="true" /> Copy user ID
-          </button>
-          {rowMenu.user.email && (
-            <button type="button" onClick={() => void copyUserDetail(rowMenu.user.email, "Email")}>
-              <Copy size={16} aria-hidden="true" /> Copy email
-            </button>
-          )}
           <button
             type="button"
             disabled={rowMenu.user.role === "SUPERADMIN"}
