@@ -1,5 +1,6 @@
 
 import { NestFactory } from '@nestjs/core';
+import { json, urlencoded } from 'express';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { ApiExceptionFilter } from './http/api-exception.filter.js';
 import { setupSwagger } from './swagger.js';
@@ -7,7 +8,11 @@ import { setupSwagger } from './swagger.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    bodyParser: false,
   });
+
+  app.use(json({ limit: '3mb' }));
+  app.use(urlencoded({ extended: true, limit: '3mb' }));
 
   app.useGlobalFilters(new ApiExceptionFilter());
   setupSwagger(app);

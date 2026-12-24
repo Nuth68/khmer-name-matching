@@ -23,11 +23,13 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { mapBackendRoleToSidebarRole, type BackendUserRole } from "./utils/authApi";
 import AccessDeniedView from "./pages/auth/AccessDeniedView";
 import LoginPage from "./pages/login/LoginPage";
+import UserRegistrationPage from "./pages/users/UserRegistrationPage";
 
 const ROUTE_ALLOWED_ROLES: Partial<Record<string, BackendUserRole[]>> = {
   "Duplicate Detection": ["SUPERADMIN", "ADMIN", "REVIEWER"],
   "Import & Export": ["SUPERADMIN", "ADMIN"],
   Settings: ["SUPERADMIN", "ADMIN"],
+  Users: ["SUPERADMIN"],
 };
 
 const DUPLICATE_CASE_QUERY_KEY = "duplicateCase";
@@ -190,12 +192,13 @@ function AuthenticatedWorkspace() {
       );
     }
     if (active === "Data Quality") return <DataQualityPage />;
+    if (active === "Users") return <UserRegistrationPage accessToken={accessToken ?? ""} currentUserId={user?.id ?? ""} />;
     // Settings
     if (active === "Settings")
       return (
         <SettingsPage
           section={settingsSection}
-          role={userRole}
+          role={sidebarRole}
           language={language}
           onLanguageChange={setLanguage}
           themeMode={themeMode}
@@ -217,6 +220,7 @@ function AuthenticatedWorkspace() {
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
         role={sidebarRole}
+        backendRole={currentRole}
         language={language}
         onLanguageChange={setLanguage}
         dark={dark}

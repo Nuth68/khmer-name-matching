@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -24,10 +25,29 @@ import { UsersService } from './users.service.js';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('SUPERADMIN')
+  @ApiOperation({ summary: 'Create an active staff account (Super Admin only)' })
+  @ApiBody({ schema: { type: 'object', required: ['fullName', 'email', 'password', 'role'], properties: {
+    fullName: { type: 'string' }, email: { type: 'string', format: 'email' }, password: { type: 'string', minLength: 12 },
+    role: { type: 'string', enum: ['ADMIN', 'REVIEWER', 'VIEWER'] },
+    profileImageDataUrl: { type: 'string', nullable: true, description: 'Optional PNG, JPEG, or WebP data URL (max 2 MB).' },
+  } } })
+  async create(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return { success: true, data: await this.users.createUser(body, req.user.organizationId, req.user.id) };
+  }
+
   @Get()
   @ApiOperation({ summary: 'List staff accounts (Admin only)' })
-  list(@Query('page') page?: string, @Query('limit') limit?: string) {
-    return this.users.listUsers(page, limit).then((res) => ({
+  list(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('search') search?: string,
+    @Query('role') role?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.users.listUsers(page, limit, search, role, status).then((res) => ({
       success: true,
       data: res.data,
       meta: res.meta,
@@ -38,6 +58,26 @@ export class UsersController {
   @ApiOperation({ summary: 'Get staff account by ID (Admin only)' })
   async getOne(@Param('id') id: string) {
     return { success: true, data: await this.users.getUserById(id) };
+  }
+
+  @Patch(':id')
+  @Roles('SUPERADMIN')
+  @ApiOperation({ summary: 'Edit a staff account (Super Admin only)' })
+  @ApiBody({ schema: { type: 'object', required: ['fullName', 'email', 'role'], properties: {
+    fullName: { type: 'string' }, email: { type: 'string', format: 'email' },
+    role: { type: 'string', enum: ['ADMIN', 'REVIEWER', 'VIEWER'] },
+    password: { type: 'string', minLength: 12, maxLength: 128, description: 'Optional new password.' },
+    profileImageDataUrl: { type: 'string', nullable: true, description: 'Optional PNG, JPEG, or WebP data URL; null restores the default.' },
+  } } })
+  async update(@Param('id') id: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return { success: true, data: await this.users.updateUser(id, body, req.user.id) };
+  }
+
+  @Delete(':id')
+  @Roles('SUPERADMIN')
+  @ApiOperation({ summary: 'Deactivate and hide a staff account (Super Admin only)' })
+  async remove(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return { success: true, data: await this.users.deleteUser(id, req.user.id) };
   }
 
   @Post(':id/approve')
