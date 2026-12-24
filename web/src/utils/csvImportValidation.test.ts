@@ -69,7 +69,7 @@ test("validateCsvFileClient accepts Khmer name headers in Excel sheets", async (
   ]);
   XLSX.utils.book_append_sheet(workbook, sheet, "Students");
   const bytes = XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as Uint8Array;
-  const file = new File([bytes], "students.xlsx", {
+  const file = new File([bytes.slice().buffer as ArrayBuffer], "students.xlsx", {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 

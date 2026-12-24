@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Users,
   Wand2,
+  UserPlus,
 } from "lucide-react";
 
 export type UserRole = "admin" | "reviewer" | "analyst" | "developer";
@@ -19,6 +20,7 @@ export type SidebarItem = {
   icon: typeof LayoutDashboard;
   roles?: UserRole[];
   badge?: number;
+  superAdminOnly?: boolean;
 };
 
 export type SidebarGroup = {
@@ -109,6 +111,22 @@ export const sidebarNavigation: SidebarGroup[] = [
         labelKm: "គុណភាពទិន្នន័យ",
         route: "Data Quality",
         icon: FileSearch,
+      },
+    ],
+  },
+  {
+    id: "administration",
+    label: "Administration",
+    labelKm: "ការគ្រប់គ្រង",
+    icon: UserPlus,
+    items: [
+      {
+        id: "users",
+        label: "Users",
+        labelKm: "អ្នកប្រើប្រាស់",
+        route: "Users",
+        icon: Users,
+        superAdminOnly: true,
       },
     ],
   },

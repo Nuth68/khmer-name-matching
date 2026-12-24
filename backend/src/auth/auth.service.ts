@@ -28,6 +28,7 @@ export interface PublicUserDto {
   status: AccountStatus;
   createdAt: string;
   organization: string | null;
+  profileImageDataUrl: string | null;
 }
 
 interface UserDbRow {
@@ -40,6 +41,7 @@ interface UserDbRow {
   status: AccountStatus;
   organization_name: string | null;
   created_at: Date | string;
+  profile_image_data_url?: string | null;
 }
 
 interface SessionDbRow {
@@ -67,6 +69,7 @@ export function toPublicUserDto(row: UserDbRow): PublicUserDto {
     createdAt:
       row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
     organization: row.organization_name,
+    profileImageDataUrl: row.profile_image_data_url ?? null,
   };
 }
 
@@ -103,7 +106,7 @@ export class AuthService {
     }
 
     const { rows } = await this.pool.query<UserDbRow>(
-      `SELECT id, organization_id, display_name, email, password_hash, role, status, organization_name, created_at
+      `SELECT id, organization_id, display_name, email, password_hash, role, status, organization_name, created_at, profile_image_data_url
        FROM app_users
        WHERE lower(email) = $1
        LIMIT 1`,
@@ -191,7 +194,7 @@ export class AuthService {
       }
 
       const userRes = await client.query<UserDbRow>(
-        `SELECT id, organization_id, display_name, email, password_hash, role, status, organization_name, created_at
+        `SELECT id, organization_id, display_name, email, password_hash, role, status, organization_name, created_at, profile_image_data_url
          FROM app_users
          WHERE id = $1
          LIMIT 1`,
@@ -250,7 +253,7 @@ export class AuthService {
 
   async getActiveUserById(userId: string): Promise<PublicUserDto & { organizationId: string }> {
     const { rows } = await this.pool.query<UserDbRow>(
-      `SELECT id, organization_id, display_name, email, password_hash, role, status, organization_name, created_at
+      `SELECT id, organization_id, display_name, email, password_hash, role, status, organization_name, created_at, profile_image_data_url
        FROM app_users
        WHERE id = $1
        LIMIT 1`,

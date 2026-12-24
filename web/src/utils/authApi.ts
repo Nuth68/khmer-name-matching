@@ -10,6 +10,7 @@ export type AuthUser = {
   status: AccountStatus;
   createdAt: string;
   organization?: string | null;
+  profileImageDataUrl?: string | null;
 };
 
 export type AuthTokenData = {

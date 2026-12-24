@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { SidebarLanguage, sidebarNavigation, UserRole } from "./sidebarConfig";
 import { settingsNavigation, type SettingsSection } from "../../pages/settings/settingsNavigation";
+import type { BackendUserRole } from "../../utils/authApi";
 
 const NOTIFICATIONS = [
   {
@@ -100,6 +101,7 @@ type Props = {
   mobileOpen: boolean;
   onMobileClose: () => void;
   role?: UserRole;
+  backendRole?: BackendUserRole;
   language: SidebarLanguage;
   onLanguageChange: (language: SidebarLanguage) => void;
   dark: boolean;
@@ -117,6 +119,7 @@ export default function AppSidebar({
   mobileOpen,
   onMobileClose,
   role = "admin",
+  backendRole,
   language,
   onLanguageChange,
   dark,
@@ -128,10 +131,13 @@ export default function AppSidebar({
       sidebarNavigation
         .map((group) => ({
           ...group,
-          items: group.items.filter((item) => !item.roles || item.roles.includes(role)),
+          items: group.items.filter((item) =>
+            (!item.roles || item.roles.includes(role)) &&
+            (!item.superAdminOnly || backendRole === "SUPERADMIN"),
+          ),
         }))
         .filter((group) => group.items.length > 0),
-    [role],
+    [role, backendRole],
   );
   const routeGroup = activeRoute === "Settings" ? "settings" :
     availableGroups.find((group) => group.items.some((item) => item.route === activeRoute))?.id ??
@@ -140,7 +146,7 @@ export default function AppSidebar({
   useEffect(() => setSelectedGroup(routeGroup), [routeGroup]);
   useEffect(() => {
     const currentGroup = availableGroups.find((item) => item.id === routeGroup);
-    if (currentGroup?.items.length === 1 && window.matchMedia("(min-width: 821px)").matches) {
+    if (currentGroup?.items.length === 1 && currentGroup.id !== "administration" && window.matchMedia("(min-width: 821px)").matches) {
       onCollapsedChange(true);
     }
   }, [availableGroups, routeGroup, onCollapsedChange]);
@@ -229,7 +235,7 @@ export default function AppSidebar({
                 className={active ? "is-active" : ""}
                 key={item.id}
                 onClick={() => {
-                  if (item.items.length === 1) {
+                  if (item.items.length === 1 && item.id !== "administration") {
                     navigate(item.items[0].route);
                     if (window.matchMedia("(min-width: 821px)").matches) {
                       onCollapsedChange(true);
