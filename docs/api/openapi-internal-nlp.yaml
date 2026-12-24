@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: K-ID internal NLP interface
   version: 1.1.0-draft
-  description: Internal standalone matching API.
+  description: Internal matching API and proposed OCR interface.
 servers:
 - url: http://localhost:8000
 
@@ -95,7 +95,42 @@ paths:
                     type: string
                 required:
                 - status
+  /api/ocr/extract:
+    post:
+      operationId: internalExtractDocument
+      summary: Extract identity entries from one document
+      x-implementation-status: proposed
+      description: NestJS submits validated bytes over an authenticated private connection. Process all pages in order, including empty and failed pages. Printed Khmer and Latin required. Handwriting optional.
+      security: [{ocrServiceAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file:
+                  {type: string, format: binary}
+            encoding:
+              file: {contentType: "image/jpeg, image/png, application/pdf"}
+      responses:
+        '200':
+          description: Ordered page outcomes with structured fields and OCR confidence
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OcrResult'}
+        '401': {description: Service credential missing or invalid}
+        '403': {description: Caller lacks OCR access}
+        '413': {description: Configured document limit exceeded}
+        '415': {description: Unsupported media type or signature mismatch}
+        '422': {description: Invalid document structure}
+        '500': {description: Extraction failure}
+        '503': {description: OCR unavailable}
 components:
+  securitySchemes:
+    ocrServiceAuth: {type: http, scheme: bearer, description: NestJS service credential reserved for internal OCR.}
   schemas:
     CompareRequest:
       type: object
@@ -300,3 +335,67 @@ components:
       - results
       - decision
       - note
+    ScanFields:
+      description: Missing or unreadable values are null. Preserve leading zeros in document numbers. Never infer a missing name from another script.
+      type: object
+      additionalProperties: false
+      required: [khmerName, latinName, dateOfBirth, gender, documentNumber, address, nationality]
+      properties:
+        khmerName: {type: string, nullable: true, minLength: 1, maxLength: 150}
+        latinName: {type: string, nullable: true, minLength: 1, maxLength: 150}
+        dateOfBirth: {type: string, format: date, nullable: true}
+        gender: {type: string, nullable: true, enum: [male, female, other, unknown, null]}
+        documentNumber: {type: string, nullable: true, minLength: 1}
+        address: {type: string, nullable: true, minLength: 1}
+        nationality: {type: string, nullable: true, minLength: 1}
+      example:
+        khmerName: null
+        latinName: Dara Example
+        dateOfBirth: null
+        gender: null
+        documentNumber: null
+        address: null
+        nationality: null
+    ScanConfidence:
+      description: Sparse per-field OCR confidence (0–1). Omit unavailable scores and scores for corrected or manually entered values.
+      type: object
+      additionalProperties: false
+      properties:
+        khmerName: {type: number, minimum: 0, maximum: 1}
+        latinName: {type: number, minimum: 0, maximum: 1}
+        dateOfBirth: {type: number, minimum: 0, maximum: 1}
+        gender: {type: number, minimum: 0, maximum: 1}
+        documentNumber: {type: number, minimum: 0, maximum: 1}
+        address: {type: number, minimum: 0, maximum: 1}
+        nationality: {type: number, minimum: 0, maximum: 1}
+    OcrPage:
+      type: object
+      additionalProperties: false
+      required: [page, status, entries, issues]
+      properties:
+        page: {type: integer, minimum: 1}
+        status: {type: string, enum: [complete, partial, failed]}
+        entries:
+          type: array
+          minItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            required: [fields, ocrConfidence]
+            properties:
+              fields: {$ref: '#/components/schemas/ScanFields'}
+              ocrConfidence: {$ref: '#/components/schemas/ScanConfidence'}
+        issues:
+          type: array
+          minItems: 0
+          items: {type: string, enum: [unreadable, unsupported_content, processing_failed]}
+    OcrResult:
+      type: object
+      additionalProperties: false
+      required: [status, pages]
+      properties:
+        status: {type: string, enum: [complete, partial, failed]}
+        pages:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/OcrPage'}

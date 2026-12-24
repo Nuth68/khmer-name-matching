@@ -6,6 +6,9 @@ info:
     See API-CONTRACT-v1.md.
 servers:
 - url: http://localhost:3000
+tags:
+  - name: Document Scanning
+    description: Proposed owner-scoped OCR and human review sessions.
 paths:
   /api/v1/auth/register:
     post:
@@ -4875,7 +4878,227 @@ paths:
       parameters:
       - *id010
       - *id011
+  /api/v1/scan-sessions:
+    post:
+      operationId: createScanSession
+      summary: Upload documents and start OCR
+      description: Submit ordered camera images or uploaded documents. Reject the entire upload on validation failure.
+      tags: [Document Scanning]
+      x-implementation-status: proposed
+      x-roles: ADMIN, REVIEWER
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  items:
+                    {type: string, format: binary}
+            encoding:
+              files: {contentType: "image/jpeg, image/png, application/pdf"}
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanSessionResponse'}
+        '400': {$ref: '#/components/responses/Scan400'}
+        '401': {$ref: '#/components/responses/Scan401'}
+        '403': {$ref: '#/components/responses/Scan403'}
+        '413': {$ref: '#/components/responses/Scan413'}
+        '415': {$ref: '#/components/responses/Scan415'}
+        '429': {$ref: '#/components/responses/Scan429'}
+        '500': {$ref: '#/components/responses/Scan500'}
+        '503': {$ref: '#/components/responses/Scan503'}
+  /api/v1/scan-sessions/{sessionId}:
+    parameters:
+      - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getScanSession
+      summary: Read processing status and review draft
+      description: Poll until review or failure. Confirmed, cancelled and expired sessions return empty documents, entries and issues. Failed sessions expose sanitized issues.
+      tags: [Document Scanning]
+      x-implementation-status: proposed
+      x-roles: ADMIN, REVIEWER
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanSessionResponse'}
+        '401': {$ref: '#/components/responses/Scan401'}
+        '403': {$ref: '#/components/responses/Scan403'}
+        '404': {$ref: '#/components/responses/Scan404'}
+        '429': {$ref: '#/components/responses/Scan429'}
+        '500': {$ref: '#/components/responses/Scan500'}
+    patch:
+      operationId: editScanSession
+      summary: Correct, add or remove draft entries
+      description: Apply changes atomically in review state. Replace supplies all seven fields. Refresh affected duplicate flags and recommendations before exposing the new review version.
+      tags: [Document Scanning]
+      x-implementation-status: proposed
+      x-roles: ADMIN, REVIEWER
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {$ref: '#/components/schemas/ScanEdit'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanSessionResponse'}
+        '400': {$ref: '#/components/responses/Scan400'}
+        '401': {$ref: '#/components/responses/Scan401'}
+        '403': {$ref: '#/components/responses/Scan403'}
+        '404': {$ref: '#/components/responses/Scan404'}
+        '409': {$ref: '#/components/responses/Scan409'}
+        '429': {$ref: '#/components/responses/Scan429'}
+        '500': {$ref: '#/components/responses/Scan500'}
+        '503': {$ref: '#/components/responses/Scan503'}
+    delete:
+      operationId: cancelScanSession
+      summary: Cancel a session and discard its documents
+      description: Cancel processing, review or failed sessions. Repeated cancellation succeeds. Terminal transitions serialize with confirmation and expiry.
+      tags: [Document Scanning]
+      x-implementation-status: proposed
+      x-roles: ADMIN, REVIEWER
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanSessionResponse'}
+        '401': {$ref: '#/components/responses/Scan401'}
+        '403': {$ref: '#/components/responses/Scan403'}
+        '404': {$ref: '#/components/responses/Scan404'}
+        '409': {$ref: '#/components/responses/Scan409'}
+        '429': {$ref: '#/components/responses/Scan429'}
+        '500': {$ref: '#/components/responses/Scan500'}
+  /api/v1/scan-sessions/{sessionId}/documents/{documentId}/preview:
+    parameters:
+      - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: previewScanDocument
+      summary: Preview one temporary original
+      description: Stream only an owned document while its session is processing or in review. Recheck scope on every request.
+      tags: [Document Scanning]
+      x-implementation-status: proposed
+      x-roles: ADMIN, REVIEWER
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Authenticated original
+          headers:
+            Cache-Control: {schema: {type: string, enum: [no-store]}}
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Scan401'}
+        '403': {$ref: '#/components/responses/Scan403'}
+        '404': {$ref: '#/components/responses/Scan404'}
+        '409': {$ref: '#/components/responses/Scan409'}
+        '429': {$ref: '#/components/responses/Scan429'}
+        '500': {$ref: '#/components/responses/Scan500'}
+  /api/v1/scan-sessions/{sessionId}/confirm:
+    parameters:
+      - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: confirmScanSession
+      summary: Confirm all reviewed decisions in one transaction
+      description: One decision per current entry. Replay the same key and payload to retrieve the original receipt. Revalidate identity permissions and active organization-scoped targets before commit.
+      tags: [Document Scanning]
+      x-implementation-status: proposed
+      x-roles: ADMIN
+      security: [{bearerAuth: []}]
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              {$ref: '#/components/schemas/ScanConfirmation'}
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScanReceiptResponse'}
+        '400': {$ref: '#/components/responses/Scan400'}
+        '401': {$ref: '#/components/responses/Scan401'}
+        '403': {$ref: '#/components/responses/Scan403'}
+        '404': {$ref: '#/components/responses/Scan404'}
+        '409': {$ref: '#/components/responses/Scan409'}
+        '429': {$ref: '#/components/responses/Scan429'}
+        '500': {$ref: '#/components/responses/Scan500'}
+        '503': {$ref: '#/components/responses/Scan503'}
 components:
+  responses:
+    Scan400:
+      description: Invalid request or unreadable file structure
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan401:
+      description: Active authentication required
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan403:
+      description: Operation forbidden for this role
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan404:
+      description: Resource missing or concealed
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan409:
+      description: Version, decision, state or idempotency conflict
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan413:
+      description: Configured upload limit exceeded
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan415:
+      description: Unsupported or mismatched document type
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan429:
+      description: Request limit exceeded
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan500:
+      description: Internal failure
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Scan503:
+      description: Service unavailable
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
   securitySchemes:
     bearerAuth:
       type: http
@@ -5613,3 +5836,204 @@ components:
       - createdAt
       - actorId
       - reason
+    ScanFields:
+      description: Missing or unreadable values are null. Preserve leading zeros in document numbers. Never infer a missing name from another script.
+      type: object
+      additionalProperties: false
+      required: [khmerName, latinName, dateOfBirth, gender, documentNumber, address, nationality]
+      properties:
+        khmerName: {type: string, nullable: true, minLength: 1, maxLength: 150}
+        latinName: {type: string, nullable: true, minLength: 1, maxLength: 150}
+        dateOfBirth: {type: string, format: date, nullable: true}
+        gender: {type: string, nullable: true, enum: [male, female, other, unknown, null]}
+        documentNumber: {type: string, nullable: true, minLength: 1}
+        address: {type: string, nullable: true, minLength: 1}
+        nationality: {type: string, nullable: true, minLength: 1}
+      example:
+        khmerName: null
+        latinName: Dara Example
+        dateOfBirth: null
+        gender: null
+        documentNumber: null
+        address: null
+        nationality: null
+    ScanConfidence:
+      description: Sparse per-field OCR confidence (0–1). Omit unavailable scores and scores for corrected or manually entered values.
+      type: object
+      additionalProperties: false
+      properties:
+        khmerName: {type: number, minimum: 0, maximum: 1}
+        latinName: {type: number, minimum: 0, maximum: 1}
+        dateOfBirth: {type: number, minimum: 0, maximum: 1}
+        gender: {type: number, minimum: 0, maximum: 1}
+        documentNumber: {type: number, minimum: 0, maximum: 1}
+        address: {type: number, minimum: 0, maximum: 1}
+        nationality: {type: number, minimum: 0, maximum: 1}
+    ScanDocument:
+      type: object
+      additionalProperties: false
+      required: [documentId, mediaType]
+      properties:
+        documentId: {type: string, format: uuid}
+        mediaType: {type: string, enum: [image/jpeg, image/png, application/pdf]}
+    ScanEntry:
+      type: object
+      additionalProperties: false
+      required: [entryId, documentId, page, fields, ocrConfidence, duplicateEntryIds, matchingStatus, recommendations]
+      properties:
+        entryId: {type: string, format: uuid}
+        documentId: {type: string, format: uuid, nullable: true}
+        page: {type: integer, minimum: 1, nullable: true}
+        fields: {$ref: '#/components/schemas/ScanFields'}
+        ocrConfidence: {$ref: '#/components/schemas/ScanConfidence'}
+        duplicateEntryIds:
+          type: array
+          minItems: 0
+          items: {type: string, format: uuid}
+        matchingStatus: {type: string, enum: [complete, partial, unavailable, no_name]}
+        recommendations:
+          type: array
+          minItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            required: [identityId, similarityScore]
+            properties:
+              identityId: {type: string, format: uuid}
+              similarityScore: {type: number, minimum: 0, maximum: 100}
+    ScanSession:
+      type: object
+      additionalProperties: false
+      required: [sessionId, version, status, expiresAt, documents, entries, issues]
+      properties:
+        sessionId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1}
+        status: {type: string, enum: [processing, review, failed, confirmed, cancelled, expired]}
+        expiresAt: {type: string, format: date-time}
+        documents:
+          type: array
+          minItems: 0
+          items: {$ref: '#/components/schemas/ScanDocument'}
+        entries:
+          type: array
+          minItems: 0
+          items: {$ref: '#/components/schemas/ScanEntry'}
+        issues:
+          type: array
+          minItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            required: [documentId, page, code]
+            properties:
+              documentId: {type: string, format: uuid}
+              page: {type: integer, minimum: 1, nullable: true}
+              code: {type: string, enum: [unreadable, unsupported_content, processing_failed, upstream_unavailable, upstream_timeout, bad_upstream_response]}
+    ScanEdit:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, changes]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        changes:
+          type: array
+          minItems: 1
+          items:
+            oneOf:
+            - type: object
+              additionalProperties: false
+              required: [action, fields]
+              properties:
+                action: {type: string, enum: [add]}
+                fields: {$ref: '#/components/schemas/ScanFields'}
+            - type: object
+              additionalProperties: false
+              required: [action, entryId, fields]
+              properties:
+                action: {type: string, enum: [replace]}
+                entryId: {type: string, format: uuid}
+                fields: {$ref: '#/components/schemas/ScanFields'}
+            - type: object
+              additionalProperties: false
+              required: [action, entryId]
+              properties:
+                action: {type: string, enum: [remove]}
+                entryId: {type: string, format: uuid}
+    ScanConfirmation:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, decisions]
+      properties:
+        expectedVersion: {type: integer, minimum: 1}
+        decisions:
+          type: array
+          minItems: 1
+          items:
+            oneOf:
+            - type: object
+              additionalProperties: false
+              required: [action, entryId, identityId]
+              properties:
+                action: {type: string, enum: [select]}
+                entryId: {type: string, format: uuid}
+                identityId: {type: string, format: uuid}
+            - type: object
+              additionalProperties: false
+              required: [action, entryId]
+              properties:
+                action: {type: string, enum: [create]}
+                entryId: {type: string, format: uuid}
+            - type: object
+              additionalProperties: false
+              required: [action, entryId]
+              properties:
+                action: {type: string, enum: [skip]}
+                entryId: {type: string, format: uuid}
+      example:
+        expectedVersion: 3
+        decisions:
+          - {action: create, entryId: 00000000-0000-4000-8000-000000000001}
+    ScanReceipt:
+      type: object
+      additionalProperties: false
+      required: [sessionId, selected, created, skipped]
+      properties:
+        sessionId: {type: string, format: uuid}
+        selected:
+          type: array
+          minItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            required: [entryId, identityId]
+            properties:
+              entryId: {type: string, format: uuid}
+              identityId: {type: string, format: uuid}
+        created:
+          type: array
+          minItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            required: [entryId, identityId]
+            properties:
+              entryId: {type: string, format: uuid}
+              identityId: {type: string, format: uuid}
+        skipped:
+          type: array
+          minItems: 0
+          items: {type: string, format: uuid}
+    ScanSessionResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        data: {$ref: '#/components/schemas/ScanSession'}
+    ScanReceiptResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success: {type: boolean, enum: [true]}
+        data: {$ref: '#/components/schemas/ScanReceipt'}

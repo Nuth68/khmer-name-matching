@@ -3,7 +3,7 @@
 **T367 | 2026-12-09 | 1.1.0-draft | Proposed extension; team approval pending**
 
 ## Architecture and scope
-React → NestJS → internal FastAPI; NestJS alone accesses PostgreSQL. See [ADR-001](../architecture/ADR-001-main-api-architecture.md). Local manual setup first, Compose later, cloud after integration. All endpoints below are target requirements, not deployed capabilities. Only synthetic or authorized data; no merge endpoint or automatic merge. P0 required, P1 after P0 stable, P2 optional (Postman collection). Document scans, national IDs, phone, email on identity records, full database scanning and multi-tenant deployment are outside this contract. Single authorized dataset boundary only; real multi-organization deployment blocked until isolation is implemented.
+React → NestJS → internal FastAPI; NestJS alone accesses PostgreSQL. See [ADR-001](../architecture/ADR-001-main-api-architecture.md). Local manual setup first, Compose later, cloud after integration. All endpoints below are target requirements, not deployed capabilities. Only synthetic or authorized data; no merge endpoint or automatic merge. P0 required, P1 after P0 stable, P2 optional (Postman collection). The scanner extension below permits temporary document review. Persistent national ID fields, phone and email on identity records, full database scanning and multi-tenant deployment remain outside this contract. Single authorized dataset boundary only; real multi-organization deployment blocked until isolation is implemented.
 
 ## Transport and security
 JSON UTF-8, versioned `/api/v1`, public minimal `/api/health`; Swagger `/api/docs` local, restricted testing, disabled production. HTTPS production, explicit CORS origins, parameterized queries, encryption in transit/storage, secret management, safe rendering, rate limiting, backups and dependency scanning. Reject unknown fields, invalid types, malformed JSON, markup, prohibited controls, numeric-only names and unsupported scripts. Names 1–150 Unicode code points after trim; preserve Khmer combining marks, allow Latin accents, legitimate punctuation and mixed Khmer/Latin; Python normalizes. DOB valid and not future. HTTP 400 for field validation, 413 for oversized body. Do not expose stack traces or credentials.
@@ -105,3 +105,60 @@ T340/T341/T342 auth; T315/T317 records; T373/T318 search (reuse existing search 
 
 ### Approval checklist
 PM: scope, roles, limits, validation and QA; Soth: persistence, auth, settings/export; Vinuth: frontend DTOs; Laiheng: internal schema and model versioning; Monirom: CSV/quality/dashboard and dataset. All extension approvals pending. Requested deadline Dec 12; tracker screenshot Dec 11 due to calendar. No schedule changes.
+
+## Intelligent Document Scanning & Identity Matching
+
+The approved feature lets an operator transcribe identity entries from authorized documents, compare names against active identities and explicitly confirm a disposition for each entry. The routes and wire formats below are proposed. The React scanner currently simulates an upload with local state. NestJS implements identity CRUD and organization-scoped ranked search. FastAPI implements comparison, romanization and candidate checks. OCR, scan sessions, protected previews, cleanup and transactional bulk confirmation require implementation.
+
+### Public workflow
+
+All paths below are relative to `/api/v1/scan-sessions`. Use the current active user's access JWT. All operations require both session ownership and the authenticated organization. NestJS derives both from the principal, including when resolving document, entry and candidate IDs. A Viewer has no scanner access.
+
+| Method and suffix | Access | Result |
+|---|---|---|
+| POST collection | Admin, Reviewer | Send one or more repeated multipart `files` parts. A 201 session snapshot contains the session UUID, version, expiry and document IDs in upload order. |
+| GET /{sessionId} | Admin, Reviewer | Poll status, page issues, extracted entries, intra-session duplicate flags and ranked recommendations. |
+| GET /{sessionId}/documents/{documentId}/preview | Admin, Reviewer | Stream the validated original with its verified content type and `Cache-Control: no-store`. Require authentication on each read. |
+| PATCH /{sessionId} | Admin, Reviewer | Send `expectedVersion` and ordered `changes` to add an entry, replace its fields or remove an incorrect entry. Return the updated snapshot. |
+| POST /{sessionId}/confirm | Admin | Submit a complete set of explicit decisions and an `Idempotency-Key` UUID. Return a receipt with IDs for selected, created and skipped entries. |
+| DELETE /{sessionId} | Admin, Reviewer | Cancel the session, revoke preview access and schedule deletion. |
+
+Accept camera captures encoded as JPEG or PNG, uploaded JPG/JPEG and PNG images (including batches), and single- or multi-page PDFs. Verify extension when supplied, declared MIME type, byte signature and successful bounded decoding. Apply per-file and aggregate byte, file-count, decoded image and PDF page limits before accepting or queuing work. Reject mismatches, malformed files and encrypted PDFs. Numeric limits, session lifetime and OCR technology are pending configuration or evaluation decisions.
+
+NestJS creates a session in `processing`. Successful extraction moves it to `review`, including partial results and readable pages containing zero entries. When no document can be processed, return `failed` with sanitized issues. Preserve document IDs and 1-based page numbers on OCR entries. Manually added entries have null source document and page. Each published change advances the version. Only a review session accepts edits or confirmation. Expiration and cancellation can terminate processing, review or failed sessions. A terminal transition fences late worker results.
+
+### Extraction and matching
+
+NestJS sends one binary multipart `file` per call to the proposed private FastAPI `POST /api/ocr/extract` using a service credential. FastAPI processes printed Khmer and Latin on every page. Handwriting is optional. Return a raw `OcrResult` with one ordered outcome per page. A page with readable content and extraction issues is partial. The document is complete when all pages complete, failed when all fail, and partial otherwise. NestJS maps page issues to the originating document. FastAPI receives no database access, browser token or client-supplied storage URL.
+
+A fictional internal response for a single-page image is:
+
+```json
+{"status":"complete","pages":[{"page":1,"status":"complete","entries":[{"fields":{"khmerName":null,"latinName":"Dara Example","dateOfBirth":null,"gender":null,"documentNumber":null,"address":null,"nationality":null},"ocrConfidence":{"latinName":0.91}}],"issues":[]}]}
+```
+
+All seven field keys are required in a draft. Missing, ambiguous or unreadable values are null. Preserve the document number as text and the date as an unambiguous calendar date. Do not infer gender, nationality or a missing script. OCR confidence measures transcription quality per field on a 0–1 scale. Omit a score when unavailable, and clear it on human correction.
+
+For draft duplicates, compare distinct entries across all uploaded pages. Flag equal nonempty normalized names and use existing comparison evidence for similar names only under a validated duplicate policy. Return symmetric, unique peer entry IDs. Empty fields alone cannot establish a duplicate. For database matches, reuse organization-scoped active identity search and existing FastAPI candidate checks. Score each available name, keep the best available name score per identity and rank descending with identity ID as tie-break. Bound the candidate set. Similarity ranges from 0 to 100. Omit unavailable scores from ranking and distinguish unavailable or partial matching from a completed search with zero hits. Recompute affected results after edits. Flags and scores never authorize a merge or an overwrite.
+
+### Review, confirmation and cleanup
+
+React shows the original beside editable fields, page issues, duplicate peers and candidates. Fetch permitted candidate details through the existing NestJS identity route. An operator may add missed entries, remove spurious entries, select an active identity, propose creating one, or skip. Show which fields can be saved before confirmation. Reviewer access covers draft review only. Under the owner-only proposal, sessions intended for a bulk save must be opened by an Admin. The existing runtime identity-create and bulk-import guards also recognize SUPERADMIN. The proposed scanner grants access only to the specified scanner roles.
+
+For example, an Admin reviews entry `00000000-0000-4000-8000-000000000001` and sends the following confirmation with a fresh idempotency key:
+
+```json
+{"expectedVersion":3,"decisions":[{"entryId":"00000000-0000-4000-8000-000000000001","action":"select","identityId":"00000000-0000-4000-8000-000000000002"}]}
+```
+
+```json
+{"success":true,"data":{"sessionId":"00000000-0000-4000-8000-000000000003","selected":[{"entryId":"00000000-0000-4000-8000-000000000001","identityId":"00000000-0000-4000-8000-000000000002"}],"created":[],"skipped":[]}}
+```
+
+NestJS must recheck ownership, permissions, version, expiry, active targets and one unique decision per current entry. Lock the session and commit all approved creates, selection outcomes, audit events and the minimal receipt atomically in PostgreSQL. Reuse identity creation validation (including required Khmer name) and existing duplicate/review rules. Selections reference existing identities without editing them. A skip produces no identity write. A failure rolls back the whole batch. For the same owner, organization, session, key and payload, return the committed receipt before checking the old version. Reject key reuse with changed inputs and a second confirmation under a different key. Serialize concurrent attempts, cancellation and expiration.
+
+The current create controller persists Khmer and Latin names, date of birth and gender. Document number, address and nationality are review-only until an approved schema, permission and retention policy exists. Never map the document number to the generated KID reference or address to province. Use approved fields only. Linking review decisions to a scan and coordinating identity writes and audit in one transaction are integration gaps.
+
+Encrypt temporary originals and drafts, restrict storage access to authorized services, and revoke reads immediately on confirmation, cancellation or expiry. NestJS must arrange durable, retryable cleanup of originals, extracted drafts, thumbnails and OCR worker copies, including abandoned jobs. Retain only approved identities and necessary audit/receipt metadata under the approved retention policy. Log actor, resource IDs, outcome and request ID. Exclude filenames, document bytes, field values, OCR text, tokens and upstream diagnostics from logs and errors.
+
+Use the public error envelope. Return 400 for invalid fields, 401 for missing authentication, 403 for forbidden roles, 404 for missing or out-of-scope resources, 409 for stale versions, conflicting keys or invalid states, 413 for limits, 415 for type mismatches and 429 for throttling. A service outage before accepting work can return 503. After acceptance, expose upstream failure, timeout or malformed responses as sanitized session issues. AI owns extraction quality and page-level failures, NestJS owns orchestration, permissions, matching, persistence and cleanup, and React owns capture, polling, corrections and explicit confirmation through NestJS.
