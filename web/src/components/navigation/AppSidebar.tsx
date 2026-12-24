@@ -243,6 +243,7 @@ export default function AppSidebar({
                     return;
                   }
                   setSelectedGroup(item.id);
+                  navigate(item.items[0].route);
                   if (collapsed) onCollapsedChange(false);
                 }}
                 aria-label={localize(item.label, item.labelKm)}
