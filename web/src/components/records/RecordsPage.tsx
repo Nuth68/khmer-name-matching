@@ -24,6 +24,7 @@ import {
   Fingerprint,
   Database,
   LayoutList,
+  Languages,
   MapPin,
   MoreHorizontal,
   Phone,
@@ -107,9 +108,12 @@ type SortField =
 
 export default function RecordsPage({
   onViewRecord,
+  language = "en",
 }: {
   onViewRecord?: (record: IdentityRecord) => void;
+  language?: "en" | "km";
 }) {
+  const km = language === "km";
   const { accessToken, user } = useAuth();
   const canManageRecords = Boolean(accessToken) && (user?.role === "ADMIN" || user?.role === "SUPERADMIN");
   const [records, setRecords] = useState<ListedIdentityRecord[]>([]);
@@ -404,7 +408,7 @@ export default function RecordsPage({
       {/* Page Header */}
       <div className="page-header">
         <div>
-          <h1>Identity Records</h1>
+          <h1>{km ? "កំណត់ត្រាអត្តសញ្ញាណ" : "Identity Records"}</h1>
         </div>
         <div className="page-actions">
           <button
@@ -414,7 +418,7 @@ export default function RecordsPage({
             type="button"
           >
             <Download size={16} />
-            <span>Export</span>
+            <span>{km ? "នាំចេញ" : "Export"}</span>
           </button>
           <button
             className="btn btn-primary"
@@ -423,7 +427,7 @@ export default function RecordsPage({
             type="button"
           >
             <UserPlus size={16} />
-            <span>New record</span>
+            <span>{km ? "កំណត់ត្រាថ្មី" : "New record"}</span>
           </button>
         </div>
       </div>
@@ -441,7 +445,7 @@ export default function RecordsPage({
                 setQuery(val);
                 setPage(1);
               }}
-              placeholder="Search by ID, Khmer or Latin name, phone, province…"
+              placeholder={km ? "ស្វែងរកតាមលេខសម្គាល់ ឈ្មោះខ្មែរ ឬឡាតាំង ទូរស័ព្ទ ខេត្ត…" : "Search by ID, Khmer or Latin name, phone, province…"}
             />
           </div>
 
@@ -464,10 +468,10 @@ export default function RecordsPage({
                 <CheckSquare size={15} />
                 <span>
                   {selectedIds.length > 0
-                    ? `Selected (${selectedIds.length})`
+                    ? `${km ? "បានជ្រើសរើស" : "Selected"} (${selectedIds.length})`
                     : isSelectMode
-                      ? "Cancel Selection"
-                      : "Select Rows"}
+                      ? (km ? "បោះបង់ការជ្រើសរើស" : "Cancel Selection")
+                      : (km ? "ជ្រើសរើសជួរដេក" : "Select Rows")}
                 </span>
               </button>
 
@@ -555,7 +559,7 @@ export default function RecordsPage({
                 type="button"
               >
                 <Filter size={15} />
-                <span>Filter</span>
+                <span>{km ? "តម្រង" : "Filter"}</span>
                 {statusTab !== "All" && <span className="filter-badge">1</span>}
               </button>
               {showFilterPopover && (
@@ -1056,23 +1060,23 @@ export default function RecordsPage({
         {pageRows.length === 0 && !isLoadingRecords && !recordsError && (
           <div className="empty-table-state" role="status">
             <AlertCircle size={28} aria-hidden="true" />
-            <strong>No records found</strong>
-            <span>Try adjusting your search keywords or filter options.</span>
+            <strong>{km ? "រកមិនឃើញកំណត់ត្រាទេ" : "No records found"}</strong>
+            <span>{km ? "សូមកែសម្រួលពាក្យស្វែងរក ឬជម្រើសតម្រង។" : "Try adjusting your search keywords or filter options."}</span>
           </div>
         )}
 
         <nav className="records-pagination" aria-label="Records pagination">
           <div className="pagination-left">
             <span className="pagination-info">
-              Showing{" "}
+              {km ? "បង្ហាញ" : "Showing"}{" "}
               <strong>
                 {filteredRecords.length === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, filteredRecords.length)}
               </strong>{" "}
-              of <strong>{counts.all.toLocaleString()}</strong> records
+              {km ? "ក្នុងចំណោម" : "of"} <strong>{counts.all.toLocaleString()}</strong> {km ? "កំណត់ត្រា" : "records"}
             </span>
 
             <div className="pagination-rows-select">
-              <span className="pagination-rows-label">Rows per page:</span>
+              <span className="pagination-rows-label">{km ? "ជួរដេកក្នុងមួយទំព័រ៖" : "Rows per page:"}</span>
               <div className="custom-rows-dropdown" ref={rowsDropdownRef}>
                 <button
                   type="button"
@@ -1185,49 +1189,58 @@ export default function RecordsPage({
 
       {/* Create New Record Modal */}
       {showCreateModal && (
-        <div className="modal-backdrop" onClick={closeCreateModal}>
+        <div className="modal-backdrop identity-create-overlay" onClick={closeCreateModal}>
+          <button
+            className="identity-create-close"
+            type="button"
+            aria-label="Close Create Identity Record"
+            onClick={closeCreateModal}
+            disabled={isCreating}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
           <div
-            className="form-modal"
+            className="form-modal identity-create-dialog"
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-head">
-              <div>
-                <h2>Create Identity Record</h2>
-                <p>
-                  Enter the identity details to save in the records list.
-                </p>
-              </div>
-              <button onClick={closeCreateModal} disabled={isCreating} aria-label="Close" type="button">
-                <X size={18} />
-              </button>
-            </div>
-
-            <form className="modal-form" onSubmit={handleCreateRecord}>
+            <form className="modal-form identity-create-form" onSubmit={handleCreateRecord}>
               <label>
                 <span>Khmer full name (ឈ្មោះពេញ)</span>
-                <input name="khmer_name" className="khmer" placeholder="សុខ ចាន់ដា" required />
+                <span className="identity-create-field">
+                  <Languages size={19} aria-hidden="true" />
+                  <input name="khmer_name" className="khmer" placeholder="សុខ ចាន់ដា" required />
+                </span>
               </label>
               <label>
                 <span>Latin full name</span>
-                <input name="latin_name" placeholder="Sok Chanda" />
+                <span className="identity-create-field">
+                  <UserRound size={19} aria-hidden="true" />
+                  <input name="latin_name" placeholder="Sok Chanda" />
+                </span>
               </label>
               <label>
                 <span>Date of birth</span>
-                <input name="date_of_birth" type="date" />
+                <span className="identity-create-field">
+                  <Calendar size={19} aria-hidden="true" />
+                  <input name="date_of_birth" type="date" />
+                </span>
               </label>
               <label>
                 <span>Gender</span>
-                <select name="gender">
-                  <option value="">Select gender</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other</option>
-                  <option value="unknown">Unknown</option>
-                </select>
+                <span className="identity-create-field">
+                  <Users size={19} aria-hidden="true" />
+                  <select name="gender">
+                    <option value="">Select gender</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                    <option value="other">Other</option>
+                    <option value="unknown">Unknown</option>
+                  </select>
+                </span>
               </label>
-              <div className="modal-actions">
+              <div className="modal-actions identity-create-actions">
                 {createError && <span role="alert">{createError}</span>}
                 <button className="btn btn-primary" type="submit" disabled={isCreating}>
                   <CheckCircle2 size={16} /> {isCreating ? "Saving…" : "Save Record"}

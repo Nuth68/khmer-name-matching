@@ -548,18 +548,17 @@ export class IdentitiesController {
   @Roles('SUPERADMIN', 'ADMIN')
   @UseInterceptors(FileInterceptor('ids', { limits: { fileSize: MAX_CSV_BYTES } }))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Soft-delete selected identity records (Admin only)' })
+  @ApiOperation({ summary: 'Permanently delete selected identity records (Admin only)' })
   async removeSelected(
     @UploadedFile() file: { buffer: Buffer } | undefined,
     @Req() request: AuthenticatedRequest,
   ) {
     const ids = selectedRecordIds(file);
     const { rows } = await this.pool.query<{ id: string }>(
-      `UPDATE identity_records
-       SET status = 'inactive', updated_by = $3
+      `DELETE FROM identity_records
        WHERE organization_id = $1 AND id = ANY($2::uuid[])
        RETURNING id`,
-      [request.user.organizationId, ids, request.user.id],
+      [request.user.organizationId, ids],
     );
     return { success: true, data: { deletedIds: rows.map((row) => row.id) } };
   }

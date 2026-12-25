@@ -78,10 +78,13 @@ function pageNumbers(current: number, total: number): Array<number | "…"> {
 export default function UserRegistrationPage({
   accessToken,
   currentUserId,
+  language = "en",
 }: {
   accessToken: string;
   currentUserId: string;
+  language?: "en" | "km";
 }) {
+  const km = language === "km";
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [meta, setMeta] = useState<ListMeta>(emptyMeta);
   const [page, setPage] = useState(1);
@@ -453,7 +456,7 @@ export default function UserRegistrationPage({
     <div className="records-page-container user-directory-page">
       <div className="page-header user-directory-heading">
         <div>
-          <h1>Users</h1>
+          <h1>{km ? "អ្នកប្រើប្រាស់" : "Users"}</h1>
         </div>
         <button
           className="btn btn-primary user-directory-create"
@@ -463,13 +466,13 @@ export default function UserRegistrationPage({
             setCreateOpen(true);
           }}
         >
-          <UserPlus size={18} /> Create user
+            <UserPlus size={18} /> {km ? "បង្កើតអ្នកប្រើប្រាស់" : "Create user"}
         </button>
       </div>
 
       {createdUser && (
         <div className="user-directory-success" role="status">
-          <CheckCircle2 size={19} /> Created {createdUser.fullName} ({createdUser.email}).
+          <CheckCircle2 size={19} /> {km ? "បានបង្កើត" : "Created"} {createdUser.fullName} ({createdUser.email})។
         </div>
       )}
       {actionMessage && (
@@ -489,7 +492,7 @@ export default function UserRegistrationPage({
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Search by name, email or user ID..."
+              placeholder={km ? "ស្វែងរកតាមឈ្មោះ អ៊ីមែល ឬលេខសម្គាល់អ្នកប្រើប្រាស់..." : "Search by name, email or user ID..."}
             />
           </label>
         </div>
@@ -505,11 +508,11 @@ export default function UserRegistrationPage({
             </colgroup>
             <thead>
               <tr>
-                <th scope="col">User</th>
+                <th scope="col">{km ? "អ្នកប្រើប្រាស់" : "User"}</th>
                 <th scope="col">Email</th>
-                <th scope="col">Role</th>
+                <th scope="col">{km ? "តួនាទី" : "Role"}</th>
                 <th scope="col">Status</th>
-                <th scope="col">Created</th>
+                <th scope="col">{km ? "បានបង្កើត" : "Created"}</th>
                 <th scope="col" aria-label="Actions" />
               </tr>
             </thead>

@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 #
 # React production build served by nginx. nginx also proxies /api to NestJS so
 # the browser only ever talks to a single origin.

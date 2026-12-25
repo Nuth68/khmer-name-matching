@@ -3,11 +3,9 @@ import {
   AlertCircle,
   Bell,
   Building2,
-  Check,
   CheckCheck,
   CheckCircle2,
   ClipboardCheck,
-  ChevronRight,
   Eye,
   Info,
   LogIn,
@@ -72,17 +70,12 @@ const NOTIFICATIONS = [
   },
 ];
 
-const WORKSPACES = [
-  {
-    id: "national",
-    name: "National Identity Registry",
-    code: "NIR",
-    initials: "NI",
-    logo: "/assets/Logo.png",
-  },
-  { id: "civil", name: "Civil Registration", code: "CRD", initials: "CR", logo: null },
-  { id: "research", name: "Khmer Name Research Lab", code: "KNR", initials: "KR", logo: null },
-];
+const CURRENT_WORKSPACE = {
+  name: "National Identity Registry",
+  code: "NIR",
+  initials: "NI",
+  logo: "/assets/Logo.png",
+};
 
 const ROLE_META: Record<UserRole, { label: string; icon: typeof ShieldCheck; className: string }> = {
   admin: { label: "Organization Admin", icon: ShieldCheck, className: "role-admin" },
@@ -165,12 +158,9 @@ export default function AppSidebar({
   const notifRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [workspaceOpen, setWorkspaceOpen] = useState(false);
-  const [workspaceId, setWorkspaceId] = useState(WORKSPACES[0].id);
   const profileRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<HTMLButtonElement>(null);
-  const currentWorkspace =
-    WORKSPACES.find((workspace) => workspace.id === workspaceId) ?? WORKSPACES[0];
+  const currentWorkspace = CURRENT_WORKSPACE;
   const roleMeta = ROLE_META[role];
   const RoleIcon = roleMeta.icon;
 
@@ -192,7 +182,6 @@ export default function AppSidebar({
         !avatarRef.current.contains(e.target as Node)
       ) {
         setProfileOpen(false);
-        setWorkspaceOpen(false);
       }
     };
     document.addEventListener("mousedown", handler);
@@ -385,7 +374,7 @@ export default function AppSidebar({
 
             {profileOpen && (
               <div
-                className={`km-profile-popover ${workspaceOpen ? "has-workspace-list" : ""}`}
+                className="km-profile-popover"
                 role="dialog"
                 aria-label="Profile and workspace"
               >
@@ -407,12 +396,7 @@ export default function AppSidebar({
                     <Building2 size={13} />
                     <span>Organization</span>
                   </div>
-                  <button
-                    className={`km-workspace-trigger ${workspaceOpen ? "is-open" : ""}`}
-                    type="button"
-                    onClick={() => setWorkspaceOpen((open) => !open)}
-                    aria-expanded={workspaceOpen}
-                  >
+                  <div className="km-workspace-trigger">
                     <span>
                       {currentWorkspace.logo ? (
                         <img src={currentWorkspace.logo} alt="" />
@@ -424,43 +408,28 @@ export default function AppSidebar({
                       <strong>{currentWorkspace.name}</strong>
                       <small>{currentWorkspace.code} workspace</small>
                     </div>
-                    <ChevronRight size={17} />
-                  </button>
+                  </div>
                 </div>
 
-                {workspaceOpen && (
-                  <div className="km-workspace-list" role="listbox" aria-label="Organizations">
-                    {WORKSPACES.map((workspace) => {
-                      const selected = workspace.id === workspaceId;
-                      return (
-                        <button
-                          type="button"
-                          key={workspace.id}
-                          className={selected ? "is-selected" : ""}
-                          onClick={() => {
-                            setWorkspaceId(workspace.id);
-                            setWorkspaceOpen(false);
-                          }}
-                          role="option"
-                          aria-selected={selected}
-                        >
-                          <span>
-                            {workspace.logo ? (
-                              <img src={workspace.logo} alt="" />
-                            ) : (
-                              workspace.initials
-                            )}
-                          </span>
-                          <div>
-                            <strong>{workspace.name}</strong>
-                            <small>{workspace.code}</small>
-                          </div>
-                          {selected && <Check size={15} />}
-                        </button>
-                      );
-                    })}
+                <div className="km-profile-language" aria-label="Language">
+                  <span>{language === "km" ? "ភាសា" : "Language"}</span>
+                  <div role="group" aria-label="Select language">
+                    <button
+                      type="button"
+                      className={language === "en" ? "is-active" : ""}
+                      onClick={() => onLanguageChange("en")}
+                    >
+                      English
+                    </button>
+                    <button
+                      type="button"
+                      className={language === "km" ? "is-active" : ""}
+                      onClick={() => onLanguageChange("km")}
+                    >
+                      ខ្មែរ
+                    </button>
                   </div>
-                )}
+                </div>
 
                 <div className="km-profile-actions">
                   <a className="km-login-link" href="/login">
@@ -471,7 +440,6 @@ export default function AppSidebar({
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      setWorkspaceOpen(false);
                       window.dispatchEvent(new CustomEvent("k-id:logout"));
                     }}
                   >
@@ -492,7 +460,9 @@ export default function AppSidebar({
         </header>
 
         <div className="km-context-title">
-          {selectedGroup === "settings" ? "Settings" : localize(group.label, group.labelKm)}
+          {selectedGroup === "settings"
+            ? localize("Settings", "ការកំណត់")
+            : localize(group.label, group.labelKm)}
         </div>
         <nav className="km-context-items">
           {selectedGroup === "settings" ? settingsNavigation.map((item) => {
@@ -510,7 +480,7 @@ export default function AppSidebar({
                 aria-current={active ? "page" : undefined}
               >
                 <Icon size={20} />
-                <span>{item.label}</span>
+                <span>{language === "km" ? item.labelKm : item.label}</span>
               </button>
             );
           }) : group.items.map((item) => {

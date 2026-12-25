@@ -96,6 +96,7 @@ type DuplicateDetectionPageProps = {
   onReviewCase: (caseId: string) => void;
   onBackToList: () => void;
   onPendingCountChange?: (count: number) => void;
+  language?: "en" | "km";
 };
 
 export default function DuplicateDetectionPage({
@@ -103,7 +104,9 @@ export default function DuplicateDetectionPage({
   onReviewCase,
   onBackToList,
   onPendingCountChange,
+  language = "en",
 }: DuplicateDetectionPageProps) {
+  const km = language === "km";
   const { accessToken } = useAuth();
   const [cases, setCases] = useState<DuplicateCase[]>(initialCases);
   const [metricsState, setMetricsState] = useState<DuplicateMetricsState>({ status: "loading" });
@@ -497,12 +500,12 @@ export default function DuplicateDetectionPage({
         {/* Page Header */}
         <div className="page-header">
           <div>
-            <h1>Duplicate Detection</h1>
+            <h1>{km ? "ការរកឃើញទិន្នន័យស្ទួន" : "Duplicate Detection"}</h1>
           </div>
           <div className="page-actions">
             <button className="btn btn-secondary" onClick={exportCSV} type="button">
               <Download size={15} />
-              <span>Export results</span>
+              <span>{km ? "នាំចេញលទ្ធផល" : "Export results"}</span>
             </button>
             <button
               className="btn btn-primary"
@@ -511,7 +514,7 @@ export default function DuplicateDetectionPage({
               type="button"
             >
               {isScanning ? <RefreshCw size={15} className="spin" /> : <Zap size={15} />}
-              <span>{isScanning ? "Scanning..." : "Run new scan"}</span>
+              <span>{isScanning ? (km ? "កំពុងស្កេន..." : "Scanning...") : (km ? "ស្កេនថ្មី" : "Run new scan")}</span>
             </button>
           </div>
         </div>
@@ -523,28 +526,28 @@ export default function DuplicateDetectionPage({
           aria-busy={Boolean(accessToken) && metricsState.status === "loading"}
         >
           <MetricCard
-            label="Potential duplicates"
+            label={km ? "ទិន្នន័យអាចស្ទួន" : "Potential duplicates"}
             value={metrics?.potentialDuplicates.toLocaleString() ?? "—"}
             trend=""
             icon={Fingerprint}
             tone="amber"
           />
           <MetricCard
-            label="High confidence"
+            label={km ? "ទំនុកចិត្តខ្ពស់" : "High confidence"}
             value={metrics?.highConfidence.toLocaleString() ?? "—"}
             trend=""
             icon={AlertCircle}
             tone="red"
           />
           <MetricCard
-            label="Under review"
+            label={km ? "កំពុងពិនិត្យ" : "Under review"}
             value={metrics?.underReview.toLocaleString() ?? "—"}
             trend=""
             icon={FileSearch}
             tone="blue"
           />
           <MetricCard
-            label="Resolved this month"
+            label={km ? "បានដោះស្រាយខែនេះ" : "Resolved this month"}
             value={metrics?.resolvedThisMonth.toLocaleString() ?? "—"}
             trend=""
             icon={CheckCircle2}
@@ -568,7 +571,7 @@ export default function DuplicateDetectionPage({
                 }}
                 type="button"
               >
-                <span>All Cases</span>
+                <span>{km ? "ករណីទាំងអស់" : "All Cases"}</span>
                 <span className="tab-count">{counts.all}</span>
               </button>
               <button
@@ -580,7 +583,7 @@ export default function DuplicateDetectionPage({
                 type="button"
               >
                 <CircleAlert size={14} className="tab-icon-review" />
-                <span>Pending</span>
+                <span>{km ? "កំពុងរង់ចាំ" : "Pending"}</span>
                 <span className="tab-count">{counts.pending}</span>
               </button>
               <button
@@ -592,7 +595,7 @@ export default function DuplicateDetectionPage({
                 type="button"
               >
                 <Clock size={14} className="tab-icon-incomplete" />
-                <span>In review</span>
+                <span>{km ? "កំពុងពិនិត្យ" : "In review"}</span>
                 <span className="tab-count">{counts.review}</span>
               </button>
               <button
@@ -604,7 +607,7 @@ export default function DuplicateDetectionPage({
                 type="button"
               >
                 <CheckCircle2 size={14} className="tab-icon-verified" />
-                <span>Resolved</span>
+                <span>{km ? "បានដោះស្រាយ" : "Resolved"}</span>
                 <span className="tab-count">{counts.resolved}</span>
               </button>
             </div>
@@ -616,7 +619,7 @@ export default function DuplicateDetectionPage({
                 <input
                   type="text"
                   className="search-input-field"
-                  placeholder="Search duplicate cases or names…"
+                  placeholder={km ? "ស្វែងរកករណីស្ទួន ឬឈ្មោះ…" : "Search duplicate cases or names…"}
                   value={query}
                   onChange={(e) => {
                     setQuery(e.target.value);
@@ -863,7 +866,7 @@ export default function DuplicateDetectionPage({
               <thead>
                 <tr>
                   {isSelectMode && (
-                    <th style={{ width: 44, padding: "0 0 0 16px" }}>
+                    <th style={{ width: 64, padding: "0 16px" }}>
                       <label className="custom-checkbox" aria-label="Select all on page">
                         <input
                           type="checkbox"
@@ -920,7 +923,7 @@ export default function DuplicateDetectionPage({
                       </span>
                     </button>
                   </th>
-                  {visibleCols.bRecord && <th>POTENTIAL MATCH (RECORD B)</th>}
+                  {visibleCols.bRecord && <th>POTENTIAL MATCH</th>}
                   {visibleCols.signals && <th>MATCHING SIGNALS</th>}
                   {visibleCols.score && (
                     <th>
@@ -978,7 +981,7 @@ export default function DuplicateDetectionPage({
                 </tr>
               </thead>
               <tbody>
-                {pageRows.length > 0 ? (
+                {pageRows.length > 0 &&
                   pageRows.map((row, rowIndex) => (
                     <tr
                       key={row.id}
@@ -994,7 +997,7 @@ export default function DuplicateDetectionPage({
                       }}
                     >
                       {isSelectMode && (
-                        <td style={{ width: 44, padding: "0 0 0 16px" }}>
+                        <td style={{ width: 64, padding: "0 16px" }}>
                           <label
                             className="custom-checkbox"
                             onClick={(e) => e.stopPropagation()}
@@ -1187,20 +1190,20 @@ export default function DuplicateDetectionPage({
                         )}
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      style={{ textAlign: "center", padding: "48px 16px", color: "var(--muted)" }}
-                    >
-                      No duplicate cases found matching the criteria.
-                    </td>
-                  </tr>
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
+
+          {pageRows.length === 0 && (
+            <div className="empty-table-state duplicate-empty-state" role="status">
+              <div className="duplicate-empty-state-content">
+                <AlertCircle size={28} aria-hidden="true" />
+                <strong>{km ? "រកមិនឃើញកំណត់ត្រាទេ" : "No records found"}</strong>
+                <span>{km ? "សូមកែសម្រួលពាក្យស្វែងរក ឬជម្រើសតម្រង។" : "Try adjusting your search keywords or filter options."}</span>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 

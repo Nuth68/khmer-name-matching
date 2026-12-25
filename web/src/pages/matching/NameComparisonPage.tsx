@@ -491,9 +491,10 @@ function ScriptBadge({ script, size = 15 }: { script: ScriptType; size?: number 
   );
 }
 
-export default function NameComparisonPage() {
-  const [nameA, setNameA] = useState("សុខ ដារ៉ា");
-  const [nameB, setNameB] = useState("Sokh Dara");
+export default function NameComparisonPage({ language = "en" }: { language?: "en" | "km" }) {
+  const km = language === "km";
+  const [nameA, setNameA] = useState("");
+  const [nameB, setNameB] = useState("");
   const [result, setResult] = useState<NameSimilarityResult | null>(null);
   const [isComparing, setIsComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -559,15 +560,15 @@ export default function NameComparisonPage() {
   return (
     <div className="ncv2-page">
       <PageHeader
-        title="Name Comparison"
-        description="Compare Khmer and Latin names to identify spelling variations and possible matches."
+        title={km ? "ប្រៀបធៀបឈ្មោះ" : "Name Comparison"}
+        description={km ? "ប្រៀបធៀបឈ្មោះខ្មែរ និងឡាតាំង ដើម្បីស្វែងរកការប្រែប្រួលអក្ខរាវិរុទ្ធ និងការផ្គូផ្គងដែលអាចកើតមាន។" : "Compare Khmer and Latin names to identify spelling variations and possible matches."}
       />
 
       <section className="ncv2-card" aria-label="Name Comparison Form">
         <div className="ncv2-input-grid">
           <label className="ncv2-field">
             <span className="ncv2-field-label">
-              <strong>Name A</strong>
+              <strong>{km ? "ឈ្មោះ A" : "Name A"}</strong>
               <ScriptBadge script={scriptA} />
             </span>
             <input
@@ -575,7 +576,7 @@ export default function NameComparisonPage() {
               value={nameA}
               disabled={isComparing}
               onChange={(event) => updateNameA(event.target.value)}
-              placeholder="Enter a Khmer or Latin name"
+              placeholder={km ? "បញ្ចូលឈ្មោះខ្មែរ ឬឡាតាំង" : "Enter a Khmer or Latin name"}
               className={`${scriptA === "Khmer" ? "khmer" : ""} ${
                 swapAnimationKey ? "ncv2-swap-box-from-right" : ""
               }`}
@@ -603,7 +604,7 @@ export default function NameComparisonPage() {
 
           <label className="ncv2-field">
             <span className="ncv2-field-label">
-              <strong>Name B</strong>
+              <strong>{km ? "ឈ្មោះ B" : "Name B"}</strong>
               <ScriptBadge script={scriptB} />
             </span>
             <input
@@ -611,7 +612,7 @@ export default function NameComparisonPage() {
               value={nameB}
               disabled={isComparing}
               onChange={(event) => updateNameB(event.target.value)}
-              placeholder="Enter a Khmer or Latin name"
+              placeholder={km ? "បញ្ចូលឈ្មោះខ្មែរ ឬឡាតាំង" : "Enter a Khmer or Latin name"}
               className={`${scriptB === "Khmer" ? "khmer" : ""} ${
                 swapAnimationKey ? "ncv2-swap-box-from-left" : ""
               }`}
@@ -620,10 +621,10 @@ export default function NameComparisonPage() {
           </label>
           <div className="ncv2-input-actions">
             <button className="ncv2-btn is-primary" type="button" onClick={handleCompare} disabled={!canCompare || isComparing}>
-              <GitCompareArrows size={17} aria-hidden="true" /> {isComparing ? "Comparing…" : "Compare Names"}
+              <GitCompareArrows size={17} aria-hidden="true" /> {isComparing ? (km ? "កំពុងប្រៀបធៀប…" : "Comparing…") : (km ? "ប្រៀបធៀបឈ្មោះ" : "Compare Names")}
             </button>
             <button className="ncv2-btn" type="button" onClick={handleClear} disabled={isComparing || (!nameA && !nameB)}>
-              <Eraser size={17} aria-hidden="true" /> Clear
+              <Eraser size={17} aria-hidden="true" /> {km ? "សម្អាត" : "Clear"}
             </button>
           </div>
         </div>
@@ -632,14 +633,14 @@ export default function NameComparisonPage() {
           <div className="ncv2-empty-result ncv2-inline-empty-result" aria-live="polite">
             <GitCompareArrows size={22} aria-hidden="true" />
             <div>
-              <h2>Comparing names</h2>
-              <p>Waiting for the name matching service…</p>
+              <h2>{km ? "កំពុងប្រៀបធៀបឈ្មោះ" : "Comparing names"}</h2>
+              <p>{km ? "កំពុងរង់ចាំសេវាផ្គូផ្គងឈ្មោះ…" : "Waiting for the name matching service…"}</p>
             </div>
           </div>
         ) : error ? (
           <div className="ncv2-empty-result ncv2-inline-empty-result" role="alert">
             <div>
-              <h2>Comparison unavailable</h2>
+              <h2>{km ? "មិនអាចប្រៀបធៀបបានទេ" : "Comparison unavailable"}</h2>
               <p>{error}</p>
               <p>Make sure the NestJS backend and Python matching service are running, then try again.</p>
             </div>
@@ -648,8 +649,8 @@ export default function NameComparisonPage() {
           <div className="ncv2-empty-result ncv2-inline-empty-result" aria-live="polite">
             <GitCompareArrows size={22} aria-hidden="true" />
             <div>
-              <h2>Comparison Result</h2>
-              <p>Click Compare Names to evaluate the current inputs.</p>
+              <h2>{km ? "លទ្ធផលប្រៀបធៀប" : "Comparison Result"}</h2>
+              <p>{km ? "ចុចប្រៀបធៀបឈ្មោះ ដើម្បីវាយតម្លៃទិន្នន័យបញ្ចូល។" : "Click Compare Names to evaluate the current inputs."}</p>
             </div>
           </div>
         ) : (
@@ -658,7 +659,7 @@ export default function NameComparisonPage() {
             aria-labelledby="comparison-result-title"
           >
             <div className="ncv2-section-head">
-              <h2 id="comparison-result-title">Comparison Result</h2>
+              <h2 id="comparison-result-title">{km ? "លទ្ធផលប្រៀបធៀប" : "Comparison Result"}</h2>
               <span className="ncv2-result-badge is-info">
                 {result.method === "unavailable" ? "Unavailable" : "Similarity result"}
               </span>
@@ -673,14 +674,35 @@ export default function NameComparisonPage() {
                 )}
               </div>
               <div className="ncv2-result-explanation">
-                <p>{result.explanation}</p>
-                <p>Method: {result.method}</p>
-                <p>Comparison type: {result.comparisonType}</p>
-                {result.confidenceLevel && <p>Confidence band: {result.confidenceLevel}</p>}
-                {result.distance !== null && result.maxLength !== null && (
-                  <p>Edit distance: {result.distance} of {result.maxLength}</p>
-                )}
-                {result.matchedVariant && <p>Matched romanisation: {result.matchedVariant}</p>}
+                <p className="ncv2-result-explanation-main">{result.explanation}</p>
+                <div className="ncv2-result-meta-grid">
+                  <div>
+                      <span>{km ? "វិធីសាស្ត្រ" : "Method"}</span>
+                    <strong>{result.method}</strong>
+                  </div>
+                  <div>
+                      <span>{km ? "ប្រភេទប្រៀបធៀប" : "Comparison type"}</span>
+                    <strong>{result.comparisonType}</strong>
+                  </div>
+                  {result.confidenceLevel && (
+                    <div>
+                        <span>{km ? "កម្រិតទំនុកចិត្ត" : "Confidence"}</span>
+                      <strong className="ncv2-confidence-value">{result.confidenceLevel}</strong>
+                    </div>
+                  )}
+                  {result.distance !== null && result.maxLength !== null && (
+                    <div>
+                        <span>{km ? "ចម្ងាយកែសម្រួល" : "Edit distance"}</span>
+                      <strong>{result.distance} / {result.maxLength}</strong>
+                    </div>
+                  )}
+                  {result.matchedVariant && (
+                    <div className="ncv2-result-meta-wide">
+                      <span>{km ? "ការសរសេរឡាតាំងដែលបានផ្គូផ្គង" : "Matched romanisation"}</span>
+                      <strong>{result.matchedVariant}</strong>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

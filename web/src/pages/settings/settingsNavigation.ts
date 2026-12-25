@@ -1,23 +1,21 @@
 import {
-  Bell,
   Building2,
-  Database,
-  KeyRound,
-  Languages,
-  SlidersHorizontal,
   Sun,
   UserRound,
 } from "lucide-react";
 
 export const settingsNavigation = [
-  { id: "Profile", label: "Profile & Account", icon: UserRound },
-  { id: "Organization", label: "Organization", icon: Building2 },
-  { id: "Matching", label: "Matching Engine", icon: SlidersHorizontal },
-  { id: "Security", label: "Security & Access", icon: KeyRound },
-  { id: "Language", label: "Language & Script", icon: Languages },
-  { id: "Appearance", label: "Appearance", icon: Sun },
-  { id: "Notifications", label: "Notifications", icon: Bell },
-  { id: "DataPrivacy", label: "Data & Privacy", icon: Database },
+  { id: "Profile", label: "Profile & Account", labelKm: "ប្រវត្តិរូប និងគណនី", icon: UserRound },
+  { id: "Organization", label: "Organization", labelKm: "អង្គភាព", icon: Building2 },
+  { id: "Appearance", label: "Appearance", labelKm: "រូបរាង", icon: Sun },
 ] as const;
 
-export type SettingsSection = (typeof settingsNavigation)[number]["id"];
+export type SettingsSection =
+  | "Profile"
+  | "Organization"
+  | "Matching"
+  | "Security"
+  | "Language"
+  | "Appearance"
+  | "Notifications"
+  | "DataPrivacy";
