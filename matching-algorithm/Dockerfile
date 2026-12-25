@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 #
 # Internal Khmer name-similarity API (FastAPI).
 # Reached only by NestJS over the Compose network in the application flow.

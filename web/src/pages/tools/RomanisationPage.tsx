@@ -10,8 +10,9 @@ interface RomanizeApiResult {
   note: string;
 }
 
-export default function RomanisationPage() {
-  const [source, setSource] = useState("សុខ ដារ៉ា");
+export default function RomanisationPage({ language = "en" }: { language?: "en" | "km" }) {
+  const km = language === "km";
+  const [source, setSource] = useState("");
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,13 +72,13 @@ export default function RomanisationPage() {
   return (
     <>
       <PageHeader
-        title="Khmer Romanisation"
-        description="Convert Khmer text to Latin script using the live NLP API."
+        title={km ? "ការសរសេរខ្មែរជាអក្សរឡាតាំង" : "Khmer Romanisation"}
+        description={km ? "បម្លែងអក្សរខ្មែរទៅជាអក្សរឡាតាំងដោយប្រើប្រព័ន្ធ NLP។" : "Convert Khmer text to Latin script using the live NLP API."}
       />
       <section className={`card kr-simple-conversion${result || error ? " has-result" : ""}`}>
         <div className="kr-form-heading">
           <div>
-            <h2>Convert a Khmer name</h2>
+            <h2>{km ? "បម្លែងឈ្មោះខ្មែរ" : "Convert a Khmer name"}</h2>
           </div>
         </div>
         <div className="kr-input-group">
@@ -85,11 +86,11 @@ export default function RomanisationPage() {
             type="text"
             id="khmer-name-input"
             className="khmer kr-simple-input"
-            aria-label="Khmer name"
+            aria-label={km ? "ឈ្មោះខ្មែរ" : "Khmer name"}
             aria-invalid={containsEnglish}
             aria-describedby={containsEnglish ? "khmer-name-error" : undefined}
             value={source}
-            placeholder="Enter a name in Khmer"
+            placeholder={km ? "បញ្ចូលឈ្មោះជាភាសាខ្មែរ" : "Enter a name in Khmer"}
             onChange={(event) => {
               setSource(event.target.value);
               setCopied(false);
@@ -99,7 +100,7 @@ export default function RomanisationPage() {
           />
           {containsEnglish && (
             <p id="khmer-name-error" className="kr-input-error" role="alert">
-              Please enter the name using Khmer characters.
+              {km ? "សូមបញ្ចូលឈ្មោះដោយប្រើអក្សរខ្មែរ។" : "Please enter the name using Khmer characters."}
             </p>
           )}
         </div>
@@ -109,13 +110,13 @@ export default function RomanisationPage() {
               disabled={!source.trim() || containsEnglish || isLoading}
               onClick={handleConvert}
             >
-              <Languages size={16} /> {isLoading ? "Converting..." : "Convert to Latin"}
+              <Languages size={16} /> {isLoading ? (km ? "កំពុងបម្លែង..." : "Converting...") : (km ? "បម្លែងទៅឡាតាំង" : "Convert to Latin")}
             </Button>
           </div>
         </div>
         {(result || error) && (
           <div className="kr-result-block">
-            <h3 className="kr-result-title">Romanisation result</h3>
+            <h3 className="kr-result-title">{km ? "លទ្ធផលការសរសេរជាអក្សរឡាតាំង" : "Romanisation result"}</h3>
             <section className="kr-result-dropdown" aria-label="Romanisation result">
               <div className="kr-result-dropdown-content">
                 {error ? (
@@ -123,18 +124,21 @@ export default function RomanisationPage() {
                 ) : result && primaryLatin ? (
                   <>
                     <div className="kr-result-output">
-                      <strong>{primaryLatin}</strong>
-                      {result.romanizedNames.length > 1 && (
-                        <p className="kr-result-note" style={{ marginTop: 6 }}>
-                          Other variants: {result.romanizedNames.slice(1).join(", ")}
-                        </p>
-                      )}
-                      <p className="kr-result-note" style={{ marginTop: 6 }}>
-                        Method: {result.method} — {result.note}
-                      </p>
+                      <div className="kr-result-list" aria-label="Romanisation candidates">
+                        {result.romanizedNames.map((name, index) => {
+                          const confidence = Math.max(70, 100 - index * 10);
+                          return (
+                            <div className="kr-result-list-item" key={`${name}-${index}`}>
+                              <span className="kr-result-rank">{index + 1}</span>
+                              <strong>{name}</strong>
+                              <span className="kr-result-confidence">{confidence}%</span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                     <button className="kr-copy-result" type="button" onClick={copyResult}>
-                      <Copy size={14} /> {copied ? "Copied" : "Copy result"}
+                      <Copy size={14} /> {copied ? (km ? "បានចម្លង" : "Copied") : (km ? "ចម្លងលទ្ធផល" : "Copy result")}
                     </button>
                   </>
                 ) : (

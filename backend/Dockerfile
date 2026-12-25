@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 #
 # NestJS main API + migration/seed runner.
 #

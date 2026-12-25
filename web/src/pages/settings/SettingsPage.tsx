@@ -88,6 +88,7 @@ export default function SettingsPage({
   onThemeModeChange,
 }: Props) {
   const roleMeta = ROLE_META[role];
+  const isKhmer = language === "km";
   const RoleIcon = roleMeta.icon;
   const [saved, setSaved] = useState(false);
   const [threshold, setThreshold] = useState("85");
@@ -128,7 +129,11 @@ export default function SettingsPage({
     <>
       <div className="settings-layout">
         <div className="settings-heading">
-          <h2>{settingsNavigation.find((item) => item.id === section)?.label}</h2>
+          <h2>
+            {isKhmer
+              ? settingsNavigation.find((item) => item.id === section)?.labelKm
+              : settingsNavigation.find((item) => item.id === section)?.label}
+          </h2>
         </div>
         <section className="settings-panel">
           {section === "Profile" && (
@@ -163,32 +168,51 @@ export default function SettingsPage({
                     <span className="settings-profile-name">{profileSaved.name}</span>
                   </div>
                   <div className="settings-profile-email">
-                    {profileSaved.email} • National Registry of Cambodia
+                    {profileSaved.email} • {isKhmer ? "បញ្ជីអត្តសញ្ញាណជាតិកម្ពុជា" : "National Registry of Cambodia"}
                   </div>
                 </div>
                 {!profileEditing && (
                   <button className="settings-btn-outline settings-edit-profile" type="button" onClick={() => setProfileEditing(true)}>
-                    <Pencil size={16} /> Edit profile
+                    <Pencil size={16} /> {isKhmer ? "កែសម្រួលប្រវត្តិរូប" : "Edit profile"}
                   </button>
                 )}
               </div>
 
               <div className="settings-form">
                 <div className="settings-field">
-                  <label htmlFor="pf-fullname">Full name</label>
+                  <label htmlFor="pf-fullname">{isKhmer ? "ឈ្មោះពេញ" : "Full name"}</label>
                   <input id="pf-fullname" value={profileDraft.name} disabled={!profileEditing} onChange={(event) => updateProfile("name", event.target.value)} />
                 </div>
                 <div className="settings-field">
-                  <label htmlFor="pf-email">Email address</label>
+                  <label htmlFor="pf-email">{isKhmer ? "អាសយដ្ឋានអ៊ីមែល" : "Email address"}</label>
                   <input id="pf-email" type="email" value={profileDraft.email} disabled={!profileEditing} onChange={(event) => updateProfile("email", event.target.value)} />
                 </div>
                 <div className="settings-field">
-                  <label htmlFor="pf-job">Job title</label>
-                  <input id="pf-job" value={profileDraft.job} disabled={!profileEditing} onChange={(event) => updateProfile("job", event.target.value)} />
+                  <label htmlFor="pf-job">{isKhmer ? "មុខតំណែង" : "Job title"}</label>
+                  <input
+                    id="pf-job"
+                    value={isKhmer && !profileEditing ? "អ្នកគ្រប់គ្រងអត្តសញ្ញាណ" : profileDraft.job}
+                    disabled={!profileEditing}
+                    onChange={(event) => updateProfile("job", event.target.value)}
+                  />
                 </div>
                 <div className="settings-field">
-                  <label htmlFor="pf-phone">Phone number</label>
+                  <label htmlFor="pf-phone">{isKhmer ? "លេខទូរស័ព្ទ" : "Phone number"}</label>
                   <input id="pf-phone" type="tel" value={profileDraft.phone} disabled={!profileEditing} onChange={(event) => updateProfile("phone", event.target.value)} />
+                </div>
+              </div>
+
+              <div className="settings-form settings-language-form">
+                <div className="settings-field">
+                  <label htmlFor="profile-language">{isKhmer ? "ភាសាចំណុចប្រទាក់" : "Interface language"}</label>
+                  <select
+                    id="profile-language"
+                    value={language}
+                    onChange={(event) => onLanguageChange(event.target.value as "en" | "km")}
+                  >
+                    <option value="en">English (US)</option>
+                    <option value="km">ភាសាខ្មែរ (Khmer)</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -202,27 +226,31 @@ export default function SettingsPage({
                 </div>
                 <div className="settings-profile-meta">
                   <div className="settings-profile-name-row">
-                    <span className="settings-profile-name">National Registry of Cambodia</span>
+                    <span className="settings-profile-name">
+                      {isKhmer ? "បញ្ជីអត្តសញ្ញាណជាតិកម្ពុជា" : "National Registry of Cambodia"}
+                    </span>
                   </div>
-                  <div className="settings-profile-email">Organization profile and public-facing identity</div>
+                  <div className="settings-profile-email">
+                    {isKhmer ? "ប្រវត្តិរូបអង្គភាព និងអត្តសញ្ញាណសាធារណៈ" : "Organization profile and public-facing identity"}
+                  </div>
                 </div>
               </div>
               <div className="settings-form">
                 <div className="settings-field">
-                  <label htmlFor="org-name">Organization name</label>
+                  <label htmlFor="org-name">{isKhmer ? "ឈ្មោះអង្គភាព" : "Organization name"}</label>
                   <input id="org-name" defaultValue="National Registry of Cambodia" />
                 </div>
                 <div className="settings-field">
-                  <label htmlFor="org-type">Organization type</label>
+                  <label htmlFor="org-type">{isKhmer ? "ប្រភេទអង្គភាព" : "Organization type"}</label>
                   <select id="org-type" className="settings-org-type-select" defaultValue="government">
-                    <option value="government">Government agency</option>
-                    <option value="civil">Civil registration authority</option>
-                    <option value="research">Research institution</option>
-                    <option value="other">Other</option>
+                    <option value="government">{isKhmer ? "ស្ថាប័នរដ្ឋាភិបាល" : "Government agency"}</option>
+                    <option value="civil">{isKhmer ? "អាជ្ញាធរចុះបញ្ជីរដ្ឋប្បវេណី" : "Civil registration authority"}</option>
+                    <option value="research">{isKhmer ? "ស្ថាប័នស្រាវជ្រាវ" : "Research institution"}</option>
+                    <option value="other">{isKhmer ? "ផ្សេងៗ" : "Other"}</option>
                   </select>
                 </div>
                 <div className="settings-field full-width">
-                  <label htmlFor="org-description">Description</label>
+                  <label htmlFor="org-description">{isKhmer ? "សេចក្តីពិពណ៌នា" : "Description"}</label>
                   <textarea id="org-description" rows={4} defaultValue="National identity and civil registration services for Cambodia." />
                 </div>
               </div>
@@ -532,30 +560,33 @@ export default function SettingsPage({
             <div className="settings-list">
               <div className="settings-list-item">
                 <div className="settings-list-item-info">
-                  <strong>Color theme mode</strong>
+                    <strong>{isKhmer ? "របៀបពណ៌" : "Color theme mode"}</strong>
                   <span>
-                    Choose between clean light mode or comfortable dark mode for low-light
-                    environments.
+                    {isKhmer
+                      ? "ជ្រើសរើសរបៀបភ្លឺ ឬរបៀបងងឹតសម្រាប់បរិយាកាសពន្លឺតិច។"
+                      : "Choose between clean light mode or comfortable dark mode for low-light environments."}
                   </span>
                 </div>
                 <div className="settings-theme-options" role="group" aria-label="Color theme">
                   <button className={`settings-btn-outline${themeMode === "light" ? " is-selected" : ""}`} type="button" onClick={() => onThemeModeChange("light")} aria-pressed={themeMode === "light"}>
-                    <Sun size={15} /> Light
+                    <Sun size={15} /> {isKhmer ? "ភ្លឺ" : "Light"}
                   </button>
                   <button className={`settings-btn-outline${themeMode === "dark" ? " is-selected" : ""}`} type="button" onClick={() => onThemeModeChange("dark")} aria-pressed={themeMode === "dark"}>
-                    <Moon size={15} /> Dark
+                    <Moon size={15} /> {isKhmer ? "ងងឹត" : "Dark"}
                   </button>
                   <button className={`settings-btn-outline${themeMode === "system" ? " is-selected" : ""}`} type="button" onClick={() => onThemeModeChange("system")} aria-pressed={themeMode === "system"}>
-                    System
+                    {isKhmer ? "ប្រព័ន្ធ" : "System"}
                   </button>
                 </div>
               </div>
 
               <div className="settings-list-item">
                 <div className="settings-list-item-info">
-                  <strong>High contrast table borders</strong>
+                    <strong>{isKhmer ? "ស៊ុមតារាងកម្រិតពណ៌ខ្ពស់" : "High contrast table borders"}</strong>
                   <span>
-                    Increase border definitions and contrast for record tables and comparison diffs.
+                    {isKhmer
+                      ? "បង្កើនស៊ុម និងកម្រិតពណ៌សម្រាប់តារាងកំណត់ត្រា និងលទ្ធផលប្រៀបធៀប។"
+                      : "Increase border definitions and contrast for record tables and comparison diffs."}
                   </span>
                 </div>
                 <label className="settings-switch">
@@ -566,9 +597,11 @@ export default function SettingsPage({
 
               <div className="settings-list-item">
                 <div className="settings-list-item-info">
-                  <strong>Compact table density</strong>
+                    <strong>{isKhmer ? "ដង់ស៊ីតេតារាងបង្រួម" : "Compact table density"}</strong>
                   <span>
-                    Reduce row padding to display more records simultaneously on large monitors.
+                    {isKhmer
+                      ? "កាត់បន្ថយចន្លោះជួរដេក ដើម្បីបង្ហាញកំណត់ត្រាច្រើនក្នុងអេក្រង់ធំ។"
+                      : "Reduce row padding to display more records simultaneously on large monitors."}
                   </span>
                 </div>
                 <label className="settings-switch">
@@ -707,10 +740,10 @@ export default function SettingsPage({
             {section === "Profile" && profileEditing ? (
               <>
                 <button className="settings-btn-outline" type="button" onClick={discardProfile}>
-                  Discard
+                  {isKhmer ? "បោះបង់" : "Discard"}
                 </button>
                 <Button onClick={saveProfile}>
-                  <Check size={16} /> Save profile
+                  <Check size={16} /> {isKhmer ? "រក្សាទុកប្រវត្តិរូប" : "Save profile"}
                 </Button>
               </>
             ) : null}
@@ -721,11 +754,11 @@ export default function SettingsPage({
                     <CheckCircle2 size={16} /> Preferences saved successfully
                   </span>
                 )}
-                <button className="settings-btn-outline" type="button">
-                  Discard
+                  <button className="settings-btn-outline" type="button">
+                  {isKhmer ? "បោះបង់" : "Discard"}
                 </button>
                 <Button onClick={handleSave}>
-                  <Check size={16} /> Save preferences
+                  <Check size={16} /> {isKhmer ? "រក្សាទុកចំណូលចិត្ត" : "Save preferences"}
                 </Button>
               </>
             )}

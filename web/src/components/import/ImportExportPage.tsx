@@ -34,6 +34,7 @@ type Props = {
   userRole?: ImportUserRole;
   accessToken?: string;
   onRecordsImported?: (totalRecordsInDb: number | null) => void;
+  language?: "en" | "km";
 };
 
 type SelectedCsvFile = {
@@ -140,7 +141,9 @@ export default function ImportExportPage({
   userRole = "ADMIN",
   accessToken,
   onRecordsImported,
+  language = "en",
 }: Props) {
+  const km = language === "km";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -259,7 +262,7 @@ export default function ImportExportPage({
       {/* Page Header */}
       <div className="page-header">
         <div className="import-page-heading">
-          <h1>CSV Identity Import</h1>
+          <h1>{km ? "នាំចូលអត្តសញ្ញាណពី CSV" : "CSV Identity Import"}</h1>
         </div>
 
       </div>
@@ -575,24 +578,27 @@ export default function ImportExportPage({
                 </div>
               )}
 
-              <div className="step-success-actions">
-                <button
-                  className="btn btn-primary"
-                  onClick={() => onNavigate?.("Identity Records")}
-                  type="button"
-                >
-                  <Users size={16} />
-                  <span>View in All Records</span>
-                </button>
-                <button className="btn btn-secondary" onClick={resetWizard} type="button">
-                  <Plus size={16} />
-                  <span>Import Another CSV</span>
-                </button>
-              </div>
             </div>
           )}
         </section>
       </div>
+
+      {step === 4 && importSummary && (
+        <div className="import-page-action-footer import-results-footer">
+          <button
+            className="btn btn-primary"
+            onClick={() => onNavigate?.("Identity Records")}
+            type="button"
+          >
+            <Users size={16} />
+            <span>View in All Records</span>
+          </button>
+          <button className="btn btn-secondary" onClick={resetWizard} type="button">
+            <Plus size={16} />
+            <span>Import Another CSV</span>
+          </button>
+        </div>
+      )}
 
       {step === 1 && (
         <div className={`upload-continue-wrap ${clientError ? "has-error" : ""}`}>

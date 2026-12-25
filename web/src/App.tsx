@@ -163,11 +163,11 @@ function AuthenticatedWorkspace() {
         />
       );
     }
-    if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard />;
-    if (active === "Dashboard") return <CompleteDashboard />;
+    if (HIDDEN_PAGE_ROUTES.has(active)) return <CompleteDashboard language={language} />;
+    if (active === "Dashboard") return <CompleteDashboard language={language} />;
     // Identity Management
     if (active === "Identity Records") {
-      return <RecordsPage />;
+      return <RecordsPage language={language} />;
     }
     if (active === "Duplicate Detection")
       return (
@@ -176,11 +176,12 @@ function AuthenticatedWorkspace() {
           onReviewCase={handleReviewDuplicate}
           onBackToList={handleBackToDuplicates}
           onPendingCountChange={setDuplicatePendingCount}
+          language={language}
         />
       );
     // Intelligent Tools
-    if (active === "Name Comparison") return <NameComparisonPage />;
-    if (active === "Khmer Romanisation") return <RomanisationPage />;
+    if (active === "Name Comparison") return <NameComparisonPage language={language} />;
+    if (active === "Khmer Romanisation") return <RomanisationPage language={language} />;
     // Data Management
     if (active === "Import & Export") {
       return (
@@ -188,11 +189,12 @@ function AuthenticatedWorkspace() {
           onNavigate={handleNavigate}
           userRole={currentRole}
           accessToken={accessToken ?? undefined}
+          language={language}
         />
       );
     }
     if (active === "Data Quality") return <DataQualityPage />;
-    if (active === "Users") return <UserRegistrationPage accessToken={accessToken ?? ""} currentUserId={user?.id ?? ""} />;
+    if (active === "Users") return <UserRegistrationPage accessToken={accessToken ?? ""} currentUserId={user?.id ?? ""} language={language} />;
     // Settings
     if (active === "Settings")
       return (

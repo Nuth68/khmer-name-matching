@@ -328,7 +328,7 @@ describe('IdentitiesController', () => {
       );
     });
 
-    it('soft-deletes a deduplicated selection', async () => {
+    it('permanently deletes a deduplicated selection', async () => {
       const first = 'a1b2c3d4-1111-4111-9111-111111111111';
       const second = 'a1b2c3d4-2222-4222-9222-222222222222';
       query.mockResolvedValueOnce({ rows: [{ id: first }] });
@@ -340,10 +340,9 @@ describe('IdentitiesController', () => {
         ),
       ).resolves.toEqual({ success: true, data: { deletedIds: [first] } });
 
-      expect(query).toHaveBeenCalledWith(expect.stringContaining("SET status = 'inactive'"), [
+      expect(query).toHaveBeenCalledWith(expect.stringContaining('DELETE FROM identity_records'), [
         ORG,
         [first, second],
-        'user-1',
       ]);
     });
 

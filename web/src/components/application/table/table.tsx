@@ -144,7 +144,7 @@ export const TableHead: React.FC<TableHeadProps> = ({
       <div className="flex items-center gap-1.5">
         <span>{label ?? children}</span>
         {allowsSorting && id && (
-          <span className="inline-flex text-slate-400">
+          <span className="table-head-sort-icon inline-flex text-slate-400">
             {isSorted ? (
               isAsc ? (
                 <ArrowUp size={14} />

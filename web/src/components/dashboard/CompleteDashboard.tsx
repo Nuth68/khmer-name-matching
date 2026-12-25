@@ -99,7 +99,7 @@ function isSameDay(first: Date, second: Date) {
   );
 }
 
-function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: (period: AppliedPeriod) => void }) {
+function DashboardHeader({ period, onApply, language }: { period: AppliedPeriod; onApply: (period: AppliedPeriod) => void; language: "en" | "km" }) {
   const { mode: appliedMode, selection: appliedSelection } = period;
   const [periodOpen, setPeriodOpen] = useState(false);
   const [modeListOpen, setModeListOpen] = useState(false);
@@ -154,6 +154,10 @@ function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: 
         ? String(viewMonth.getFullYear())
         : new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(viewMonth);
   const selectedMode = periodModes.find((mode) => mode.id === draftMode)!;
+  const periodModeLabel = (id: PeriodMode) =>
+    language === "km"
+      ? ({ day: "ថ្ងៃ", month: "ខែ", year: "ឆ្នាំ", range: "ចន្លោះកាលបរិច្ឆេទ" } as const)[id]
+      : periodModes.find((mode) => mode.id === id)?.label ?? id;
 
   const changeView = (direction: -1 | 1) => {
     const step = draftMode === "year" ? 144 : draftMode === "month" ? 12 : 1;
@@ -222,7 +226,7 @@ function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: 
   return (
     <header className="simple-dashboard-header">
       <div>
-        <h1>Dashboard</h1>
+        <h1>{language === "km" ? "ផ្ទាំងគ្រប់គ្រង" : "Dashboard"}</h1>
       </div>
       <div className="simple-dashboard-actions">
         <div className="simple-date-picker" ref={periodRef}>
@@ -276,7 +280,7 @@ function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: 
                             >
                               <span>
                                 <ModeIcon size={15} strokeWidth={2} aria-hidden="true" />
-                                <span>{mode.label}</span>
+                                <span>{periodModeLabel(mode.id)}</span>
                               </span>
                               {draftMode === mode.id && (
                                 <Check
@@ -386,7 +390,7 @@ function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: 
 
               <div className="simple-calendar-actions">
                 <button type="button" onClick={() => setPeriodOpen(false)}>
-                  Cancel
+                  {language === "km" ? "បោះបង់" : "Cancel"}
                 </button>
                 <button
                   type="button"
@@ -401,7 +405,7 @@ function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: 
                     setPeriodOpen(false);
                   }}
                 >
-                  Apply
+                  {language === "km" ? "អនុវត្ត" : "Apply"}
                 </button>
               </div>
             </div>
@@ -412,19 +416,20 @@ function DashboardHeader({ period, onApply }: { period: AppliedPeriod; onApply: 
   );
 }
 
-function OverviewCards({ data }: { data: DashboardData | null }) {
+function OverviewCards({ data, language }: { data: DashboardData | null; language: "en" | "km" }) {
+  const km = language === "km";
   const stats = [
-    { label: "Total records", value: data?.totalRecords, tone: "blue", icon: Database },
-    { label: "Potential duplicates", value: data?.potentialDuplicates, tone: "orange", icon: Fingerprint },
+    { label: km ? "កំណត់ត្រាសរុប" : "Total records", value: data?.totalRecords, tone: "blue", icon: Database },
+    { label: km ? "ទិន្នន័យអាចស្ទួន" : "Potential duplicates", value: data?.potentialDuplicates, tone: "orange", icon: Fingerprint },
     {
-      label: "Verified identities", value: data?.verifiedIdentities, tone: "green", icon: ShieldCheck,
-      caption: data?.verifiedIdentities === null ? "Verification status unavailable" : undefined,
+      label: km ? "អត្តសញ្ញាណបានផ្ទៀងផ្ទាត់" : "Verified identities", value: data?.verifiedIdentities, tone: "green", icon: ShieldCheck,
+      caption: data?.verifiedIdentities === null ? (km ? "មិនមានស្ថានភាពផ្ទៀងផ្ទាត់" : "Verification status unavailable") : undefined,
     },
     {
-      label: "Data quality score",
+      label: km ? "ពិន្ទុគុណភាពទិន្នន័យ" : "Data quality score",
       value: data?.coreFieldCompleteness == null ? null : percentFormat.format(data.coreFieldCompleteness / 100),
       tone: "green", icon: CircleGauge,
-      caption: "Records with a reference and primary name",
+      caption: km ? "កំណត់ត្រាដែលមានលេខយោង និងឈ្មោះចម្បង" : "Records with a reference and primary name",
     },
   ];
 
@@ -482,7 +487,7 @@ function DashboardPanel({
   );
 }
 
-function MatchingActivity({ data, message }: { data: DashboardData | null; message: string | null }) {
+function MatchingActivity({ data, message, language }: { data: DashboardData | null; message: string | null; language: "en" | "km" }) {
   const activity = data?.activity ?? [];
   const hasComparisons = activity.some((bucket) => bucket.comparisons > 0);
   const formatter = new Intl.DateTimeFormat(undefined, {
@@ -496,7 +501,7 @@ function MatchingActivity({ data, message }: { data: DashboardData | null; messa
   const formatBucket = (bucket: string) => formatter.format(new Date(`${bucket}T00:00:00Z`));
 
   return (
-    <DashboardPanel title="Matching activity" subtitle="Saved comparisons · UTC" className="simple-activity-panel">
+    <DashboardPanel title={language === "km" ? "សកម្មភាពផ្គូផ្គង" : "Matching activity"} subtitle={language === "km" ? "ការប្រៀបធៀបដែលបានរក្សាទុក · UTC" : "Saved comparisons · UTC"} className="simple-activity-panel">
       {hasComparisons ? (
         <div className="simple-activity-chart">
           <ResponsiveContainer width="100%" height="100%">
@@ -551,7 +556,7 @@ function MatchingActivity({ data, message }: { data: DashboardData | null; messa
           </ResponsiveContainer>
         </div>
       ) : (
-        <p className="simple-dashboard-chart-message">{message ?? "No saved comparisons for this period."}</p>
+        <p className="simple-dashboard-chart-message">{message ?? (language === "km" ? "មិនមានការប្រៀបធៀបដែលបានរក្សាទុកសម្រាប់កាលបរិច្ឆេទនេះទេ។" : "No saved comparisons for this period.")}</p>
       )}
     </DashboardPanel>
   );
@@ -603,7 +608,7 @@ const CustomDonutTooltip = ({ active, payload }: any) => {
   return null;
 };
 
-function ScriptMatchingDistribution({ scripts, message }: { scripts: DashboardData["scripts"]; message: string | null }) {
+function ScriptMatchingDistribution({ scripts, message, language }: { scripts: DashboardData["scripts"]; message: string | null; language: "en" | "km" }) {
   const [activeCategory, setActiveCategory] = useState<string>();
   const total = scripts.reduce((sum, script) => sum + script.count, 0);
   const scriptMatchData = scriptCategories.flatMap((category) => {
@@ -613,7 +618,7 @@ function ScriptMatchingDistribution({ scripts, message }: { scripts: DashboardDa
   const activeScript = scriptMatchData.find((script) => script.id === activeCategory);
 
   return (
-    <DashboardPanel title="Script distribution" className="simple-script-panel">
+    <DashboardPanel title={language === "km" ? "ការបែងចែកអក្សរ" : "Script distribution"} className="simple-script-panel">
       {scriptMatchData.length > 0 ? (
         <div className="simple-donut-wrapper">
           <ResponsiveContainer width="100%" height={210}>
@@ -682,13 +687,13 @@ function ScriptMatchingDistribution({ scripts, message }: { scripts: DashboardDa
           </div>
         </div>
       ) : (
-        <p className="simple-dashboard-chart-message">{message ?? "No saved comparisons for this period."}</p>
+        <p className="simple-dashboard-chart-message">{message ?? (language === "km" ? "មិនមានការប្រៀបធៀបដែលបានរក្សាទុកសម្រាប់កាលបរិច្ឆេទនេះទេ។" : "No saved comparisons for this period.")}</p>
       )}
     </DashboardPanel>
   );
 }
 
-export default function CompleteDashboard() {
+export default function CompleteDashboard({ language = "en" }: { language?: "en" | "km" }) {
   const { accessToken, user } = useAuth();
   const canLoadDashboard = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
   const [period, setPeriod] = useState<AppliedPeriod>(() => ({ mode: "range", selection: createInitialSelection() }));
@@ -729,11 +734,11 @@ export default function CompleteDashboard() {
 
   return (
     <div className="simple-dashboard">
-      <DashboardHeader period={period} onApply={setPeriod} />
-      <OverviewCards data={data} />
+      <DashboardHeader period={period} onApply={setPeriod} language={language} />
+      <OverviewCards data={data} language={language} />
       <div className="simple-dashboard-insights">
-        <MatchingActivity data={data} message={message} />
-        <ScriptMatchingDistribution scripts={data?.scripts ?? []} message={message} />
+        <MatchingActivity data={data} message={message} language={language} />
+        <ScriptMatchingDistribution scripts={data?.scripts ?? []} message={message} language={language} />
       </div>
     </div>
   );

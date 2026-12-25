@@ -111,23 +111,6 @@ export default function AppBreadcrumb({
 
         <nav className="breadcrumb-nav" aria-label="Breadcrumb">
           <ol className="breadcrumb-list">
-            {isNameComparison && (
-              <>
-                <li className="breadcrumb-item">
-                  <button
-                    className="breadcrumb-link"
-                    onClick={() => onNavigate("Dashboard")}
-                    title={language === "km" ? "ផ្ទាំងគ្រប់គ្រង" : "Dashboard"}
-                  >
-                    <LayoutDashboard size={16} />
-                    <span>{language === "km" ? "ផ្ទាំងគ្រប់គ្រង" : "Dashboard"}</span>
-                  </button>
-                </li>
-                <li className="breadcrumb-separator" aria-hidden="true">
-                  <ChevronRight size={14} />
-                </li>
-              </>
-            )}
             {group && (
               <>
                 <li className="breadcrumb-item">
