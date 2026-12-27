@@ -40,15 +40,19 @@ export interface NlpRomanizeResult {
 }
 
 export interface NlpDuplicateCandidate {
-  candidateName: string;
-  comparison: NlpCompareResult;
+  candidate: string;
+  spelling: number | null;
+  variant: number | null;
+  phonetic: number | null;
+  score: number | null;
+  matchedBy: 'spelling' | 'variant' | 'similarity';
+  decision: 'no_match' | 'review' | 'likely_match' | 'unavailable';
 }
 
 export interface NlpDuplicateCheckResult {
   name: string;
   results: NlpDuplicateCandidate[];
-  decision: string;
-  note: string;
+  bestMatch: string | null;
 }
 
 const NLP_METHODS: ReadonlySet<string> = new Set([
@@ -67,6 +71,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isNullableInteger(value: unknown, minimum: number): boolean {
   return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= minimum);
+}
+
+function isNullableScore(value: unknown): boolean {
+  return (
+    value === null ||
+    (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100)
+  );
 }
 
 function isNullableString(value: unknown): boolean {
@@ -110,11 +121,20 @@ function isDuplicateCheckResult(value: unknown): value is NlpDuplicateCheckResul
     value.results.every(
       (item) =>
         isRecord(item) &&
-        typeof item.candidateName === 'string' &&
-        isCompareResult(item.comparison),
+        typeof item.candidate === 'string' &&
+        isNullableScore(item.spelling) &&
+        isNullableScore(item.variant) &&
+        isNullableScore(item.phonetic) &&
+        isNullableScore(item.score) &&
+        (item.matchedBy === 'spelling' ||
+          item.matchedBy === 'variant' ||
+          item.matchedBy === 'similarity') &&
+        (item.decision === 'no_match' ||
+          item.decision === 'review' ||
+          item.decision === 'likely_match' ||
+          item.decision === 'unavailable'),
     ) &&
-    typeof value.decision === 'string' &&
-    typeof value.note === 'string'
+    (value.bestMatch === null || typeof value.bestMatch === 'string')
   );
 }
 

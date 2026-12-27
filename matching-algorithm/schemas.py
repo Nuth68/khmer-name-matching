@@ -134,8 +134,21 @@ class CompareResponse(BaseModel):
 class DuplicateCandidateResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    candidateName: str
-    comparison: CompareResponse
+    candidate: str
+    spelling: int | None = Field(
+        ..., ge=0, le=100, description="Spelling similarity score, or null if unavailable."
+    )
+    variant: int | None = Field(
+        ..., ge=0, le=100, description="Best known variant similarity score, or null if unavailable."
+    )
+    phonetic: int | None = Field(
+        ..., ge=0, le=100, description="Phonetic similarity score, or null if unavailable."
+    )
+    score: int | None = Field(
+        ..., ge=0, le=100, description="Hybrid comparison score, or null if comparison is unavailable."
+    )
+    matchedBy: Literal["spelling", "variant", "similarity"]
+    decision: MatchDecision
 
 
 class DuplicateCheckResponse(BaseModel):
@@ -143,11 +156,9 @@ class DuplicateCheckResponse(BaseModel):
 
     name: str
     results: list[DuplicateCandidateResult]
-    decision: Literal["no_match", "review", "likely_match", "not-performed"] = Field(
-        ...,
-        description="Highest duplicate band across candidates under v1-50-80 (<50 no_match, 50-79 review, >=80 likely_match).",
+    bestMatch: str | None = Field(
+        ..., description="Highest-ranked candidate, or null when no score is available."
     )
-    note: str = Field(..., description="Similarity evidence is for review only.")
 
 
 class HealthResponse(BaseModel):

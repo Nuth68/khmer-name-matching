@@ -66,7 +66,7 @@ paths:
               $ref: '#/components/schemas/DuplicateCheckRequest'
       responses:
         '200':
-          description: Per-candidate comparison evidence without a duplicate decision
+          description: Ranked per-candidate component scores, decisions, and best match
           content:
             application/json:
               schema:
@@ -263,57 +263,50 @@ components:
       type: object
       additionalProperties: false
       properties:
-        candidateName:
+        candidate:
           type: string
-        comparison:
-          $ref: '#/components/schemas/CompareEvidence'
-      required:
-      - candidateName
-      - comparison
-    CompareEvidence:
-      type: object
-      additionalProperties: false
-      properties:
+        spelling:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        variant:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        phonetic:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
         score:
           type: integer
           minimum: 0
           maximum: 100
           nullable: true
-        explanation:
-          type: string
-        distance:
-          type: integer
-          minimum: 0
-          nullable: true
-        maxLength:
-          type: integer
-          minimum: 0
-          nullable: true
-        method:
+          description: Rounded arithmetic mean of available component scores
+        matchedBy:
           type: string
           enum:
-          - levenshtein
-          - dictionary-assisted
-          - hybrid-xgboost
+          - spelling
+          - variant
+          - similarity
+        decision:
+          type: string
+          enum:
+          - no_match
+          - review
+          - likely_match
           - unavailable
-        matchedVariant:
-          type: string
-          nullable: true
-        variantType:
-          type: string
-          nullable: true
-        dictionaryEntry:
-          type: string
-          nullable: true
       required:
+      - candidate
+      - spelling
+      - variant
+      - phonetic
       - score
-      - explanation
-      - distance
-      - maxLength
-      - method
-      - matchedVariant
-      - variantType
-      - dictionaryEntry
+      - matchedBy
+      - decision
     DuplicateCheckResult:
       type: object
       additionalProperties: false
@@ -324,78 +317,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DuplicateCandidateResult'
-        decision:
+        bestMatch:
           type: string
-          enum:
-          - not-performed
-        note:
-          type: string
+          nullable: true
       required:
       - name
       - results
-      - decision
-      - note
-    ScanFields:
-      description: Missing or unreadable values are null. Preserve leading zeros in document numbers. Never infer a missing name from another script.
-      type: object
-      additionalProperties: false
-      required: [khmerName, latinName, dateOfBirth, gender, documentNumber, address, nationality]
-      properties:
-        khmerName: {type: string, nullable: true, minLength: 1, maxLength: 150}
-        latinName: {type: string, nullable: true, minLength: 1, maxLength: 150}
-        dateOfBirth: {type: string, format: date, nullable: true}
-        gender: {type: string, nullable: true, enum: [male, female, other, unknown, null]}
-        documentNumber: {type: string, nullable: true, minLength: 1}
-        address: {type: string, nullable: true, minLength: 1}
-        nationality: {type: string, nullable: true, minLength: 1}
-      example:
-        khmerName: null
-        latinName: Dara Example
-        dateOfBirth: null
-        gender: null
-        documentNumber: null
-        address: null
-        nationality: null
-    ScanConfidence:
-      description: Sparse per-field OCR confidence (0–1). Omit unavailable scores and scores for corrected or manually entered values.
-      type: object
-      additionalProperties: false
-      properties:
-        khmerName: {type: number, minimum: 0, maximum: 1}
-        latinName: {type: number, minimum: 0, maximum: 1}
-        dateOfBirth: {type: number, minimum: 0, maximum: 1}
-        gender: {type: number, minimum: 0, maximum: 1}
-        documentNumber: {type: number, minimum: 0, maximum: 1}
-        address: {type: number, minimum: 0, maximum: 1}
-        nationality: {type: number, minimum: 0, maximum: 1}
-    OcrPage:
-      type: object
-      additionalProperties: false
-      required: [page, status, entries, issues]
-      properties:
-        page: {type: integer, minimum: 1}
-        status: {type: string, enum: [complete, partial, failed]}
-        entries:
-          type: array
-          minItems: 0
-          items:
-            type: object
-            additionalProperties: false
-            required: [fields, ocrConfidence]
-            properties:
-              fields: {$ref: '#/components/schemas/ScanFields'}
-              ocrConfidence: {$ref: '#/components/schemas/ScanConfidence'}
-        issues:
-          type: array
-          minItems: 0
-          items: {type: string, enum: [unreadable, unsupported_content, processing_failed]}
-    OcrResult:
-      type: object
-      additionalProperties: false
-      required: [status, pages]
-      properties:
-        status: {type: string, enum: [complete, partial, failed]}
-        pages:
-          type: array
-          minItems: 1
-          items: {$ref: '#/components/schemas/OcrPage'}
+      - bestMatch

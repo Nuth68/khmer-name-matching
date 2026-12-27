@@ -110,9 +110,18 @@ describe('NlpService', () => {
   it('checks a bounded batch of duplicate candidates', async () => {
     const upstream = {
       name: 'សុខ ដារ៉ា',
-      results: [{ candidateName: 'Sok Dara', comparison: RAW_RESULT }],
-      decision: 'likely_match',
-      note: 'Similarity evidence is for review only.',
+      results: [
+        {
+          candidate: 'Sok Dara',
+          spelling: 100,
+          variant: 89,
+          phonetic: 100,
+          score: 96,
+          matchedBy: 'spelling',
+          decision: 'likely_match',
+        },
+      ],
+      bestMatch: 'Sok Dara',
     };
     fetchMock.mockResolvedValue(jsonResponse(upstream));
 
@@ -132,9 +141,8 @@ describe('NlpService', () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
         name: 'A',
-        results: [{ candidateName: 'B', comparison: { score: 'high' } }],
-        decision: 'review',
-        note: '',
+        results: [{ candidate: 'B', spelling: 'high' }],
+        bestMatch: 'B',
       }),
     );
 

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   HttpCode,
   Post,
@@ -47,11 +48,16 @@ export class ImportController {
       required: ['file'],
       properties: {
         file: { type: 'string', format: 'binary' },
+        mergePlan: {
+          type: 'string',
+          description: 'Optional duplicate-review decisions to apply transactionally with the import.',
+        },
       },
     },
   })
   async importCsv(
     @UploadedFile() file: UploadedCsvFile | undefined,
+    @Body('mergePlan') mergePlanJson: string | undefined,
     @Req() req: AuthenticatedRequest,
   ) {
     if (!file) {
@@ -61,6 +67,15 @@ export class ImportController {
       });
     }
 
+    let mergePlan: unknown;
+    if (mergePlanJson !== undefined) {
+      try {
+        mergePlan = JSON.parse(mergePlanJson) as unknown;
+      } catch {
+        throw new BadRequestException('Import merge plan must be valid JSON.');
+      }
+    }
+
     const summary = await this.importService.importCsv(
       file.buffer,
       {
@@ -68,6 +83,7 @@ export class ImportController {
         organizationId: req.user.organizationId,
       },
       file.originalname,
+      mergePlan,
     );
 
     return {

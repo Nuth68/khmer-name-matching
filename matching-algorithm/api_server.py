@@ -6,8 +6,13 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from khmer_nlp import detect_script, romanize_khmer
-from name_similarity import KHMER_VARIANTS, compare_names, normalize_name
+from khmer_nlp import detect_script, phonetic_key, romanize_khmer, to_latin_representation
+from name_similarity import (
+    KHMER_VARIANTS,
+    compare_names,
+    levenshtein_distance,
+    normalize_name,
+)
 from schemas import (
     LIKELY_MATCH_THRESHOLD,
     MAX_DUPLICATE_CANDIDATES,
@@ -16,6 +21,7 @@ from schemas import (
     THRESHOLD_VERSION,
     CompareRequest,
     CompareResponse,
+    DuplicateCandidateResult,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
     ErrorResponse,
@@ -236,6 +242,81 @@ def _comparison_response(first_name: str, second_name: str) -> CompareResponse:
     )
 
 
+def _similarity_score(left: str, right: str) -> int | None:
+    if not left or not right:
+        return None
+    compared_length = max(len(left), len(right))
+    distance = levenshtein_distance(left, right)
+    return int(((compared_length - distance) / compared_length) * 100 + 0.5)
+
+
+def _duplicate_candidate_result(name: str, candidate: str) -> DuplicateCandidateResult:
+    comparison = compare_names(name, candidate)
+    source_latin = to_latin_representation(name)
+    candidate_latin = to_latin_representation(candidate)
+
+    entry = next(
+        (
+            value
+            for key, value in KHMER_VARIANTS.items()
+            if normalize_name(key) == normalize_name(name)
+        ),
+        None,
+    )
+    if entry is not None:
+        reference = next(
+            (variant for variant in entry.variants if variant.kind == "mock-reference"),
+            entry.variants[0],
+        )
+        source_latin = normalize_name(reference.latin)
+
+    spelling = _similarity_score(
+        normalize_name(source_latin), normalize_name(candidate_latin)
+    )
+    variant_scores = (
+        [
+            score
+            for variant in entry.variants
+            if variant.kind != "mock-reference"
+            if (
+                score := _similarity_score(
+                    normalize_name(variant.latin), normalize_name(candidate_latin)
+                )
+            )
+            is not None
+        ]
+        if entry is not None
+        else []
+    )
+    variant_score = max(variant_scores) if variant_scores else None
+    phonetic = _similarity_score(
+        phonetic_key(source_latin), phonetic_key(candidate_latin)
+    )
+
+    available_scores = [
+        score
+        for score in (spelling, variant_score, phonetic)
+        if score is not None
+    ]
+    score = comparison.score if available_scores else None
+    matched_by = (
+        "spelling"
+        if comparison.method == "dictionary-assisted Levenshtein" and spelling == 100
+        else "variant"
+        if comparison.method == "dictionary-assisted Levenshtein" and variant_score == 100
+        else "similarity"
+    )
+    return DuplicateCandidateResult(
+        candidate=candidate,
+        spelling=spelling,
+        variant=variant_score,
+        phonetic=phonetic,
+        score=score,
+        matchedBy=matched_by,
+        decision=_classify_score(score),
+    )
+
+
 COMPARE_RESPONSES = {
     413: {"model": ErrorResponse, "description": "Request body is too large."},
     422: {"model": ErrorResponse, "description": "Invalid request body or fields."},
@@ -277,8 +358,9 @@ async def compare(payload: CompareRequest, request: Request) -> CompareResponse:
     tags=["names"],
     summary="Compare a name against candidate names",
     description=(
-        "Returns comparison evidence for each candidate in input order. It does not "
-        "classify candidates as duplicates because no duplicate threshold is configured."
+        "Uses the hybrid compare engine for each candidate while retaining component "
+        "spelling, variant, and phonetic evidence, a per-candidate decision, and the "
+        "highest-ranked candidate. Scores are review evidence."
     ),
 )
 async def check_duplicates(
@@ -291,31 +373,22 @@ async def check_duplicates(
         raise HTTPException(status_code=413, detail="Request body is too large")
 
     results = [
-        {
-            "candidateName": candidate_name,
-            "comparison": _comparison_response(payload.name, candidate_name),
-        }
-        for candidate_name in payload.candidates
+        _duplicate_candidate_result(payload.name, candidate)
+        for candidate in payload.candidates
     ]
-    decisions = {item["comparison"].decision for item in results}
-    if "likely_match" in decisions:
-        overall_decision = "likely_match"
-    elif "review" in decisions:
-        overall_decision = "review"
-    elif "no_match" in decisions:
-        overall_decision = "no_match"
-    else:
-        overall_decision = "not-performed"
+    results.sort(
+        key=lambda item: (
+            item.score is not None,
+            item.score if item.score is not None else -1,
+        ),
+        reverse=True,
+    )
+    best_match = results[0].candidate if results and results[0].score is not None else None
 
     return DuplicateCheckResponse(
         name=payload.name,
         results=results,
-        decision=overall_decision,
-        note=(
-            f"Threshold policy {THRESHOLD_VERSION}: <{REVIEW_THRESHOLD} no_match, "
-            f"{REVIEW_THRESHOLD}-{LIKELY_MATCH_THRESHOLD - 1} review, "
-            f">={LIKELY_MATCH_THRESHOLD} likely_match. Scores are review evidence only."
-        ),
+        bestMatch=best_match,
     )
 
 

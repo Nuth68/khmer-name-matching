@@ -1,7 +1,7 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Pool } from 'pg';
 import type { AuthenticatedRequest } from '../auth/jwt-auth.guard.js';
-import { NlpService, type NlpCompareResult } from '../nlp/nlp.service.js';
+import { NlpService } from '../nlp/nlp.service.js';
 import { IdentitySearchService } from './identity-search.service.js';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -41,28 +41,26 @@ function nameRow(
   };
 }
 
-function comparison(score: number | null, method = 'hybrid-xgboost'): NlpCompareResult {
-  return {
-    score,
-    explanation: 'Fictional comparison evidence.',
-    distance: null,
-    maxLength: null,
-    method: method as NlpCompareResult['method'],
-    matchedVariant: null,
-    variantType: null,
-    dictionaryEntry: null,
-  };
-}
-
 function nlpResult(name: string, candidates: Array<[string, number | null]>) {
   return {
     name,
-    results: candidates.map(([candidateName, score]) => ({
-      candidateName,
-      comparison: comparison(score),
+    results: candidates.map(([candidate, score]) => ({
+      candidate,
+      spelling: score,
+      variant: null,
+      phonetic: null,
+      score,
+      matchedBy: 'similarity' as const,
+      decision:
+        score === null
+          ? ('unavailable' as const)
+          : score < 50
+            ? ('no_match' as const)
+            : score < 80
+              ? ('review' as const)
+              : ('likely_match' as const),
     })),
-    decision: 'review',
-    note: 'Similarity evidence is for review only.',
+    bestMatch: candidates.find(([, score]) => score !== null)?.[0] ?? null,
   };
 }
 

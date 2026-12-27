@@ -1,3 +1,5 @@
+import type { ImportMergePlan } from "./importDuplicateCheck";
+
 export type CsvImportRowError = {
   row: number;
   externalRef?: string;
@@ -9,6 +11,7 @@ export type CsvImportSummary = {
   totalRows: number;
   acceptedCount: number;
   rejectedCount: number;
+  mergedCount: number;
   rejectedRows: CsvImportRowError[];
 };
 
@@ -85,9 +88,10 @@ export function uploadIdentityCsv(
     onUploadComplete?: () => void;
     signal?: AbortSignal;
     accessToken?: string;
+    mergePlan?: ImportMergePlan;
   } = {},
 ): Promise<CsvImportSummary> {
-  const { onProgress, onUploadComplete, signal, accessToken } = options;
+  const { onProgress, onUploadComplete, signal, accessToken, mergePlan } = options;
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -158,6 +162,7 @@ export function uploadIdentityCsv(
 
     const formData = new FormData();
     formData.append("file", file);
+    if (mergePlan) formData.append("mergePlan", JSON.stringify(mergePlan));
     xhr.send(formData);
   });
 }

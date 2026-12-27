@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Database,
+  FileSearch,
   FileSpreadsheet,
   Lock,
   Plus,
@@ -14,6 +15,7 @@ import {
   UploadCloud,
   Users,
 } from "lucide-react";
+import type { DuplicateCase } from "../../pages/matching/DuplicateDetectionPage";
 import {
   MAX_CSV_BYTES,
   downloadCsvTemplate,
@@ -26,6 +28,17 @@ import {
   uploadIdentityCsv,
   type CsvImportSummary,
 } from "../../utils/identityImportApi";
+import {
+  createImportMergePlan,
+  findImportDuplicateCases,
+  type DuplicateDecisions,
+  type DuplicateFieldChoices,
+  type ImportFieldChoices,
+  type ImportDuplicateCase,
+  type ImportDuplicateRecord,
+  type ImportMergePlan,
+} from "../../utils/importDuplicateCheck";
+import { fetchAllIdentityRecords } from "../../utils/identityWorkspaceApi";
 
 export type ImportUserRole = "SUPERADMIN" | "ADMIN" | "REVIEWER" | "VIEWER";
 
@@ -34,6 +47,17 @@ type Props = {
   userRole?: ImportUserRole;
   accessToken?: string;
   onRecordsImported?: (totalRecordsInDb: number | null) => void;
+  onOpenDuplicateReview?: (
+    cases: DuplicateCase[],
+    caseId: string,
+    onDecision: (
+      caseId: string,
+      samePerson: boolean,
+      choices?: ImportFieldChoices,
+    ) => string | void,
+  ) => void;
+  onDuplicateReviewCaseChange?: (caseId: string | null) => void;
+  onDuplicateReviewComplete?: () => void;
   language?: "en" | "km";
 };
 
@@ -44,9 +68,51 @@ type SelectedCsvFile = {
   sizeLabel: string;
   totalRows: number;
   headers: string[];
+  rows: CsvPreviewRow[];
   previewRows: CsvPreviewRow[];
   warnings: string[];
 };
+
+type ExistingIdentityRow = {
+  id: string;
+  external_ref: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  khmer_name: string | null;
+  latin_name: string | null;
+};
+
+function toDuplicateDetectionCase(candidate: ImportDuplicateCase): DuplicateCase {
+  const recordLabel = (record: ImportDuplicateRecord) =>
+    record.kind === "import"
+      ? `CSV row #${record.rowNumber}`
+      : record.externalRef || record.id;
+  return {
+    id: candidate.id,
+    aKhmer: candidate.a.khmerName || candidate.a.latinName || "—",
+    aLatin: candidate.a.khmerName ? candidate.a.latinName || "—" : "—",
+    bKhmer: candidate.b.khmerName || candidate.b.latinName || "—",
+    bLatin: candidate.b.khmerName ? candidate.b.latinName || "—" : "—",
+    dobA: candidate.a.dateOfBirth || "—",
+    dobB: candidate.b.dateOfBirth || "—",
+    genderA: candidate.a.gender || "—",
+    genderB: candidate.b.gender || "—",
+    phoneA: "—",
+    phoneB: "—",
+    provinceA: "—",
+    provinceB: "—",
+    docIdA: recordLabel(candidate.a),
+    docIdB: recordLabel(candidate.b),
+    docType: "Import",
+    signals: `${candidate.decision === "likely_match" ? "Likely match" : "Needs review"} · name similarity`,
+    score: candidate.score,
+    nameScoreA: candidate.nameScoreA,
+    nameScoreB: candidate.nameScoreB,
+    status: "Pending",
+    source: candidate.a.kind === "import" ? `CSV row #${candidate.a.rowNumber}` : "CSV import",
+    createdAt: candidate.b.kind === "existing" ? "Saved record" : `CSV row #${candidate.b.rowNumber}`,
+  };
+}
 
 const TARGET_FIELD_LABELS: Record<string, string> = {
   external_ref: "External Reference (Unique ID)",
@@ -141,13 +207,24 @@ export default function ImportExportPage({
   userRole = "ADMIN",
   accessToken,
   onRecordsImported,
+  onOpenDuplicateReview,
+  onDuplicateReviewCaseChange,
+  onDuplicateReviewComplete,
   language = "en",
 }: Props) {
   const km = language === "km";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const importReviewDecisionRef = useRef<
+    (caseId: string, samePerson: boolean, choices?: ImportFieldChoices) => string | void
+  >(() => undefined);
+  const forwardImportReviewDecision = (
+    caseId: string,
+    samePerson: boolean,
+    choices?: ImportFieldChoices,
+  ) => importReviewDecisionRef.current(caseId, samePerson, choices);
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedFile, setSelectedFile] = useState<SelectedCsvFile | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
@@ -156,6 +233,14 @@ export default function ImportExportPage({
   const [isProcessingImport, setIsProcessingImport] = useState(false);
   const [importSummary, setImportSummary] = useState<CsvImportSummary | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [duplicateCases, setDuplicateCases] = useState<ImportDuplicateCase[]>([]);
+  const [duplicateDetectionCases, setDuplicateDetectionCases] = useState<DuplicateCase[]>([]);
+  const [duplicateDecisions, setDuplicateDecisions] = useState<DuplicateDecisions>({});
+  const [duplicateFieldChoices, setDuplicateFieldChoices] = useState<DuplicateFieldChoices>({});
+  const [existingExternalRefs, setExistingExternalRefs] = useState<Set<string>>(new Set());
+  const [duplicateCheckError, setDuplicateCheckError] = useState<string | null>(null);
+  const [isCheckingDuplicates, setIsCheckingDuplicates] = useState(false);
+  const [readyMergePlan, setReadyMergePlan] = useState<ImportMergePlan | null>(null);
 
   const isAuthorized = userRole === "SUPERADMIN" || userRole === "ADMIN";
 
@@ -174,6 +259,14 @@ export default function ImportExportPage({
     setUploadProgress(0);
     setIsProcessingImport(false);
     setImportSummary(null);
+    setDuplicateCases([]);
+    setDuplicateDetectionCases([]);
+    setDuplicateDecisions({});
+    setDuplicateFieldChoices({});
+    setExistingExternalRefs(new Set());
+    setDuplicateCheckError(null);
+    setIsCheckingDuplicates(false);
+    setReadyMergePlan(null);
     setStep(1);
   };
 
@@ -188,6 +281,13 @@ export default function ImportExportPage({
     setClientError(null);
     setApiError(null);
     setImportSummary(null);
+    setDuplicateCases([]);
+    setDuplicateDetectionCases([]);
+    setDuplicateDecisions({});
+    setDuplicateFieldChoices({});
+    setExistingExternalRefs(new Set());
+    setDuplicateCheckError(null);
+    setReadyMergePlan(null);
 
     const validation = await validateCsvFileClient(file);
     if (!validation.ok) {
@@ -203,16 +303,89 @@ export default function ImportExportPage({
       sizeLabel: formatBytes(file.size),
       totalRows: validation.totalRows,
       headers: validation.headers,
+      rows: validation.rows,
       previewRows: validation.previewRows,
       warnings: validation.warnings,
     });
     setToastMessage(null);
   };
 
-  const handleExecuteImport = async () => {
+  const handleRunDuplicateCheck = async () => {
+    if (!selectedFile || !isAuthorized) return;
+    setStep(3);
+    setIsCheckingDuplicates(true);
+    setDuplicateCheckError(null);
+    setDuplicateCases([]);
+    setDuplicateDetectionCases([]);
+    setDuplicateDecisions({});
+    setDuplicateFieldChoices({});
+    setReadyMergePlan(null);
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    try {
+      if (!accessToken) throw new Error("Sign in again before checking for duplicates.");
+
+      const existingRows = await fetchAllIdentityRecords<ExistingIdentityRow>(
+        accessToken,
+        controller.signal,
+      );
+      const importedRecords: ImportDuplicateRecord[] = selectedFile.rows.map((row) => ({
+        id: `ROW-${row.rowNumber}`,
+        kind: "import",
+        rowNumber: row.rowNumber,
+        externalRef: row.canonicalValues.external_ref ?? "",
+        khmerName: row.canonicalValues.khmer_name ?? "",
+        latinName: row.canonicalValues.latin_name ?? "",
+        dateOfBirth: row.canonicalValues.date_of_birth ?? "",
+        gender: row.canonicalValues.gender ?? "",
+      }));
+      const savedRecords: ImportDuplicateRecord[] = existingRows.map((row) => ({
+        id: `DB-${row.id}`,
+        kind: "existing",
+        externalRef: row.external_ref ?? "",
+        khmerName: row.khmer_name ?? "",
+        latinName: row.latin_name ?? "",
+        dateOfBirth: row.date_of_birth?.slice(0, 10) ?? "",
+        gender: row.gender ?? "",
+      }));
+      setExistingExternalRefs(
+        new Set(savedRecords.map((record) => record.externalRef).filter(Boolean)),
+      );
+      const cases = await findImportDuplicateCases(
+        importedRecords,
+        savedRecords,
+        controller.signal,
+      );
+      if (!controller.signal.aborted) {
+        setDuplicateCases(cases);
+        const detectionCases = cases.map(toDuplicateDetectionCase);
+        setDuplicateDetectionCases(detectionCases);
+        if (detectionCases.length > 0) {
+          onOpenDuplicateReview?.(
+            detectionCases,
+            detectionCases[0].id,
+            forwardImportReviewDecision,
+          );
+        }
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setDuplicateCheckError(
+          error instanceof Error ? error.message : "Could not check imported rows for duplicates.",
+        );
+      }
+    } finally {
+      if (abortControllerRef.current === controller) abortControllerRef.current = null;
+      if (!controller.signal.aborted) setIsCheckingDuplicates(false);
+    }
+  };
+
+  const handleExecuteImport = async (mergePlan: ImportMergePlan) => {
     if (!selectedFile || !isAuthorized) return;
 
-    setStep(3);
+    setReadyMergePlan(mergePlan);
+    setStep(4);
     setIsUploading(true);
     setUploadProgress(0);
     setIsProcessingImport(false);
@@ -227,12 +400,13 @@ export default function ImportExportPage({
         onUploadComplete: () => setIsProcessingImport(true),
         signal: controller.signal,
         accessToken,
+        mergePlan,
       });
       setImportSummary(summary);
       setIsUploading(false);
-      setStep(4);
+      setStep(5);
       showToast(
-        `Import finished: ${summary.acceptedCount} accepted, ${summary.rejectedCount} rejected.`,
+        `Import finished: ${summary.acceptedCount} accepted, ${summary.mergedCount} merged, ${summary.rejectedCount} rejected.`,
       );
       const updatedTotal = await refreshIdentityRecords(accessToken);
       onRecordsImported?.(updatedTotal);
@@ -254,7 +428,91 @@ export default function ImportExportPage({
     setIsUploading(false);
     setUploadProgress(0);
     setIsProcessingImport(false);
-    setStep(2);
+    setStep(3);
+  };
+
+  const pendingDuplicateCount = duplicateCases.filter(
+    (duplicateCase) => !duplicateDecisions[duplicateCase.id],
+  ).length;
+
+  const openImportedDuplicateReview = (caseId: string) => {
+    onOpenDuplicateReview?.(duplicateDetectionCases, caseId, forwardImportReviewDecision);
+  };
+
+  const resumeImportedDuplicateReview = () => {
+    const nextCase = duplicateCases.find(
+      (duplicateCase) => !duplicateDecisions[duplicateCase.id],
+    );
+    if (!nextCase) return;
+    const detectionCase = duplicateDetectionCases.find(({ id }) => id === nextCase.id);
+    if (detectionCase) openImportedDuplicateReview(detectionCase.id);
+  };
+
+  const handleImportReviewDecision = (
+    caseId: string,
+    samePerson: boolean,
+    choices?: ImportFieldChoices,
+  ): string | void => {
+    const nextDecisions: DuplicateDecisions = {
+      ...duplicateDecisions,
+      [caseId]: samePerson ? "same" : "different",
+    };
+    const nextFieldChoices: DuplicateFieldChoices = { ...duplicateFieldChoices };
+    if (samePerson && choices) {
+      nextFieldChoices[caseId] = choices;
+    } else {
+      delete nextFieldChoices[caseId];
+    }
+    setDuplicateDecisions(nextDecisions);
+    setDuplicateFieldChoices(nextFieldChoices);
+    const nextCase = duplicateCases.find(
+      (duplicateCase) => !nextDecisions[duplicateCase.id],
+    );
+    if (nextCase) {
+      onDuplicateReviewCaseChange?.(nextCase.id);
+    } else {
+      try {
+        createImportMergePlan(
+          duplicateCases,
+          nextDecisions,
+          nextFieldChoices,
+          existingExternalRefs,
+        );
+        onDuplicateReviewComplete?.();
+      } catch (error) {
+        const caseToRevise =
+          duplicateCases.find((duplicateCase) => nextDecisions[duplicateCase.id] === "same") ??
+          duplicateCases[0];
+        onDuplicateReviewCaseChange?.(caseToRevise?.id ?? null);
+        return error instanceof Error ? error.message : "Review decisions conflict; revise a pair.";
+      }
+    }
+  };
+  importReviewDecisionRef.current = handleImportReviewDecision;
+
+  const handleConfirmImport = () => {
+    try {
+      void handleExecuteImport(
+        createImportMergePlan(
+          duplicateCases,
+          duplicateDecisions,
+          duplicateFieldChoices,
+          existingExternalRefs,
+        ),
+      );
+    } catch (error) {
+      const caseToRevise = duplicateCases.find(
+        (duplicateCase) => duplicateDecisions[duplicateCase.id] === "same",
+      );
+      if (caseToRevise) {
+        openImportedDuplicateReview(caseToRevise.id);
+        showToast(error instanceof Error ? error.message : "Review decisions conflict; revise a pair.");
+      } else {
+        setDuplicateCheckError(
+          error instanceof Error ? error.message : "Could not prepare the reviewed import.",
+        );
+      }
+    }
   };
 
   return (
@@ -283,8 +541,9 @@ export default function ImportExportPage({
             {[
               { num: 1, label: "Select CSV", icon: UploadCloud },
               { num: 2, label: "Preview Schema", icon: FileSpreadsheet },
-              { num: 3, label: "Upload & Import", icon: ShieldCheck },
-              { num: 4, label: "Import Results", icon: Database },
+              { num: 3, label: "Review Duplicates", icon: Users },
+              { num: 4, label: "Upload & Import", icon: ShieldCheck },
+              { num: 5, label: "Import Results", icon: Database },
             ].map((st) => {
               const isDone = step > st.num;
               const isCurrent = step === st.num;
@@ -293,9 +552,9 @@ export default function ImportExportPage({
                   key={st.num}
                   className={`step-item ${isCurrent ? "current" : ""} ${isDone ? "done" : ""}`}
                   onClick={() => {
-                    if (isUploading) return;
-                    if (st.num < step && step !== 4) {
-                      setStep(st.num as 1 | 2 | 3 | 4);
+                    if (isUploading || isCheckingDuplicates) return;
+                    if (st.num < step && step !== 5) {
+                      setStep(st.num as 1 | 2 | 3 | 4 | 5);
                     } else if (st.num === 2 && selectedFile && step === 1) {
                       setStep(2);
                     }
@@ -481,8 +740,77 @@ export default function ImportExportPage({
             </div>
           )}
 
-          {/* Step 3: Real API Upload & Error Handling */}
+          {/* Step 3: Duplicate detection and review */}
           {step === 3 && (
+              <div className="step-content">
+                {isCheckingDuplicates ? (
+                  <div className="step-head-banner" role="status" aria-live="polite">
+                    <div>
+                      <h3>Checking for possible duplicates…</h3>
+                      <p>
+                        Comparing all {selectedFile?.totalRows ?? 0} imported rows with each other
+                        and saved student records.
+                      </p>
+                    </div>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        abortControllerRef.current?.abort();
+                        abortControllerRef.current = null;
+                        setIsCheckingDuplicates(false);
+                        setStep(2);
+                      }}
+                      type="button"
+                    >
+                      Cancel check
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="step-head-banner">
+                      <div>
+                        <h3>
+                          {duplicateCheckError ? "Duplicate check incomplete" : "Duplicate check results"}
+                        </h3>
+                        <p>
+                          {duplicateCheckError
+                            ? "The file has not been checked yet. Resolve the error or retry before importing."
+                            : <>
+                                Checked <b>{selectedFile?.totalRows ?? 0} imported rows</b>.{" "}
+                                {duplicateCases.length === 0
+                                  ? "No possible duplicate pairs were found."
+                                  : `${duplicateCases.length} possible duplicate pair(s) were found.`}
+                              </>}
+                        </p>
+                      </div>
+                      {!duplicateCheckError && (
+                        <span className="status-badge-green">
+                          <Check size={14} /> {pendingDuplicateCount} decision(s) left
+                        </span>
+                      )}
+                    </div>
+
+                    <p>
+                      Only high-potential pairs scoring 80% or higher are opened automatically in
+                      Duplicate Detection. Confirmed matches keep saved or earlier-row values and
+                      fill only blanks.
+                      Saved records keep their external reference; alternate references are not
+                      stored as aliases.
+                    </p>
+
+                    {duplicateCheckError && (
+                      <div className="upload-input-error" role="alert" style={{ marginTop: "1rem" }}>
+                        <AlertCircle size={18} />
+                        <span>{duplicateCheckError}</span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+          )}
+
+          {/* Step 4: Real API Upload & Error Handling */}
+          {step === 4 && (
             isUploading ? (
               <UploadRunAnimation
                 progress={uploadProgress}
@@ -504,10 +832,14 @@ export default function ImportExportPage({
                   </div>
                 )}
                 <div className="step-success-actions" style={{ marginTop: "1.5rem" }}>
-                  <button className="btn btn-secondary" onClick={() => setStep(2)} type="button">
-                    Back to Preview
+                  <button className="btn btn-secondary" onClick={() => setStep(3)} type="button">
+                    Back to Duplicate Review
                   </button>
-                  <button className="btn btn-primary" onClick={() => void handleExecuteImport()} type="button">
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => void handleExecuteImport(readyMergePlan ?? { skipRows: [], rowOverrides: [], existingUpdates: [] })}
+                    type="button"
+                  >
                     Retry Import
                   </button>
                 </div>
@@ -515,8 +847,8 @@ export default function ImportExportPage({
             )
           )}
 
-          {/* Step 4: Real Import Summary & Row-Level Errors */}
-          {step === 4 && importSummary && (
+          {/* Step 5: Import Summary & Row-Level Errors */}
+          {step === 5 && importSummary && (
             <div className="step-content step-success-view">
               <div className="success-icon-wrap">
                 <CheckCircle2 size={48} />
@@ -528,7 +860,7 @@ export default function ImportExportPage({
               </h2>
               <p>
                 Processed <b>{importSummary.totalRows} row(s)</b> from{" "}
-                <code>{selectedFile?.name || "import.csv"}</code>. No records were automatically merged.
+                <code>{selectedFile?.name || "import.csv"}</code>.
               </p>
 
               <div className="import-success-stats">
@@ -539,6 +871,10 @@ export default function ImportExportPage({
                 <div>
                   <strong>{importSummary.acceptedCount}</strong>
                   <span>Accepted &amp; Stored</span>
+                </div>
+                <div>
+                  <strong>{importSummary.mergedCount}</strong>
+                  <span>Merged Into Existing Rows</span>
                 </div>
                 <div>
                   <strong>{importSummary.rejectedCount}</strong>
@@ -583,7 +919,7 @@ export default function ImportExportPage({
         </section>
       </div>
 
-      {step === 4 && importSummary && (
+      {step === 5 && importSummary && (
         <div className="import-page-action-footer import-results-footer">
           <button
             className="btn btn-primary"
@@ -626,12 +962,42 @@ export default function ImportExportPage({
       {step === 2 && selectedFile && (
         <ImportStepActionFooter
           disabled={!isAuthorized}
-          onClick={() => void handleExecuteImport()}
+          onClick={() => void handleRunDuplicateCheck()}
           className="import-page-action-footer"
         >
-          <CheckCircle2 size={16} />
-          <span>Import {selectedFile.totalRows} CSV Row(s)</span>
+          <FileSearch size={16} />
+          <span>Check for duplicates</span>
         </ImportStepActionFooter>
+      )}
+
+      {step === 3 &&
+        !isCheckingDuplicates &&
+        !duplicateCheckError && (
+        <ImportStepActionFooter
+          disabled={!isAuthorized}
+          onClick={pendingDuplicateCount > 0 ? resumeImportedDuplicateReview : handleConfirmImport}
+          className="import-page-action-footer"
+        >
+          {pendingDuplicateCount > 0 ? <FileSearch size={16} /> : <CheckCircle2 size={16} />}
+          <span>
+            {pendingDuplicateCount > 0
+              ? `Open Duplicate Detection (${pendingDuplicateCount} pair(s) left)`
+              : "Finish review & import rows"}
+          </span>
+        </ImportStepActionFooter>
+      )}
+
+      {step === 3 &&
+        duplicateCheckError &&
+        !isCheckingDuplicates && (
+        <div className="import-page-action-footer">
+          <button className="btn btn-secondary" onClick={() => setStep(2)} type="button">
+            Back to Preview
+          </button>
+          <button className="btn btn-primary" onClick={() => void handleRunDuplicateCheck()} type="button">
+            Retry duplicate check
+          </button>
+        </div>
       )}
 
       {toastMessage && (
