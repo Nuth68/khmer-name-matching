@@ -46,7 +46,17 @@ Compare one name against up to 50 candidate names:
 }
 ```
 
-The response returns a comparison score and evidence for each candidate, in input order. It does not label names as duplicates: no duplicate threshold has been approved, and similarity alone does not establish identity.
+The response ranks candidates by `score` (highest first). Each candidate includes
+spelling, known-variant, and phonetic evidence. The overall `score` comes from
+the same hybrid dictionary + XGBoost/Levenshtein comparison engine used by
+`POST /api/compare`. Known dictionary spellings are also retained for spelling
+and variant evidence. `matchedBy` is `spelling` for an exact reference spelling,
+`variant` for an exact known variant, and `similarity` otherwise. Decisions use
+the
+existing thresholds: below 50 is `no_match`, 50–79 is `review`, and 80 or above
+is `likely_match`. Ties retain input order, and `bestMatch` is the first
+highest-scoring candidate or `null` when no score is available. Similarity is
+review evidence, not proof of identity.
 
 Example response:
 
@@ -55,21 +65,34 @@ Example response:
   "name": "សុខ ដារ៉ា",
   "results": [
     {
-      "candidateName": "Sok Dara",
-      "comparison": {
-        "score": 100,
-        "explanation": "Best dictionary match: \"Sok Dara\" (mock-reference). Levenshtein distance is 0 edit(s) over 8 Unicode code points; similarity is 100%. Verify this candidate against a trusted record. Similarity alone does not establish identity.",
-        "distance": 0,
-        "maxLength": 8,
-        "method": "dictionary-assisted",
-        "matchedVariant": "Sok Dara",
-        "variantType": "mock-reference",
-        "dictionaryEntry": "សុខ ដារ៉ា"
-      }
+      "candidate": "Sok Dara",
+      "spelling": 100,
+      "variant": 89,
+      "phonetic": 100,
+      "score": 100,
+      "matchedBy": "spelling",
+      "decision": "likely_match"
+    },
+    {
+      "candidate": "Sokh Dara",
+      "spelling": 89,
+      "variant": 100,
+      "phonetic": 100,
+      "score": 100,
+      "matchedBy": "variant",
+      "decision": "likely_match"
+    },
+    {
+      "candidate": "Sok Sara",
+      "spelling": 88,
+      "variant": 78,
+      "phonetic": 88,
+      "score": 88,
+      "matchedBy": "similarity",
+      "decision": "likely_match"
     }
   ],
-  "decision": "not-performed",
-  "note": "Similarity scores are review evidence only. No duplicate threshold or duplicate/not-duplicate decision is applied."
+  "bestMatch": "Sok Dara"
 }
 ```
 

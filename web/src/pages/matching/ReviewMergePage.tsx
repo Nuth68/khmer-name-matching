@@ -12,6 +12,10 @@ import {
 import Button from "../../components/common/Button";
 import PageHeader from "../../components/common/PageHeader";
 import type { DuplicateCase } from "./DuplicateDetectionPage";
+import type {
+  ImportChoiceField,
+  ImportFieldChoices,
+} from "../../utils/importDuplicateCheck";
 
 type Source = "a" | "b";
 type FieldStatus = "same" | "variant" | "conflict";
@@ -24,6 +28,8 @@ interface ReviewField {
   hint?: string;
   khmerA?: boolean;
   khmerB?: boolean;
+  importChoiceKey?: ImportChoiceField;
+  requiresImportChoice?: boolean;
 }
 
 type ReviewMergePageProps = {
@@ -31,6 +37,8 @@ type ReviewMergePageProps = {
   requestedCaseId: string;
   onBack: () => void;
   onConfirmMatch: () => void;
+  importReviewMessage?: string | null;
+  onImportDecision?: (samePerson: boolean, choices?: ImportFieldChoices) => void;
 };
 
 const FIELD_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -45,6 +53,10 @@ function valuesMatch(first: string, second: string): boolean {
   return first.trim().toLocaleLowerCase() === second.trim().toLocaleLowerCase();
 }
 
+function displayName(khmerName: string, latinName: string): string {
+  return [khmerName, latinName].filter((name) => name && name !== "—").join(" · ") || "—";
+}
+
 function buildFields(duplicateCase: DuplicateCase): ReviewField[] {
   const namesMatch =
     valuesMatch(duplicateCase.aKhmer, duplicateCase.bKhmer) &&
@@ -54,12 +66,21 @@ function buildFields(duplicateCase: DuplicateCase): ReviewField[] {
     {
       id: "name",
       label: "Full name",
-      a: `${duplicateCase.aKhmer} · ${duplicateCase.aLatin}`,
-      b: `${duplicateCase.bKhmer} · ${duplicateCase.bLatin}`,
+      a: displayName(duplicateCase.aKhmer, duplicateCase.aLatin),
+      b: displayName(duplicateCase.bKhmer, duplicateCase.bLatin),
       status: namesMatch ? "same" : "variant",
       hint: namesMatch ? undefined : "The spelling differs between the two records",
       khmerA: true,
       khmerB: true,
+      importChoiceKey: "name",
+      requiresImportChoice: Boolean(
+        (duplicateCase.aKhmer !== "—" &&
+          duplicateCase.bKhmer !== "—" &&
+          !valuesMatch(duplicateCase.aKhmer, duplicateCase.bKhmer)) ||
+          (duplicateCase.aLatin !== "—" &&
+            duplicateCase.bLatin !== "—" &&
+            !valuesMatch(duplicateCase.aLatin, duplicateCase.bLatin)),
+      ),
     },
     {
       id: "dob",
@@ -68,6 +89,25 @@ function buildFields(duplicateCase: DuplicateCase): ReviewField[] {
       b: duplicateCase.dobB,
       status: valuesMatch(duplicateCase.dobA, duplicateCase.dobB) ? "same" : "conflict",
       hint: "The dates of birth do not match",
+      importChoiceKey: "date_of_birth",
+      requiresImportChoice:
+        duplicateCase.dobA !== "—" &&
+        duplicateCase.dobB !== "—" &&
+        !valuesMatch(duplicateCase.dobA, duplicateCase.dobB),
+    },
+    {
+      id: "gender",
+      label: "Gender",
+      a: duplicateCase.genderA ?? "—",
+      b: duplicateCase.genderB ?? "—",
+      status: valuesMatch(duplicateCase.genderA ?? "—", duplicateCase.genderB ?? "—")
+        ? "same"
+        : "conflict",
+      hint: "The recorded genders differ",
+      importChoiceKey: "gender",
+      requiresImportChoice:
+        Boolean(duplicateCase.genderA && duplicateCase.genderB) &&
+        !valuesMatch(duplicateCase.genderA ?? "", duplicateCase.genderB ?? ""),
     },
     {
       id: "phone",
@@ -101,12 +141,22 @@ export default function ReviewMergePage({
   requestedCaseId,
   onBack,
   onConfirmMatch,
+  importReviewMessage,
+  onImportDecision,
 }: ReviewMergePageProps) {
   if (!duplicateCase) {
     return <MissingCase caseId={requestedCaseId} onBack={onBack} />;
   }
 
-  return <CaseReview duplicateCase={duplicateCase} onConfirmMatch={onConfirmMatch} />;
+  return (
+    <CaseReview
+      duplicateCase={duplicateCase}
+      onConfirmMatch={onConfirmMatch}
+      onBack={onBack}
+      importReviewMessage={importReviewMessage}
+      onImportDecision={onImportDecision}
+    />
+  );
 }
 
 function MissingCase({ caseId, onBack }: { caseId: string; onBack: () => void }) {
@@ -134,19 +184,52 @@ function MissingCase({ caseId, onBack }: { caseId: string; onBack: () => void })
   );
 }
 
-function CaseReview({ duplicateCase, onConfirmMatch }: {
+function CaseReview({
+  duplicateCase,
+  onConfirmMatch,
+  onBack,
+  importReviewMessage,
+  onImportDecision,
+}: {
   duplicateCase: DuplicateCase;
   onConfirmMatch: () => void;
+  onBack: () => void;
+  importReviewMessage?: string | null;
+  onImportDecision?: (samePerson: boolean, choices?: ImportFieldChoices) => void;
 }) {
   const fields = buildFields(duplicateCase);
   const selectableFields = fields.filter((field) => field.status !== "same");
   const [selections, setSelections] = useState<Record<string, Source | undefined>>(() =>
     Object.fromEntries(
-      selectableFields.map((field) => [field.id, field.status === "variant" ? "a" : undefined]),
+      selectableFields.map((field) => [
+        field.id,
+        !onImportDecision && field.status === "variant" ? "a" : undefined,
+      ]),
     ),
   );
   const isResolved = duplicateCase.status === "Resolved";
   const hasUnresolvedFields = selectableFields.some((field) => !selections[field.id]);
+  const requiredImportFields = fields.filter((field) => field.requiresImportChoice);
+  const hasUnresolvedImportChoices = requiredImportFields.some(
+    (field) => !selections[field.id],
+  );
+  const selectedNameScore =
+    selections.name === "a"
+      ? duplicateCase.nameScoreA
+      : selections.name === "b"
+        ? duplicateCase.nameScoreB
+        : undefined;
+  const displayedScore =
+    onImportDecision && selectedNameScore !== undefined
+      ? selectedNameScore
+      : duplicateCase.score;
+  const importFieldChoices: ImportFieldChoices = {};
+  fields.forEach((field) => {
+    const selected = selections[field.id];
+    if (field.importChoiceKey && selected) {
+      importFieldChoices[field.importChoiceKey] = selected;
+    }
+  });
 
   const signals = [
     { label: "Name similarity", ok: duplicateCase.score >= 85 },
@@ -171,9 +254,26 @@ function CaseReview({ duplicateCase, onConfirmMatch }: {
   return (
     <div className="manual-review-page">
       <PageHeader
-        title="Review duplicate pair"
-        description="Review the evidence and compare conflicting record details."
-      />
+        title={onImportDecision ? "Review imported duplicate candidate" : "Review duplicate pair"}
+        description={
+          onImportDecision
+            ? "Compare the imported row with the saved record before continuing the import."
+            : "Review the evidence and compare conflicting record details."
+        }
+      >
+        {onImportDecision && (
+          <Button variant="secondary" onClick={onBack}>
+            <ArrowLeft size={16} /> Back to import
+          </Button>
+        )}
+      </PageHeader>
+
+      {importReviewMessage && (
+        <div className="upload-input-error" role="alert" style={{ marginBottom: "1rem" }}>
+          <AlertCircle size={18} />
+          <span>{importReviewMessage}</span>
+        </div>
+      )}
 
       <div className="review-workspace">
         <section className="review-compare-card" aria-label="Record comparison">
@@ -200,12 +300,22 @@ function CaseReview({ duplicateCase, onConfirmMatch }: {
           </div>
 
           <div className="review-rows">
+            {onImportDecision && (
+              <p className="review-row-hint">
+                Choose A or B for each conflicting field. If one side is blank, the available
+                value is used.
+              </p>
+            )}
             {fields.map((field) => (
               <ReviewFieldRow
                 key={field.id}
                 field={field}
                 selected={selections[field.id]}
                 onChoose={chooseValue}
+                readOnly={
+                  onImportDecision !== undefined &&
+                  (!field.importChoiceKey || !field.requiresImportChoice)
+                }
               />
             ))}
           </div>
@@ -213,18 +323,27 @@ function CaseReview({ duplicateCase, onConfirmMatch }: {
 
         <aside className="review-summary-panel" aria-label="Match summary and selected values">
           <div className="review-panel-section">
-            <span className="review-panel-label">Match confidence</span>
+            <span className="review-panel-label">
+              {onImportDecision && selectedNameScore !== undefined
+                ? "Selected name score"
+                : "Match score"}
+            </span>
             <div className="review-score-line">
-              <div className="review-score" aria-label={`${duplicateCase.score} percent match confidence`}>
-                {duplicateCase.score}<span>%</span>
+              <div className="review-score" aria-label={`${displayedScore} percent match score`}>
+                {displayedScore}<span>%</span>
               </div>
               <span className="review-score-badge">
-                {duplicateCase.score >= 90 ? "High" : duplicateCase.score >= 80 ? "Moderate" : "Low"}
+                {displayedScore >= 90 ? "High" : displayedScore >= 80 ? "Moderate" : "Low"}
               </span>
             </div>
             <div className="review-meter" aria-hidden="true">
-              <span style={{ width: `${duplicateCase.score}%` }} />
+              <span style={{ width: `${displayedScore}%` }} />
             </div>
+            <p className="review-score-note">
+              {onImportDecision && selectedNameScore !== undefined
+                ? "This is the duplicate-check API score for the selected name. It updates when you choose the other record's name."
+                : "Based on the name comparison between records A and B. This score is not a probability of identity."}
+            </p>
             <ul className="review-signal-list">
               {signals.map((signal) => (
                 <li key={signal.label} className={signal.ok ? "ok" : "conflict"}>
@@ -237,32 +356,66 @@ function CaseReview({ duplicateCase, onConfirmMatch }: {
           </div>
 
           <div className="review-panel-section">
-            <span className="review-panel-label">Resolved record preview</span>
-            <dl className="review-preview">
-              {fields.map((field) => {
-                const result = selectedValue(field);
-                return (
-                  <div key={field.id}>
-                    <dt>{field.label}</dt>
-                    <dd className={result ? (result.khmer ? "khmer" : "") : "is-pending"}>
-                      {result ? result.value : "Not chosen"}
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-            <div className="review-confirm-action">
-              <Button
-                className="full-btn"
-                onClick={onConfirmMatch}
-                disabled={isResolved || hasUnresolvedFields}
-              >
-                <Check size={16} /> {isResolved ? "Case resolved" : "Confirm match"}
-              </Button>
-              {!isResolved && hasUnresolvedFields && (
-                <p>Choose a value for each conflicting field to confirm this match.</p>
-              )}
-            </div>
+            {onImportDecision ? (
+              <>
+                <span className="review-panel-label">Import decision</span>
+                <p>{duplicateCase.signals}</p>
+                <p>
+                  Choose which record’s values to keep for each conflict. Fields without a
+                  conflict use the available value. A saved record keeps its external reference;
+                  a different CSV reference is not stored as an alias.
+                </p>
+                <div className="review-confirm-action">
+                  <button
+                    className="btn btn-primary full-btn"
+                    onClick={() => onImportDecision(true, importFieldChoices)}
+                    disabled={hasUnresolvedImportChoices}
+                    type="button"
+                  >
+                    <Check size={16} /> Same person — merge
+                  </button>
+                  <button
+                    className="btn btn-secondary full-btn"
+                    onClick={() => onImportDecision(false)}
+                    type="button"
+                  >
+                    Not the same person
+                  </button>
+                </div>
+                {hasUnresolvedImportChoices && (
+                  <p role="status">Choose A or B for each conflicting field before merging.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="review-panel-label">Resolved record preview</span>
+                <dl className="review-preview">
+                  {fields.map((field) => {
+                    const result = selectedValue(field);
+                    return (
+                      <div key={field.id}>
+                        <dt>{field.label}</dt>
+                        <dd className={result ? (result.khmer ? "khmer" : "") : "is-pending"}>
+                          {result ? result.value : "Not chosen"}
+                        </dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <div className="review-confirm-action">
+                  <Button
+                    className="full-btn"
+                    onClick={onConfirmMatch}
+                    disabled={isResolved || hasUnresolvedFields}
+                  >
+                    <Check size={16} /> {isResolved ? "Case resolved" : "Confirm match"}
+                  </Button>
+                  {!isResolved && hasUnresolvedFields && (
+                    <p>Choose a value for each conflicting field to confirm this match.</p>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
         </aside>
@@ -275,18 +428,20 @@ function ReviewFieldRow({
   field,
   selected,
   onChoose,
+  readOnly = false,
 }: {
   field: ReviewField;
   selected?: Source;
   onChoose: (field: string, source: Source) => void;
+  readOnly?: boolean;
 }) {
-  const needsChoice = field.status !== "same" && !selected;
+  const needsChoice = !readOnly && field.status !== "same" && !selected;
   const FieldIcon = FIELD_ICONS[field.id];
   return (
     <div
       className={`review-grid review-row is-${field.status} ${needsChoice ? "needs-choice" : ""}`}
-      role={field.status === "same" ? undefined : "radiogroup"}
-      aria-label={field.status === "same" ? undefined : `Choose ${field.label}`}
+      role={field.status === "same" || readOnly ? undefined : "radiogroup"}
+      aria-label={field.status === "same" || readOnly ? undefined : `Choose ${field.label}`}
     >
       <div className="review-field-meta">
         {FieldIcon && (
@@ -308,6 +463,20 @@ function ReviewFieldRow({
           <span className={field.khmerA ? "khmer" : ""}>{field.a}</span>
           <small>Identical in both records</small>
         </div>
+      ) : readOnly ? (
+        <>
+          {(["a", "b"] as Source[]).map((source) => {
+            const value = source === "a" ? field.a : field.b;
+            const khmer = source === "a" ? field.khmerA : field.khmerB;
+            return (
+              <div key={source} className="review-choice">
+                <span className={`review-choice-value ${khmer ? "khmer" : ""}`}>{value}</span>
+                <small>Record {source.toUpperCase()}</small>
+              </div>
+            );
+          })}
+          {field.hint && <p className="review-row-hint">{field.hint}</p>}
+        </>
       ) : (
         <>
           {(["a", "b"] as Source[]).map((source) => {

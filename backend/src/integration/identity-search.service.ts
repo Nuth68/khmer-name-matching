@@ -4,7 +4,6 @@ import type { AuthenticatedRequest } from '../auth/jwt-auth.guard.js';
 import { PG_POOL } from '../database/database.module.js';
 import {
   NlpService,
-  type NlpCompareResult,
   type NlpDuplicateCheckResult,
 } from '../nlp/nlp.service.js';
 import {
@@ -274,15 +273,22 @@ export class IdentitySearchService {
       }
 
       for (const item of result.results) {
-        if (item.comparison.score === null) unavailableComparisons += 1;
+        if (item.score === null) unavailableComparisons += 1;
         else scoredComparisons += 1;
 
-        const owners = nameOwners.get(item.candidateName);
+        const owners = nameOwners.get(item.candidate);
         if (!owners) continue;
         for (const owner of owners) {
           const record = records.get(owner.identity_record_id);
           if (!record || record.best.type === 'exact') continue;
-          this.considerComparison(record, query.q, owner.script, item.candidateName, item.comparison);
+          this.considerComparison(
+            record,
+            query.q,
+            owner.script,
+            item.candidate,
+            item.score,
+            item.matchedBy,
+          );
         }
       }
     }
@@ -343,15 +349,15 @@ export class IdentitySearchService {
     query: string,
     candidateScript: string,
     candidateName: string,
-    comparison: NlpCompareResult,
+    score: number | null,
+    method: string,
   ): void {
-    const score = comparison.score;
     if (score === null) return;
     if (record.best.score !== null && score <= record.best.score) return;
     record.best = {
       score,
       name: candidateName,
-      method: comparison.method,
+      method,
       type: classifyMatch(query, candidateScript),
     };
   }

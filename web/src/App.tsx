@@ -18,6 +18,8 @@ import {
   OperationalPage,
 } from "./pages";
 import { initialCases } from "./pages/matching/DuplicateDetectionPage";
+import type { DuplicateCase } from "./pages/matching/DuplicateDetectionPage";
+import type { ImportFieldChoices } from "./utils/importDuplicateCheck";
 import type { SettingsSection } from "./pages/settings/settingsNavigation";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { mapBackendRoleToSidebarRole, type BackendUserRole } from "./utils/authApi";
@@ -33,6 +35,17 @@ const ROUTE_ALLOWED_ROLES: Partial<Record<string, BackendUserRole[]>> = {
 };
 
 const DUPLICATE_CASE_QUERY_KEY = "duplicateCase";
+type ImportedDuplicateReview = {
+  cases: DuplicateCase[];
+  caseId: string | null;
+  completed: boolean;
+  onDecision: (
+    caseId: string,
+    samePerson: boolean,
+    choices?: ImportFieldChoices,
+  ) => string | void;
+};
+
 const HIDDEN_PAGE_ROUTES = new Set([
   "Reports & Analytics",
   "Users & Roles",
@@ -66,6 +79,8 @@ function AuthenticatedWorkspace() {
     initialDuplicateCaseId ? "Duplicate Detection" : "Dashboard",
   );
   const [duplicateCaseId, setDuplicateCaseId] = useState<string | null>(initialDuplicateCaseId);
+  const [importedDuplicateReview, setImportedDuplicateReview] =
+    useState<ImportedDuplicateReview | null>(null);
   const [duplicatePendingCount, setDuplicatePendingCount] = useState(
     () => initialCases.filter((duplicateCase) => duplicateCase.status === "Pending").length,
   );
@@ -92,6 +107,9 @@ function AuthenticatedWorkspace() {
 
   const handleNavigate = (route: string) => {
     if (HIDDEN_PAGE_ROUTES.has(route)) return;
+    if (route === "Import & Export" && importedDuplicateReview) {
+      setImportedDuplicateReview(null);
+    }
     if (duplicateCaseId) {
       setDuplicateCaseId(null);
       writeDuplicateCaseToUrl(null);
@@ -112,6 +130,33 @@ function AuthenticatedWorkspace() {
     setActive("Duplicate Detection");
     setDuplicateCaseId(null);
     writeDuplicateCaseToUrl(null);
+  };
+
+  const handleOpenImportedDuplicateReview = (
+    cases: DuplicateCase[],
+    caseId: string,
+    onDecision: (
+      caseId: string,
+      samePerson: boolean,
+      choices?: ImportFieldChoices,
+    ) => string | void,
+  ) => {
+    setImportedDuplicateReview({ cases, caseId, completed: false, onDecision });
+    setDuplicateCaseId(null);
+    setActive("Duplicate Detection");
+  };
+
+  const handleImportedDuplicateCaseChange = (caseId: string | null) => {
+    setImportedDuplicateReview((review) => (review ? { ...review, caseId } : review));
+  };
+
+  const handleImportedDuplicateReviewComplete = () => {
+    setImportedDuplicateReview((review) => (review ? { ...review, completed: true } : review));
+  };
+
+  const handleReturnFromImportedDuplicateReview = () => {
+    setImportedDuplicateReview(null);
+    setActive("Import & Export");
   };
 
   useEffect(() => {
@@ -172,9 +217,24 @@ function AuthenticatedWorkspace() {
     if (active === "Duplicate Detection")
       return (
         <DuplicateDetectionPage
-          reviewCaseId={duplicateCaseId}
-          onReviewCase={handleReviewDuplicate}
-          onBackToList={handleBackToDuplicates}
+          reviewCaseId={importedDuplicateReview?.caseId ?? duplicateCaseId}
+          importReviewCases={importedDuplicateReview?.cases}
+          importReviewCompleted={importedDuplicateReview?.completed}
+          onReviewCase={(caseId) => {
+            if (importedDuplicateReview) {
+              handleImportedDuplicateCaseChange(caseId);
+            } else {
+              handleReviewDuplicate(caseId);
+            }
+          }}
+          onBackToList={() => {
+            if (importedDuplicateReview) {
+              handleReturnFromImportedDuplicateReview();
+            } else {
+              handleBackToDuplicates();
+            }
+          }}
+          onImportReviewDecision={importedDuplicateReview?.onDecision}
           onPendingCountChange={setDuplicatePendingCount}
           language={language}
         />
@@ -183,16 +243,7 @@ function AuthenticatedWorkspace() {
     if (active === "Name Comparison") return <NameComparisonPage language={language} />;
     if (active === "Khmer Romanisation") return <RomanisationPage language={language} />;
     // Data Management
-    if (active === "Import & Export") {
-      return (
-        <ImportExportPage
-          onNavigate={handleNavigate}
-          userRole={currentRole}
-          accessToken={accessToken ?? undefined}
-          language={language}
-        />
-      );
-    }
+    if (active === "Import & Export") return null;
     if (active === "Data Quality") return <DataQualityPage />;
     if (active === "Users") return <UserRegistrationPage accessToken={accessToken ?? ""} currentUserId={user?.id ?? ""} language={language} />;
     // Settings
@@ -244,7 +295,21 @@ function AuthenticatedWorkspace() {
           onClearDetail={handleBackToDuplicates}
         />
         <main className={`content ${active === "Import & Export" ? "content-wide" : ""}`}>
-          {content}
+          {(active === "Import & Export" || importedDuplicateReview) &&
+            ROUTE_ALLOWED_ROLES["Import & Export"]?.includes(currentRole) && (
+            <div style={{ display: active === "Import & Export" ? "contents" : "none" }}>
+              <ImportExportPage
+                onNavigate={handleNavigate}
+                onOpenDuplicateReview={handleOpenImportedDuplicateReview}
+                onDuplicateReviewCaseChange={handleImportedDuplicateCaseChange}
+                onDuplicateReviewComplete={handleImportedDuplicateReviewComplete}
+                userRole={currentRole}
+                accessToken={accessToken ?? undefined}
+                language={language}
+              />
+            </div>
+          )}
+          {active !== "Import & Export" && content}
         </main>
       </div>
     </div>

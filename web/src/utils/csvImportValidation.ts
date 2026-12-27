@@ -11,6 +11,7 @@ export const ALLOWED_CSV_COLUMNS = [
 export type CsvPreviewRow = {
   rowNumber: number;
   values: Record<string, string>;
+  canonicalValues: Record<string, string>;
 };
 
 export type CsvClientValidationResult =
@@ -18,6 +19,7 @@ export type CsvClientValidationResult =
       ok: true;
       headers: string[];
       totalRows: number;
+      rows: CsvPreviewRow[];
       previewRows: CsvPreviewRow[];
       warnings: string[];
     }
@@ -158,6 +160,133 @@ function isNameHeader(rawHeader: string): boolean {
   return NAME_HEADER_ALIASES.has(key) || NAME_HEADER_ALIASES.has(key.replace(/_/g, ""));
 }
 
+const KHMER_NAME_HEADERS = new Set([
+  "khmer_name",
+  "khmername",
+  "name_kh",
+  "namekh",
+  "kh_name",
+  "khname",
+  "khmer",
+  "full_name_kh",
+  "fullnamekh",
+  "ឈ្មោះ",
+  "ឈ្មោះខ្មែរ",
+  "ឈ្មោះជាខ្មែរ",
+  "គោត្តនាម",
+  "នាម",
+]);
+const LATIN_NAME_HEADERS = new Set([
+  "latin_name",
+  "latinname",
+  "name_en",
+  "nameen",
+  "en_name",
+  "enname",
+  "english_name",
+  "englishname",
+  "roman_name",
+  "romanname",
+  "full_name_en",
+  "fullnameen",
+  "ឈ្មោះឡាតាំង",
+  "ឈ្មោះជាឡាតាំង",
+  "ឈ្មោះជាអង់គ្លេស",
+]);
+const EXTERNAL_REF_HEADERS = new Set([
+  "external_ref",
+  "externalref",
+  "ref",
+  "id",
+  "record_id",
+  "recordid",
+  "student_id",
+  "studentid",
+  "អត្តលេខនិស្សិត",
+  "patient_id",
+  "patientid",
+  "person_id",
+  "personid",
+  "code",
+  "matricule",
+  "n_etudiant",
+  "no_etudiant",
+]);
+
+function canonicalizeHeader(rawHeader: string): string {
+  const key = rawHeader
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  const compact = key.replace(/_/g, "");
+
+  if (EXTERNAL_REF_HEADERS.has(key) || EXTERNAL_REF_HEADERS.has(compact)) return "external_ref";
+  if (KHMER_NAME_HEADERS.has(key) || KHMER_NAME_HEADERS.has(compact)) return "khmer_name";
+  if (LATIN_NAME_HEADERS.has(key) || LATIN_NAME_HEADERS.has(compact)) return "latin_name";
+  if (
+    [
+      "date_of_birth",
+      "dateofbirth",
+      "date_of_brith",
+      "dateofbrith",
+      "dob",
+      "birth_date",
+      "birthdate",
+      "ថ្ងៃខែឆ្នាំកំណើត",
+      "date_de_naissance",
+      "datedenaissance",
+      "naissance",
+    ].includes(key)
+  ) {
+    return "date_of_birth";
+  }
+  if (["gender", "sex", "sexe", "ភេទ"].includes(key)) return "gender";
+  if (["first_name", "firstname", "given_name", "givenname"].includes(key)) return "first_name";
+  if (["last_name", "lastname", "family_name", "familyname", "surname"].includes(key)) return "last_name";
+  if (key === "name" || NAME_HEADER_ALIASES.has(key) || NAME_HEADER_ALIASES.has(compact)) return "name";
+  return key;
+}
+
+function createCsvPreviewRow(
+  headers: string[],
+  cells: string[],
+  rowNumber: number,
+): CsvPreviewRow {
+  const values: Record<string, string> = {};
+  const canonicalValues: Record<string, string> = {};
+  headers.forEach((header, index) => {
+    const value = (cells[index] ?? "").trim();
+    if (header) values[header] = value;
+    const canonicalHeader = canonicalizeHeader(header);
+    if (canonicalHeader && (!(canonicalHeader in canonicalValues) || !canonicalValues[canonicalHeader])) {
+      canonicalValues[canonicalHeader] = value;
+    }
+  });
+
+  const genericName = canonicalValues.name ?? "";
+  if (genericName) {
+    if (/\p{Script=Khmer}/u.test(genericName)) {
+      canonicalValues.khmer_name ||= genericName;
+    } else {
+      canonicalValues.latin_name ||= genericName;
+    }
+  }
+  const combinedName = [canonicalValues.first_name, canonicalValues.last_name]
+    .filter(Boolean)
+    .join(" ");
+  if (combinedName) {
+    if (/\p{Script=Khmer}/u.test(combinedName)) {
+      canonicalValues.khmer_name ||= combinedName;
+    } else {
+      canonicalValues.latin_name ||= combinedName;
+    }
+  }
+
+  return { rowNumber, values, canonicalValues };
+}
+
 export async function validateCsvFileClient(file: File): Promise<CsvClientValidationResult> {
   const lowerName = file.name.toLowerCase();
   const isCsv = lowerName.endsWith(".csv");
@@ -205,7 +334,7 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
         const matrix = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], {
           header: 1,
           defval: "",
-          blankrows: false,
+          blankrows: true,
         });
         const maxScan = Math.min(matrix.length, 10);
         let headerIdx = -1;
@@ -221,25 +350,28 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
 
         const headerCells = (matrix[headerIdx] ?? []).map(formatCell);
         const headers = headerCells.filter(Boolean);
-        const rawDataRows = matrix.slice(headerIdx + 1).filter((r) => r.some((c) => formatCell(c) !== ""));
+        const rawDataRows = matrix
+          .map((row, index) => ({ row, index }))
+          .filter(
+            ({ row, index }) =>
+              index > headerIdx && row.some((cell) => formatCell(cell) !== ""),
+          );
         if (rawDataRows.length === 0) continue;
 
-        const previewRows: CsvPreviewRow[] = rawDataRows.slice(0, 5).map((r, idx) => {
-          const values: Record<string, string> = {};
-          headerCells.forEach((h, colIdx) => {
-            if (h) values[h] = formatCell(r[colIdx]);
-          });
-          return {
-            rowNumber: headerIdx + idx + 2,
-            values,
-          };
-        });
+        const rows = rawDataRows.map(({ row, index }) =>
+          createCsvPreviewRow(
+            headerCells,
+            row.map(formatCell),
+            index + 1,
+          ),
+        );
 
         return {
           ok: true,
           headers,
           totalRows: rawDataRows.length,
-          previewRows,
+          rows,
+          previewRows: rows.slice(0, 5),
           warnings: [],
         };
       }
@@ -294,26 +426,20 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
   const dataLines = rawLines.slice(1);
 
   const warnings: string[] = [];
-  const previewRows: CsvPreviewRow[] = dataLines.slice(0, 5).map((line, index) => {
+  const rows: CsvPreviewRow[] = dataLines.map((line, index) => {
     const cols = parseCsvLine(line);
     if (cols.length !== headers.length) {
       warnings.push(`Row ${index + 2} has ${cols.length} column(s); expected ${headers.length}.`);
     }
-    const values: Record<string, string> = {};
-    headers.forEach((h, colIdx) => {
-      values[h] = (cols[colIdx] ?? "").trim();
-    });
-    return {
-      rowNumber: index + 2,
-      values,
-    };
+    return createCsvPreviewRow(headers, cols, index + 2);
   });
 
   return {
     ok: true,
     headers,
     totalRows: dataLines.length,
-    previewRows,
+    rows,
+    previewRows: rows.slice(0, 5),
     warnings,
   };
 }

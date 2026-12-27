@@ -21,12 +21,14 @@ function failureDetails(error: unknown): unknown {
 describe('NamesController', () => {
   let controller: NamesController;
   const compare = vi.fn();
+  const checkDuplicates = vi.fn();
 
   beforeEach(async () => {
     compare.mockReset();
+    checkDuplicates.mockReset();
     const module: TestingModule = await Test.createTestingModule({
       controllers: [NamesController],
-      providers: [{ provide: NlpService, useValue: { compare } }],
+      providers: [{ provide: NlpService, useValue: { compare, checkDuplicates } }],
     }).compile();
 
     controller = module.get(NamesController);
@@ -126,5 +128,48 @@ describe('NamesController', () => {
     await controller.compare({ firstName: 'សុខ Dara', secondName: "O'Connor" });
 
     expect(compare).toHaveBeenCalledWith('សុខ Dara', "O'Connor");
+  });
+
+  it('forwards validated duplicate candidates and returns the component evidence', async () => {
+    const result = {
+      name: 'សុខ ដារ៉ា',
+      results: [
+        {
+          candidate: 'Sokh Dara',
+          spelling: 89,
+          variant: 100,
+          phonetic: 100,
+          score: 96,
+          matchedBy: 'variant',
+          decision: 'likely_match',
+        },
+      ],
+      bestMatch: 'Sokh Dara',
+    };
+    checkDuplicates.mockResolvedValue(result);
+
+    await expect(
+      controller.checkDuplicates({
+        name: ' សុខ   ដារ៉ា ',
+        candidates: [' Sokh  Dara '],
+      }),
+    ).resolves.toEqual({ success: true, data: result });
+    expect(checkDuplicates).toHaveBeenCalledWith('សុខ ដារ៉ា', ['Sokh Dara']);
+  });
+
+  it('rejects invalid duplicate candidate lists without calling NLP', async () => {
+    await expect(
+      controller.checkDuplicates({ name: 'សុខ', candidates: [] }),
+    ).rejects.toThrow(/Invalid duplicate-check input/);
+    await expect(
+      controller.checkDuplicates({
+        name: 'សុខ',
+        candidates: ['Sok', ...Array.from({ length: 50 }, (_, index) => `Name ${index}`)],
+      }),
+    ).rejects.toThrow(/Invalid duplicate-check input/);
+    await expect(
+      controller.checkDuplicates({ name: 'សុខ', candidates: ['<b>Sok</b>'] }),
+    ).rejects.toThrow(/Invalid duplicate-check input/);
+    expect(checkDuplicates).not.toHaveBeenCalled();
   });
 });

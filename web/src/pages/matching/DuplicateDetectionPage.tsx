@@ -18,6 +18,7 @@ import {
   Database,
   Download,
   Eye,
+  EyeOff,
   Filter,
   FileSearch,
   FileText,
@@ -42,7 +43,9 @@ import SearchInput from "../../components/common/SearchInput";
 import MetricCard from "../../components/common/MetricCard";
 import { useAuth } from "../../context/AuthContext";
 import ReviewMergePage from "./ReviewMergePage";
-import { compareNames } from "@/utils/nameSimilarity";
+import { checkDuplicateNames } from "@/utils/duplicateCheckApi";
+import { fetchAllIdentityRecords } from "@/utils/identityWorkspaceApi";
+import type { ImportFieldChoices } from "../../utils/importDuplicateCheck";
 
 export type DuplicateCase = {
   id: string;
@@ -52,6 +55,10 @@ export type DuplicateCase = {
   bLatin: string;
   dobA: string;
   dobB: string;
+  genderA?: string;
+  genderB?: string;
+  nameScoreA?: number;
+  nameScoreB?: number;
   phoneA: string;
   phoneB: string;
   provinceA: string;
@@ -68,11 +75,21 @@ export type DuplicateCase = {
 
 export const initialCases: DuplicateCase[] = [];
 
+function readDismissedCaseIds(storageKey: string): string[] {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]") as unknown;
+    return Array.isArray(stored) && stored.every((id) => typeof id === "string") ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
 interface ApiIdentityRow {
   id: string;
   external_ref: string;
   status: string;
   date_of_birth: string | null;
+  gender: string | null;
   created_at?: string | null;
   khmer_name: string | null;
   latin_name: string | null;
@@ -93,22 +110,36 @@ type SortField = "id" | "aKhmer" | "score" | "status";
 
 type DuplicateDetectionPageProps = {
   reviewCaseId?: string | null;
+  importReviewCases?: DuplicateCase[];
+  importReviewCompleted?: boolean;
   onReviewCase: (caseId: string) => void;
   onBackToList: () => void;
+  onImportReviewDecision?: (
+    caseId: string,
+    samePerson: boolean,
+    choices?: ImportFieldChoices,
+  ) => string | void;
   onPendingCountChange?: (count: number) => void;
   language?: "en" | "km";
 };
 
 export default function DuplicateDetectionPage({
   reviewCaseId,
+  importReviewCases,
+  importReviewCompleted = false,
   onReviewCase,
   onBackToList,
+  onImportReviewDecision,
   onPendingCountChange,
   language = "en",
 }: DuplicateDetectionPageProps) {
   const km = language === "km";
-  const { accessToken } = useAuth();
-  const [cases, setCases] = useState<DuplicateCase[]>(initialCases);
+  const { accessToken, user } = useAuth();
+  const dismissedStorageKey = `km-dismissed-duplicate-cases:${user?.id ?? "anonymous"}`;
+  const [cases, setCases] = useState<DuplicateCase[]>(importReviewCases ?? initialCases);
+  const [dismissedCaseIds, setDismissedCaseIds] = useState<string[]>(() =>
+    readDismissedCaseIds(dismissedStorageKey),
+  );
   const [metricsState, setMetricsState] = useState<DuplicateMetricsState>({ status: "loading" });
   const [metricsRefresh, setMetricsRefresh] = useState(0);
   const [query, setQuery] = useState("");
@@ -120,6 +151,7 @@ export default function DuplicateDetectionPage({
   const [showColumnsPopover, setShowColumnsPopover] = useState(false);
   const [actionMenuRowId, setActionMenuRowId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [importReviewMessage, setImportReviewMessage] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
 
   // Sorting
@@ -147,7 +179,7 @@ export default function DuplicateDetectionPage({
   const selectDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || importReviewCases) return;
 
     const controller = new AbortController();
     setMetricsState({ status: "loading" });
@@ -160,7 +192,8 @@ export default function DuplicateDetectionPage({
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = (await response.json()) as { success: boolean; data?: DuplicateMetrics };
-        if (!payload.success || !payload.data) throw new Error("Invalid duplicate metrics response");
+        if (!payload.success || !payload.data)
+          throw new Error("Invalid duplicate metrics response");
         if (!controller.signal.aborted) setMetricsState({ status: "loaded", data: payload.data });
       } catch {
         if (!controller.signal.aborted) setMetricsState({ status: "unavailable" });
@@ -168,13 +201,17 @@ export default function DuplicateDetectionPage({
     })();
 
     return () => controller.abort();
-  }, [accessToken, metricsRefresh]);
+  }, [accessToken, importReviewCases, metricsRefresh]);
 
   const metrics = accessToken && metricsState.status === "loaded" ? metricsState.data : null;
 
   useEffect(() => {
-    onPendingCountChange?.(cases.filter((duplicateCase) => duplicateCase.status === "Pending").length);
-  }, [cases, onPendingCountChange]);
+    onPendingCountChange?.(
+      importReviewCompleted
+        ? 0
+        : cases.filter((duplicateCase) => duplicateCase.status === "Pending").length,
+    );
+  }, [cases, importReviewCompleted, onPendingCountChange]);
   const leaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -239,7 +276,10 @@ export default function DuplicateDetectionPage({
     if (!list || !table) return;
     table.scrollTop = 0;
     if (list.scrollTop > 0) {
-      list.scrollTop += Math.min(0, table.getBoundingClientRect().top - list.getBoundingClientRect().top);
+      list.scrollTop += Math.min(
+        0,
+        table.getBoundingClientRect().top - list.getBoundingClientRect().top,
+      );
     }
   }, [page, pageSize, query, reviewCaseId, scoreFilter, statusTab]);
 
@@ -296,11 +336,31 @@ export default function DuplicateDetectionPage({
     showToast(`Case ${caseId} marked as Resolved.`);
   };
 
-  const handleBulkDelete = () => {
-    setCases((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
-    showToast(`Deleted ${selectedIds.length} duplicate case(s).`);
+  const dismissCases = (caseIds: string[]) => {
+    const nextDismissedCaseIds = [...new Set([...dismissedCaseIds, ...caseIds])];
+    try {
+      window.localStorage.setItem(dismissedStorageKey, JSON.stringify(nextDismissedCaseIds));
+    } catch {
+      showToast("Could not save hidden candidates in this browser.");
+      return;
+    }
+    const dismissed = new Set(caseIds);
+    setDismissedCaseIds(nextDismissedCaseIds);
+    setCases((prev) => prev.filter((duplicateCase) => !dismissed.has(duplicateCase.id)));
+    showToast(`Hidden ${caseIds.length} duplicate candidate(s). Student records were not changed.`);
     setSelectedIds([]);
     setIsSelectMode(false);
+  };
+
+  const restoreDismissedCases = () => {
+    try {
+      window.localStorage.removeItem(dismissedStorageKey);
+    } catch {
+      showToast("Could not restore hidden candidates in this browser.");
+      return;
+    }
+    setDismissedCaseIds([]);
+    void runRealScan(true);
   };
 
   const exportCSV = () => {
@@ -349,12 +409,8 @@ export default function DuplicateDetectionPage({
   const runRealScan = async (notify = true) => {
     setIsScanning(true);
     try {
-      const res = await fetch("/api/v1/identities?limit=100", {
-        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const payload = (await res.json()) as { data?: ApiIdentityRow[] };
-      const rows = Array.isArray(payload.data) ? payload.data : [];
+      if (!accessToken) throw new Error("Sign in again to scan identity records.");
+      const rows = await fetchAllIdentityRecords<ApiIdentityRow>(accessToken);
       const found: DuplicateCase[] = [];
 
       // Blocking step: group candidate pairs by exact DOB or shared name prefix/token
@@ -406,63 +462,104 @@ export default function DuplicateDetectionPage({
         }
       });
 
-      // Evaluate candidate pairs in small parallel batches via compareNames API.
-      const BATCH_SIZE = 8;
-      for (let start = 0; start < candidatePairs.length; start += BATCH_SIZE) {
-        const batch = candidatePairs.slice(start, start + BATCH_SIZE);
-        const results = await Promise.all(
-          batch.map(async ([i, j]) => {
-            const a = rows[i];
-            const b = rows[j];
-            const nameA = a.khmer_name || a.latin_name || "";
-            const nameB = b.khmer_name || b.latin_name || "";
-            if (!nameA || !nameB) return null;
-            const cmp = await compareNames(nameA, nameB);
-            const score = cmp.score ?? 0;
-            if (score < 50) return null;
-            const band = score >= 80 ? "Likely match" : "Review";
+      const candidatesBySource = new Map<number, number[]>();
+      candidatePairs.forEach(([sourceIndex, candidateIndex]) => {
+        const candidateIndices = candidatesBySource.get(sourceIndex) ?? [];
+        candidateIndices.push(candidateIndex);
+        candidatesBySource.set(sourceIndex, candidateIndices);
+      });
+
+      const sourceGroups = Array.from(candidatesBySource.entries());
+      const evaluateSource = async ([sourceIndex, candidateIndices]: [number, number[]]) => {
+        const source = rows[sourceIndex];
+        const sourceName = source.khmer_name || source.latin_name || "";
+        const sourceMatches: DuplicateCase[] = [];
+        if (!sourceName) return sourceMatches;
+
+        const BATCH_SIZE = 50;
+        for (let start = 0; start < candidateIndices.length; start += BATCH_SIZE) {
+          const batch = candidateIndices
+            .slice(start, start + BATCH_SIZE)
+            .map((index) => ({
+              index,
+              name: rows[index].khmer_name || rows[index].latin_name || "",
+            }))
+            .filter((candidate) => candidate.name.length > 0);
+          if (batch.length === 0) continue;
+
+          const check = await checkDuplicateNames(
+            sourceName,
+            batch.map((candidate) => candidate.name),
+          );
+          const rowIndicesByName = new Map<string, number[]>();
+          batch.forEach((candidate) => {
+            const indices = rowIndicesByName.get(candidate.name) ?? [];
+            indices.push(candidate.index);
+            rowIndicesByName.set(candidate.name, indices);
+          });
+
+          check.results.forEach((match) => {
+            const candidateIndex = rowIndicesByName.get(match.candidate)?.shift();
+            const candidate = candidateIndex === undefined ? undefined : rows[candidateIndex];
+            if (!candidate || match.score === null || match.score < 50) return;
+
+            const band = match.decision === "likely_match" ? "Likely match" : "Review";
             const dobMatch =
-              a.date_of_birth &&
-              b.date_of_birth &&
-              a.date_of_birth.slice(0, 10) === b.date_of_birth.slice(0, 10)
+              source.date_of_birth &&
+              candidate.date_of_birth &&
+              source.date_of_birth.slice(0, 10) === candidate.date_of_birth.slice(0, 10)
                 ? " + DOB match"
                 : "";
-            return {
-              id: `DUP-${a.external_ref}-${b.external_ref}`,
-              aKhmer: a.khmer_name ?? "—",
-              aLatin: a.latin_name ?? "—",
-              bKhmer: b.khmer_name ?? "—",
-              bLatin: b.latin_name ?? "—",
-              dobA: a.date_of_birth ? a.date_of_birth.slice(0, 10) : "—",
-              dobB: b.date_of_birth ? b.date_of_birth.slice(0, 10) : "—",
+            const componentScore = (value: number | null) => (value === null ? "n/a" : `${value}%`);
+
+            sourceMatches.push({
+              id: `DUP-${source.external_ref}-${candidate.external_ref}`,
+              aKhmer: source.khmer_name ?? "—",
+              aLatin: source.latin_name ?? "—",
+              bKhmer: candidate.khmer_name ?? "—",
+              bLatin: candidate.latin_name ?? "—",
+              dobA: source.date_of_birth ? source.date_of_birth.slice(0, 10) : "—",
+              dobB: candidate.date_of_birth ? candidate.date_of_birth.slice(0, 10) : "—",
+              genderA: source.gender ?? "—",
+              genderB: candidate.gender ?? "—",
               phoneA: "—",
               phoneB: "—",
               provinceA: "—",
               provinceB: "—",
-              docIdA: a.external_ref || a.id,
-              docIdB: b.external_ref || b.id,
+              docIdA: source.external_ref || source.id,
+              docIdB: candidate.external_ref || candidate.id,
               docType: "CSV / DB",
-              signals: `${band} (${cmp.method})${dobMatch}`,
-              score,
-              status: "Pending" as const,
+              signals: `${band} (${match.matchedBy}; spelling ${componentScore(match.spelling)}, variant ${componentScore(match.variant)}, phonetic ${componentScore(match.phonetic)})${dobMatch}`,
+              score: match.score,
+              status: "Pending",
               source: "PostgreSQL",
-              createdAt: a.created_at ? a.created_at.slice(0, 10) : "—",
-            };
-          }),
+              createdAt: source.created_at ? source.created_at.slice(0, 10) : "—",
+            });
+          });
+        }
+        return sourceMatches;
+      };
+
+      const SCAN_CONCURRENCY = 8;
+      for (let start = 0; start < sourceGroups.length; start += SCAN_CONCURRENCY) {
+        const results = await Promise.all(
+          sourceGroups.slice(start, start + SCAN_CONCURRENCY).map(evaluateSource),
         );
-        results.forEach((item) => {
-          if (item) found.push(item);
-        });
+        found.push(...results.flat());
       }
 
       found.sort((x, y) => y.score - x.score);
-      setCases(found);
+      const dismissed = new Set(dismissedCaseIds);
+      const visibleFound = found.filter((duplicateCase) => !dismissed.has(duplicateCase.id));
+      setCases(visibleFound);
       if (notify) {
-        showToast(`Scan completed. ${found.length} duplicate candidate(s) found from ${rows.length} record(s).`);
+        showToast(
+          `Scan completed. ${visibleFound.length} visible duplicate candidate(s) found from ${rows.length} record(s).`,
+        );
       }
-    } catch {
+    } catch (error) {
       if (notify) {
-        showToast("Scan failed. Unable to reach the API.");
+        showToast(error instanceof Error ? `Scan failed: ${error.message}` : "Scan failed.");
       }
     } finally {
       setIsScanning(false);
@@ -470,12 +567,63 @@ export default function DuplicateDetectionPage({
   };
 
   useEffect(() => {
+    if (importReviewCases) {
+      setCases(importReviewCases);
+      return;
+    }
     void runRealScan(false);
-  }, []);
+  }, [importReviewCases]);
 
   const triggerScan = () => {
     setMetricsRefresh((count) => count + 1);
     void runRealScan(true);
+  };
+
+  if (importReviewCases && importReviewCompleted) {
+    return (
+      <div className="records-page-container duplicate-detection-page">
+        <div className="duplicate-list-content">
+          <div className="page-header">
+            <div>
+              <h1>{km ? "បានបញ្ចប់ការត្រួតពិនិត្យទិន្នន័យស្ទួន" : "Duplicate review complete"}</h1>
+              <p>
+                {km
+                  ? `បានពិនិត្យគូឈ្មោះដែលមានលទ្ធភាពស្ទួនខ្ពស់ចំនួន ${importReviewCases.length}។`
+                  : `Reviewed all ${importReviewCases.length} high-potential name pair(s).`}
+              </p>
+            </div>
+            <div className="page-actions">
+              <button className="btn btn-primary" onClick={onBackToList} type="button">
+                <CheckCheck size={16} />
+                <span>{km ? "រួចរាល់ — ត្រឡប់ទៅការនាំចូល" : "Done — return to import"}</span>
+              </button>
+            </div>
+          </div>
+          <section className="card" role="status" style={{ padding: "1.5rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <CheckCircle2 size={22} color="var(--success, #16803c)" />
+              <div>
+                <h2>{km ? "គូទាំងអស់ត្រូវបានពិនិត្យរួចរាល់" : "All candidate pairs have been reviewed"}</h2>
+                <p>
+                  {km
+                    ? "ត្រឡប់ទៅការនាំចូលដើម្បីបញ្ចប់ការរក្សាទុកទិន្នន័យ។"
+                    : "Return to the import wizard to finish saving the records."}
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  const applyImportReviewDecision = (
+    caseId: string,
+    samePerson: boolean,
+    choices?: ImportFieldChoices,
+  ) => {
+    const message = onImportReviewDecision?.(caseId, samePerson, choices);
+    setImportReviewMessage(message || null);
   };
 
   if (reviewCaseId) {
@@ -487,9 +635,20 @@ export default function DuplicateDetectionPage({
         requestedCaseId={reviewCaseId}
         onBack={onBackToList}
         onConfirmMatch={() => {
-          resolveCase(reviewCaseId);
-          onBackToList();
+          if (onImportReviewDecision) {
+            applyImportReviewDecision(reviewCaseId, true);
+          } else {
+            resolveCase(reviewCaseId);
+            onBackToList();
+          }
         }}
+        importReviewMessage={importReviewMessage}
+        onImportDecision={
+          onImportReviewDecision
+            ? (samePerson, choices) =>
+                applyImportReviewDecision(reviewCaseId, samePerson, choices)
+            : undefined
+        }
       />
     );
   }
@@ -503,6 +662,28 @@ export default function DuplicateDetectionPage({
             <h1>{km ? "ការរកឃើញទិន្នន័យស្ទួន" : "Duplicate Detection"}</h1>
           </div>
           <div className="page-actions">
+            {!importReviewCases && cases.length > 0 && (
+              <button
+                className="btn btn-secondary"
+                onClick={() => dismissCases(cases.map((duplicateCase) => duplicateCase.id))}
+                disabled={isScanning}
+                type="button"
+              >
+                <EyeOff size={15} />
+                <span>Hide candidates</span>
+              </button>
+            )}
+            {!importReviewCases && dismissedCaseIds.length > 0 && (
+              <button
+                className="btn btn-secondary"
+                onClick={restoreDismissedCases}
+                disabled={isScanning}
+                type="button"
+              >
+                <Eye size={15} />
+                <span>Show hidden ({dismissedCaseIds.length})</span>
+              </button>
+            )}
             <button className="btn btn-secondary" onClick={exportCSV} type="button">
               <Download size={15} />
               <span>{km ? "នាំចេញលទ្ធផល" : "Export results"}</span>
@@ -841,10 +1022,10 @@ export default function DuplicateDetectionPage({
                 </button>
                 <button
                   className="btn btn-secondary btn-sm danger"
-                  onClick={handleBulkDelete}
+                  onClick={() => dismissCases(selectedIds)}
                   type="button"
                 >
-                  <Trash2 size={14} /> Delete
+                  <EyeOff size={14} /> Hide selected
                 </button>
                 <button
                   className="btn btn-ghost btn-sm"
@@ -1136,7 +1317,9 @@ export default function DuplicateDetectionPage({
                         {actionMenuRowId === row.id && (
                           <div
                             className={`row-action-popover ${
-                              rowIndex >= pageRows.length - 2 && pageRows.length > 2 ? "open-up" : ""
+                              rowIndex >= pageRows.length - 2 && pageRows.length > 2
+                                ? "open-up"
+                                : ""
                             }`}
                             role="menu"
                             onMouseEnter={() => {
@@ -1177,14 +1360,12 @@ export default function DuplicateDetectionPage({
                               role="menuitem"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setCases((prev) => prev.filter((c) => c.id !== row.id));
-                                setSelectedIds((prev) => prev.filter((id) => id !== row.id));
+                                dismissCases([row.id]);
                                 setActionMenuRowId(null);
-                                showToast(`Case ${row.id} deleted.`);
                               }}
                             >
-                              <Trash2 size={15} />
-                              <span>Delete case</span>
+                              <EyeOff size={15} />
+                              <span>Hide case</span>
                             </button>
                           </div>
                         )}
@@ -1274,7 +1455,7 @@ export default function DuplicateDetectionPage({
             <button
               key={pageNumber}
               className={`pagination-num ${page === pageNumber ? "active" : ""}`}
-                aria-current={page === pageNumber ? "page" : undefined}
+              aria-current={page === pageNumber ? "page" : undefined}
               onClick={() => setPage(pageNumber)}
               type="button"
             >

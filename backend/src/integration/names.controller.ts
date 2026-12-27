@@ -4,6 +4,7 @@ import { NlpService } from '../nlp/nlp.service.js';
 import { toPublicCompareResult } from './compare-result.js';
 
 export const MAX_NAME_LENGTH = 150;
+const MAX_DUPLICATE_CANDIDATES = 50;
 const ALLOWED_FIELDS = new Set(['firstName', 'secondName']);
 const CONTROL_CHARACTERS = /\p{Cc}/u;
 const MARKUP = /[<>]/u;
@@ -24,6 +25,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function invalidInput(details: FieldIssue[]): BadRequestException {
   return new BadRequestException({
     message: 'Invalid comparison input.',
+    details,
+  });
+}
+
+function invalidDuplicateInput(details: FieldIssue[]): BadRequestException {
+  return new BadRequestException({
+    message: 'Invalid duplicate-check input.',
     details,
   });
 }
@@ -128,6 +136,70 @@ export class NamesController {
     return {
       success: true,
       data: toPublicCompareResult(result, firstName.value, secondName.value),
+    };
+  }
+
+  @Post('duplicates/check')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Compare one name against a bounded list of candidates' })
+  @ApiBody({
+    description: 'One Khmer or Latin name and up to 50 candidate names.',
+    schema: {
+      type: 'object',
+      required: ['name', 'candidates'],
+      properties: {
+        name: { type: 'string', example: 'សុខ ដារ៉ា' },
+        candidates: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_DUPLICATE_CANDIDATES,
+          items: { type: 'string' },
+        },
+      },
+    },
+  })
+  @ApiOkResponse({ description: 'Per-candidate component scores and best match.' })
+  @ApiBadGatewayResponse({ description: 'The internal NLP service failed or was unavailable.' })
+  async checkDuplicates(@Body() body: unknown) {
+    if (!isRecord(body)) {
+      throw invalidDuplicateInput([]);
+    }
+
+    const details: FieldIssue[] = Object.keys(body)
+      .filter((key) => key !== 'name' && key !== 'candidates')
+      .map((field) => ({ field, message: 'Field is not allowed.' }));
+    const name = validateName(body.name);
+    if ('error' in name) {
+      details.push({ field: 'name', message: name.error });
+    }
+
+    const candidates: string[] = [];
+    if (!Array.isArray(body.candidates)) {
+      details.push({ field: 'candidates', message: 'Candidates must be an array.' });
+    } else {
+      if (body.candidates.length === 0 || body.candidates.length > MAX_DUPLICATE_CANDIDATES) {
+        details.push({
+          field: 'candidates',
+          message: `Provide between 1 and ${MAX_DUPLICATE_CANDIDATES} candidate names.`,
+        });
+      }
+      body.candidates.forEach((candidate, index) => {
+        const result = validateName(candidate);
+        if ('error' in result) {
+          details.push({ field: `candidates[${index}]`, message: result.error });
+        } else {
+          candidates.push(result.value);
+        }
+      });
+    }
+
+    if (details.length > 0 || !('value' in name)) {
+      throw invalidDuplicateInput(details);
+    }
+
+    return {
+      success: true,
+      data: await this.nlp.checkDuplicates(name.value, candidates),
     };
   }
 

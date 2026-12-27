@@ -18659,6 +18659,13 @@ body {
   border-radius: inherit;
 }
 
+.review-score-note {
+  margin: 8px 0 0;
+  color: var(--rv-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .review-signal-list {
   display: grid;
   gap: 10px;
