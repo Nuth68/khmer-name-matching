@@ -420,28 +420,28 @@ export class IdentitiesController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPERADMIN', 'ADMIN')
-  @ApiOperation({ summary: 'Soft-delete (archive) an identity record (Admin only)' })
-  @ApiOkResponse({ description: 'Identity record archived and restorable by an Admin.' })
+  @ApiOperation({ summary: 'Permanently delete an identity record (Admin only)' })
+  @ApiOkResponse({ description: 'Identity record permanently deleted from PostgreSQL.' })
   async remove(@Param('id') id: string, @Req() request: AuthenticatedRequest) {
     const identifier = parseRecordIdentifier(id);
     const { rows } = await this.pool.query<DeletedIdentityRow>(
-      `UPDATE identity_records
-       SET status = 'inactive', updated_by = $3
+      `DELETE FROM identity_records
        WHERE organization_id = $1
          AND (id::text = lower($2) OR external_ref = $2)
        RETURNING id, external_ref, status`,
-      [request.user.organizationId, identifier, request.user.id],
+      [request.user.organizationId, identifier],
     );
-    if (!rows[0]) {
+    const record = rows[0];
+    if (!record) {
       throw new NotFoundException('Identity record not found.');
     }
     return {
       success: true,
       data: {
-        id: rows[0].id,
-        externalRef: rows[0].external_ref,
-        status: rows[0].status,
-        archived: true,
+        id: record.id,
+        externalRef: record.external_ref,
+        status: 'deleted',
+        deleted: true,
       },
     };
   }

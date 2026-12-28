@@ -44,6 +44,7 @@ type ImportedDuplicateReview = {
     samePerson: boolean,
     choices?: ImportFieldChoices,
   ) => string | void;
+  onSkip?: () => void;
 };
 
 const HIDDEN_PAGE_ROUTES = new Set([
@@ -140,10 +141,18 @@ function AuthenticatedWorkspace() {
       samePerson: boolean,
       choices?: ImportFieldChoices,
     ) => string | void,
+    onSkip?: () => void,
   ) => {
-    setImportedDuplicateReview({ cases, caseId, completed: false, onDecision });
+    setImportedDuplicateReview({ cases, caseId, completed: false, onDecision, onSkip });
     setDuplicateCaseId(null);
     setActive("Duplicate Detection");
+  };
+
+  const handleSkipImportedDuplicateReview = () => {
+    const skip = importedDuplicateReview?.onSkip;
+    setImportedDuplicateReview(null);
+    setActive("Import & Export");
+    skip?.();
   };
 
   const handleImportedDuplicateCaseChange = (caseId: string | null) => {
@@ -235,6 +244,9 @@ function AuthenticatedWorkspace() {
             }
           }}
           onImportReviewDecision={importedDuplicateReview?.onDecision}
+          onSkipImportReview={
+            importedDuplicateReview?.onSkip ? handleSkipImportedDuplicateReview : undefined
+          }
           onPendingCountChange={setDuplicatePendingCount}
           language={language}
         />
