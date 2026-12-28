@@ -114,6 +114,7 @@ type DuplicateDetectionPageProps = {
     samePerson: boolean,
     choices?: ImportFieldChoices,
   ) => string | void;
+  onSkipImportReview?: () => void;
   onPendingCountChange?: (count: number) => void;
   language?: "en" | "km";
 };
@@ -125,6 +126,7 @@ export default function DuplicateDetectionPage({
   onReviewCase,
   onBackToList,
   onImportReviewDecision,
+  onSkipImportReview,
   onPendingCountChange,
   language = "en",
 }: DuplicateDetectionPageProps) {
@@ -618,6 +620,7 @@ export default function DuplicateDetectionPage({
                 applyImportReviewDecision(reviewCaseId, samePerson, choices)
             : undefined
         }
+        onSkipImport={onSkipImportReview}
       />
     );
   }

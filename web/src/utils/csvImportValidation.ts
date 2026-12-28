@@ -324,7 +324,11 @@ export async function validateCsvFileClient(file: File): Promise<CsvClientValida
       const formatCell = (val: unknown): string => {
         if (val === null || val === undefined) return "";
         if (val instanceof Date) {
-          return Number.isNaN(val.getTime()) ? "" : val.toISOString().slice(0, 10);
+          if (Number.isNaN(val.getTime())) return "";
+          const y = String(val.getFullYear()).padStart(4, "0");
+          const m = String(val.getMonth() + 1).padStart(2, "0");
+          const d = String(val.getDate()).padStart(2, "0");
+          return `${y}-${m}-${d}`;
         }
         return String(val).trim();
       };

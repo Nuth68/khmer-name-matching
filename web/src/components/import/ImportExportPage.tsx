@@ -55,6 +55,7 @@ type Props = {
       samePerson: boolean,
       choices?: ImportFieldChoices,
     ) => string | void,
+    onSkip?: () => void,
   ) => void;
   onDuplicateReviewCaseChange?: (caseId: string | null) => void;
   onDuplicateReviewComplete?: () => void;
@@ -218,11 +219,13 @@ export default function ImportExportPage({
   const importReviewDecisionRef = useRef<
     (caseId: string, samePerson: boolean, choices?: ImportFieldChoices) => string | void
   >(() => undefined);
+  const importSkipReviewRef = useRef<() => void>(() => undefined);
   const forwardImportReviewDecision = (
     caseId: string,
     samePerson: boolean,
     choices?: ImportFieldChoices,
   ) => importReviewDecisionRef.current(caseId, samePerson, choices);
+  const forwardImportSkipReview = () => importSkipReviewRef.current();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedFile, setSelectedFile] = useState<SelectedCsvFile | null>(null);
@@ -366,6 +369,7 @@ export default function ImportExportPage({
             detectionCases,
             detectionCases[0].id,
             forwardImportReviewDecision,
+            forwardImportSkipReview,
           );
         }
       }
@@ -436,7 +440,12 @@ export default function ImportExportPage({
   ).length;
 
   const openImportedDuplicateReview = (caseId: string) => {
-    onOpenDuplicateReview?.(duplicateDetectionCases, caseId, forwardImportReviewDecision);
+    onOpenDuplicateReview?.(
+      duplicateDetectionCases,
+      caseId,
+      forwardImportReviewDecision,
+      forwardImportSkipReview,
+    );
   };
 
   const resumeImportedDuplicateReview = () => {
@@ -489,6 +498,13 @@ export default function ImportExportPage({
     }
   };
   importReviewDecisionRef.current = handleImportReviewDecision;
+  importSkipReviewRef.current = () => {
+    void handleExecuteImport({
+      skipRows: [],
+      rowOverrides: [],
+      existingUpdates: [],
+    });
+  };
 
   const handleConfirmImport = () => {
     try {
@@ -752,18 +768,37 @@ export default function ImportExportPage({
                         and saved student records.
                       </p>
                     </div>
-                    <button
-                      className="btn btn-secondary"
-                      onClick={() => {
-                        abortControllerRef.current?.abort();
-                        abortControllerRef.current = null;
-                        setIsCheckingDuplicates(false);
-                        setStep(2);
-                      }}
-                      type="button"
-                    >
-                      Cancel check
-                    </button>
+                    <div style={{ display: "flex", gap: 10 }}>
+                      <button
+                        className="btn btn-secondary"
+                        disabled={!isAuthorized}
+                        onClick={() => {
+                          abortControllerRef.current?.abort();
+                          abortControllerRef.current = null;
+                          setIsCheckingDuplicates(false);
+                          void handleExecuteImport({
+                            skipRows: [],
+                            rowOverrides: [],
+                            existingUpdates: [],
+                          });
+                        }}
+                        type="button"
+                      >
+                        Skip &amp; import now
+                      </button>
+                      <button
+                        className="btn btn-secondary"
+                        onClick={() => {
+                          abortControllerRef.current?.abort();
+                          abortControllerRef.current = null;
+                          setIsCheckingDuplicates(false);
+                          setStep(2);
+                        }}
+                        type="button"
+                      >
+                        Cancel check
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <>
@@ -960,31 +995,59 @@ export default function ImportExportPage({
       )}
 
       {step === 2 && selectedFile && (
-        <ImportStepActionFooter
-          disabled={!isAuthorized}
-          onClick={() => void handleRunDuplicateCheck()}
-          className="import-page-action-footer"
-        >
-          <FileSearch size={16} />
-          <span>Check for duplicates</span>
-        </ImportStepActionFooter>
+        <div className="import-page-action-footer" style={{ display: "flex", gap: 10 }}>
+          <button
+            className="btn btn-secondary"
+            disabled={!isAuthorized}
+            onClick={() =>
+              void handleExecuteImport({ skipRows: [], rowOverrides: [], existingUpdates: [] })
+            }
+            type="button"
+          >
+            Skip check &amp; import
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={!isAuthorized}
+            onClick={() => void handleRunDuplicateCheck()}
+            type="button"
+          >
+            <FileSearch size={16} />
+            <span>Check for duplicates</span>
+          </button>
+        </div>
       )}
 
       {step === 3 &&
         !isCheckingDuplicates &&
         !duplicateCheckError && (
-        <ImportStepActionFooter
-          disabled={!isAuthorized}
-          onClick={pendingDuplicateCount > 0 ? resumeImportedDuplicateReview : handleConfirmImport}
-          className="import-page-action-footer"
-        >
-          {pendingDuplicateCount > 0 ? <FileSearch size={16} /> : <CheckCircle2 size={16} />}
-          <span>
-            {pendingDuplicateCount > 0
-              ? `Open Duplicate Detection (${pendingDuplicateCount} pair(s) left)`
-              : "Finish review & import rows"}
-          </span>
-        </ImportStepActionFooter>
+        <div className="import-page-action-footer" style={{ display: "flex", gap: 10 }}>
+          {pendingDuplicateCount > 0 && (
+            <button
+              className="btn btn-secondary"
+              disabled={!isAuthorized}
+              onClick={() =>
+                void handleExecuteImport({ skipRows: [], rowOverrides: [], existingUpdates: [] })
+              }
+              type="button"
+            >
+              Skip review &amp; import
+            </button>
+          )}
+          <button
+            className="btn btn-primary"
+            disabled={!isAuthorized}
+            onClick={pendingDuplicateCount > 0 ? resumeImportedDuplicateReview : handleConfirmImport}
+            type="button"
+          >
+            {pendingDuplicateCount > 0 ? <FileSearch size={16} /> : <CheckCircle2 size={16} />}
+            <span>
+              {pendingDuplicateCount > 0
+                ? `Open Duplicate Detection (${pendingDuplicateCount} pair(s) left)`
+                : "Finish review & import rows"}
+            </span>
+          </button>
+        </div>
       )}
 
       {step === 3 &&
@@ -993,6 +1056,16 @@ export default function ImportExportPage({
         <div className="import-page-action-footer">
           <button className="btn btn-secondary" onClick={() => setStep(2)} type="button">
             Back to Preview
+          </button>
+          <button
+            className="btn btn-secondary"
+            disabled={!isAuthorized}
+            onClick={() =>
+              void handleExecuteImport({ skipRows: [], rowOverrides: [], existingUpdates: [] })
+            }
+            type="button"
+          >
+            Skip review &amp; import
           </button>
           <button className="btn btn-primary" onClick={() => void handleRunDuplicateCheck()} type="button">
             Retry duplicate check

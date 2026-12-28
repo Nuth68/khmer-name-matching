@@ -39,6 +39,7 @@ type ReviewMergePageProps = {
   onConfirmMatch: () => void;
   importReviewMessage?: string | null;
   onImportDecision?: (samePerson: boolean, choices?: ImportFieldChoices) => void;
+  onSkipImport?: () => void;
 };
 
 const FIELD_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
@@ -48,6 +49,13 @@ const FIELD_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
   province: MapPin,
   document: FileText,
 };
+
+function normalizeGender(value: string | undefined): string {
+  const g = (value ?? "").trim().toLowerCase();
+  if (g === "m") return "male";
+  if (g === "f") return "female";
+  return g;
+}
 
 function valuesMatch(first: string, second: string): boolean {
   return first.trim().toLocaleLowerCase() === second.trim().toLocaleLowerCase();
@@ -98,16 +106,21 @@ function buildFields(duplicateCase: DuplicateCase): ReviewField[] {
     {
       id: "gender",
       label: "Gender",
-      a: duplicateCase.genderA ?? "—",
-      b: duplicateCase.genderB ?? "—",
-      status: valuesMatch(duplicateCase.genderA ?? "—", duplicateCase.genderB ?? "—")
+      a: normalizeGender(duplicateCase.genderA) || duplicateCase.genderA || "—",
+      b: normalizeGender(duplicateCase.genderB) || duplicateCase.genderB || "—",
+      status: valuesMatch(
+        normalizeGender(duplicateCase.genderA) || "—",
+        normalizeGender(duplicateCase.genderB) || "—",
+      )
         ? "same"
         : "conflict",
       hint: "The recorded genders differ",
       importChoiceKey: "gender",
-      requiresImportChoice:
-        Boolean(duplicateCase.genderA && duplicateCase.genderB) &&
-        !valuesMatch(duplicateCase.genderA ?? "", duplicateCase.genderB ?? ""),
+      requiresImportChoice: (() => {
+        const ga = normalizeGender(duplicateCase.genderA);
+        const gb = normalizeGender(duplicateCase.genderB);
+        return Boolean(ga && gb) && !valuesMatch(ga, gb);
+      })(),
     },
     {
       id: "phone",
@@ -143,6 +156,7 @@ export default function ReviewMergePage({
   onConfirmMatch,
   importReviewMessage,
   onImportDecision,
+  onSkipImport,
 }: ReviewMergePageProps) {
   if (!duplicateCase) {
     return <MissingCase caseId={requestedCaseId} onBack={onBack} />;
@@ -155,6 +169,7 @@ export default function ReviewMergePage({
       onBack={onBack}
       importReviewMessage={importReviewMessage}
       onImportDecision={onImportDecision}
+      onSkipImport={onSkipImport}
     />
   );
 }
@@ -190,12 +205,14 @@ function CaseReview({
   onBack,
   importReviewMessage,
   onImportDecision,
+  onSkipImport,
 }: {
   duplicateCase: DuplicateCase;
   onConfirmMatch: () => void;
   onBack: () => void;
   importReviewMessage?: string | null;
   onImportDecision?: (samePerson: boolean, choices?: ImportFieldChoices) => void;
+  onSkipImport?: () => void;
 }) {
   const fields = buildFields(duplicateCase);
   const selectableFields = fields.filter((field) => field.status !== "same");
@@ -381,6 +398,15 @@ function CaseReview({
                   >
                     Not the same person
                   </button>
+                  {onSkipImport && (
+                    <button
+                      className="btn btn-secondary full-btn"
+                      onClick={onSkipImport}
+                      type="button"
+                    >
+                      Skip review &amp; import
+                    </button>
+                  )}
                 </div>
                 {hasUnresolvedImportChoices && (
                   <p role="status">Choose A or B for each conflicting field before merging.</p>
@@ -437,9 +463,10 @@ function ReviewFieldRow({
 }) {
   const needsChoice = !readOnly && field.status !== "same" && !selected;
   const FieldIcon = FIELD_ICONS[field.id];
+  const isReadOnlyConflict = readOnly && field.status === "conflict";
   return (
     <div
-      className={`review-grid review-row is-${field.status} ${needsChoice ? "needs-choice" : ""}`}
+      className={`review-grid review-row is-${isReadOnlyConflict ? "readonly" : field.status} ${needsChoice ? "needs-choice" : ""}`}
       role={field.status === "same" || readOnly ? undefined : "radiogroup"}
       aria-label={field.status === "same" || readOnly ? undefined : `Choose ${field.label}`}
     >
@@ -450,7 +477,7 @@ function ReviewFieldRow({
           </div>
         )}
         <strong>{field.label}</strong>
-        {field.status === "conflict" && (
+        {field.status === "conflict" && !readOnly && (
           <span className={`review-status is-${field.status}`}>
             <AlertCircle size={12} strokeWidth={2.5} />
             Conflict
@@ -469,13 +496,23 @@ function ReviewFieldRow({
             const value = source === "a" ? field.a : field.b;
             const khmer = source === "a" ? field.khmerA : field.khmerB;
             return (
-              <div key={source} className="review-choice">
-                <span className={`review-choice-value ${khmer ? "khmer" : ""}`}>{value}</span>
-                <small>Record {source.toUpperCase()}</small>
+              <div key={source} className="review-choice" style={{ cursor: "default", opacity: 0.85 }}>
+                <span className="review-choice-body">
+                  <span className={`review-choice-value ${khmer ? "khmer" : ""}`}>{value}</span>
+                  <small>
+                    {field.id === "document" && source === "b"
+                      ? "Saved record ID (kept automatically)"
+                      : `From record ${source.toUpperCase()} (read-only)`}
+                  </small>
+                </span>
               </div>
             );
           })}
-          {field.hint && <p className="review-row-hint">{field.hint}</p>}
+          <p className="review-row-hint">
+            {field.id === "document"
+              ? "The saved record keeps its external reference; no selection is required."
+              : field.hint}
+          </p>
         </>
       ) : (
         <>

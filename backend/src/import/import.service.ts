@@ -226,20 +226,42 @@ export class ImportService {
             `SELECT id FROM identity_records WHERE organization_id = $1 AND external_ref = $2 LIMIT 1`,
             [actor.organizationId, item.externalRef],
           );
+          let resolvedExternalRef = item.externalRef;
           if (dupCheck.rows.length > 0) {
             if (mergedTargetRows.has(parsed.rowNumber)) {
               throw new BadRequestException(
                 `Merged CSV row ${parsed.rowNumber} conflicts with an existing external reference.`,
               );
             }
-            await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
-            rejectedRows.push({
-              row: parsed.rowNumber,
-              externalRef: item.externalRef,
-              code: 'DUPLICATE_EXTERNAL_REF',
-              reason: 'external_ref already exists in organization (no auto-merge).',
-            });
-            continue;
+            let suffix = 1;
+            let foundUnique = false;
+            while (suffix <= 1000) {
+              const tag = `-dup${suffix}`;
+              const candidate = `${item.externalRef.slice(0, 64 - tag.length)}${tag}`;
+              if (!seenRefs.has(candidate)) {
+                const candidateCheck = await client.query<{ id: string }>(
+                  `SELECT id FROM identity_records WHERE organization_id = $1 AND external_ref = $2 LIMIT 1`,
+                  [actor.organizationId, candidate],
+                );
+                if (candidateCheck.rows.length === 0) {
+                  resolvedExternalRef = candidate;
+                  seenRefs.add(candidate);
+                  foundUnique = true;
+                  break;
+                }
+              }
+              suffix += 1;
+            }
+            if (!foundUnique) {
+              await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+              rejectedRows.push({
+                row: parsed.rowNumber,
+                externalRef: item.externalRef,
+                code: 'DUPLICATE_EXTERNAL_REF',
+                reason: 'external_ref already exists in organization and no unique suffix was available.',
+              });
+              continue;
+            }
           }
 
           const insertedRecord = await client.query<{ id: string }>(
@@ -247,7 +269,7 @@ export class ImportService {
                organization_id, external_ref, status, date_of_birth, gender, created_by, updated_by
              ) VALUES ($1, $2, 'active', $3, $4, $5, $5)
              RETURNING id`,
-            [actor.organizationId, item.externalRef, item.dateOfBirth, item.gender, actor.id],
+            [actor.organizationId, resolvedExternalRef, item.dateOfBirth, item.gender, actor.id],
           );
           const recordId = insertedRecord.rows[0].id;
 

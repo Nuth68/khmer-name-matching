@@ -45,19 +45,26 @@ function selectedName(record: ImportDuplicateRecord): string {
   return record.latinName || primaryName(record);
 }
 
+function normalizeGender(value: string): string {
+  const normalized = value.trim().toLocaleLowerCase();
+  if (normalized === "m") return "male";
+  if (normalized === "f") return "female";
+  return normalized;
+}
+
 function needsImportChoice(candidate: ImportDuplicateCase, field: ImportChoiceField): boolean {
   const first =
     field === "name"
       ? primaryName(candidate.a)
       : field === "date_of_birth"
         ? candidate.a.dateOfBirth
-        : candidate.a.gender;
+        : normalizeGender(candidate.a.gender);
   const second =
     field === "name"
       ? primaryName(candidate.b)
       : field === "date_of_birth"
         ? candidate.b.dateOfBirth
-        : candidate.b.gender;
+        : normalizeGender(candidate.b.gender);
   return Boolean(first && second && first.trim().toLocaleLowerCase() !== second.trim().toLocaleLowerCase());
 }
 
@@ -73,7 +80,7 @@ function mergeFieldValue(
     case "date_of_birth":
       return record.dateOfBirth;
     case "gender":
-      return record.gender;
+      return normalizeGender(record.gender);
   }
 }
 
@@ -267,7 +274,12 @@ export function createImportMergePlan(
     if (group.length < 2) continue;
     const existing = group.filter((record) => record.kind === "existing");
     if (existing.length > 1) {
-      throw new Error("An import can merge incoming rows into one saved record, not merge saved records together.");
+      const existingLabels = existing
+        .map((record) => record.latinName || record.khmerName || record.externalRef || record.id)
+        .join(" and ");
+      throw new Error(
+        `An import can merge incoming rows into one saved record, not merge saved records together (${existingLabels}). Mark one of those matches as "Not the same person".`,
+      );
     }
 
     const imported = group
