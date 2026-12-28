@@ -1,10 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import {
   AlertCircle,
-  ArrowDown,
   ArrowLeftRight,
-  ArrowUp,
-  ArrowUpDown,
   Calendar,
   Check,
   CheckCheck,
@@ -106,8 +103,6 @@ type DuplicateMetricsState =
   | { status: "loading" | "unavailable" }
   | { status: "loaded"; data: DuplicateMetrics };
 
-type SortField = "id" | "aKhmer" | "score" | "status";
-
 type DuplicateDetectionPageProps = {
   reviewCaseId?: string | null;
   importReviewCases?: DuplicateCase[];
@@ -153,10 +148,6 @@ export default function DuplicateDetectionPage({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [importReviewMessage, setImportReviewMessage] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
-
-  // Sorting
-  const [sortField, setSortField] = useState<SortField>("id");
-  const [sortAsc, setSortAsc] = useState(false);
 
   // Column visibility
   const [visibleCols, setVisibleCols] = useState({
@@ -232,7 +223,7 @@ export default function DuplicateDetectionPage({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Filtered & Sorted Cases
+  // Filtered cases
   const filteredCases = useMemo(() => {
     return cases
       .filter((c) => {
@@ -252,16 +243,8 @@ export default function DuplicateDetectionPage({
           c.signals.toLowerCase().includes(q) ||
           c.provinceA.toLowerCase().includes(q)
         );
-      })
-      .sort((a, b) => {
-        let cmp = 0;
-        if (sortField === "id") cmp = a.id.localeCompare(b.id);
-        else if (sortField === "aKhmer") cmp = a.aKhmer.localeCompare(b.aKhmer);
-        else if (sortField === "score") cmp = a.score - b.score;
-        else if (sortField === "status") cmp = a.status.localeCompare(b.status);
-        return sortAsc ? cmp : -cmp;
       });
-  }, [cases, query, statusTab, scoreFilter, sortField, sortAsc]);
+  }, [cases, query, statusTab, scoreFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCases.length / pageSize));
   const page = Math.min(requestedPage, totalPages);
@@ -293,29 +276,15 @@ export default function DuplicateDetectionPage({
     };
   }, [cases]);
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortAsc(!sortAsc);
-    } else {
-      setSortField(field);
-      setSortAsc(true);
-    }
-  };
-
   const toggleSelectRow = (id: string) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
-  const handleSelectAllOnPage = () => {
+  const selectAllOnPage = () => {
     const pageIds = pageRows.map((r) => r.id);
-    const allSelected = pageIds.every((id) => selectedIds.includes(id));
-    if (allSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
-    } else {
-      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
-    }
+    setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
   };
 
   const handleBulkResolve = () => {
@@ -862,7 +831,7 @@ export default function DuplicateDetectionPage({
                         className="filter-option-item"
                         onClick={() => {
                           setIsSelectMode(true);
-                          handleSelectAllOnPage();
+                          selectAllOnPage();
                           setShowSelectPopover(false);
                         }}
                       >
@@ -1046,113 +1015,15 @@ export default function DuplicateDetectionPage({
             <table className="records-table">
               <thead>
                 <tr>
-                  {isSelectMode && (
-                    <th style={{ width: 64, padding: "0 16px" }}>
-                      <label className="custom-checkbox" aria-label="Select all on page">
-                        <input
-                          type="checkbox"
-                          checked={
-                            pageRows.length > 0 && pageRows.every((r) => selectedIds.includes(r.id))
-                          }
-                          onChange={handleSelectAllOnPage}
-                        />
-                        <span className="checkbox-box">
-                          <Check size={12} className="check-icon" />
-                        </span>
-                      </label>
-                    </th>
-                  )}
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "id" ? "is-active" : ""}`}
-                      onClick={() => handleSort("id")}
-                      type="button"
-                    >
-                      <span>CASE ID</span>
-                      <span className={`table-sort-icon ${sortField === "id" ? "is-active" : ""}`}>
-                        {sortField === "id" ? (
-                          sortAsc ? (
-                            <ArrowUp size={13} />
-                          ) : (
-                            <ArrowDown size={13} />
-                          )
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "aKhmer" ? "is-active" : ""}`}
-                      onClick={() => handleSort("aKhmer")}
-                      type="button"
-                    >
-                      <span>RECORD A</span>
-                      <span
-                        className={`table-sort-icon ${sortField === "aKhmer" ? "is-active" : ""}`}
-                      >
-                        {sortField === "aKhmer" ? (
-                          sortAsc ? (
-                            <ArrowUp size={13} />
-                          ) : (
-                            <ArrowDown size={13} />
-                          )
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
+                  <th>CASE ID</th>
+                  <th>RECORD A</th>
                   {visibleCols.bRecord && <th>POTENTIAL MATCH</th>}
                   {visibleCols.signals && <th>MATCHING SIGNALS</th>}
                   {visibleCols.score && (
-                    <th>
-                      <button
-                        className={`table-sort-btn ${sortField === "score" ? "is-active" : ""}`}
-                        onClick={() => handleSort("score")}
-                        type="button"
-                      >
-                        <span>SIMILARITY</span>
-                        <span
-                          className={`table-sort-icon ${sortField === "score" ? "is-active" : ""}`}
-                        >
-                          {sortField === "score" ? (
-                            sortAsc ? (
-                              <ArrowUp size={13} />
-                            ) : (
-                              <ArrowDown size={13} />
-                            )
-                          ) : (
-                            <ArrowUpDown size={13} />
-                          )}
-                        </span>
-                      </button>
-                    </th>
+                    <th>SIMILARITY</th>
                   )}
                   {visibleCols.status && (
-                    <th>
-                      <button
-                        className={`table-sort-btn ${sortField === "status" ? "is-active" : ""}`}
-                        onClick={() => handleSort("status")}
-                        type="button"
-                      >
-                        <span>STATUS</span>
-                        <span
-                          className={`table-sort-icon ${sortField === "status" ? "is-active" : ""}`}
-                        >
-                          {sortField === "status" ? (
-                            sortAsc ? (
-                              <ArrowUp size={13} />
-                            ) : (
-                              <ArrowDown size={13} />
-                            )
-                          ) : (
-                            <ArrowUpDown size={13} />
-                          )}
-                        </span>
-                      </button>
-                    </th>
+                    <th>STATUS</th>
                   )}
                   <th
                     className="records-sticky-actions"
@@ -1169,6 +1040,8 @@ export default function DuplicateDetectionPage({
                       className={`${selectedIds.includes(row.id) ? "row-selected" : ""} ${
                         isSelectMode ? "is-select-mode" : ""
                       }`}
+                      tabIndex={isSelectMode ? 0 : undefined}
+                      aria-selected={isSelectMode ? selectedIds.includes(row.id) : undefined}
                       onClick={() => {
                         if (isSelectMode) {
                           toggleSelectRow(row.id);
@@ -1176,25 +1049,14 @@ export default function DuplicateDetectionPage({
                           onReviewCase(row.id);
                         }
                       }}
+                      onKeyDown={(event) => {
+                        if (!isSelectMode || event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          toggleSelectRow(row.id);
+                        }
+                      }}
                     >
-                      {isSelectMode && (
-                        <td style={{ width: 64, padding: "0 16px" }}>
-                          <label
-                            className="custom-checkbox"
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label={`Select ${row.id}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedIds.includes(row.id)}
-                              onChange={() => toggleSelectRow(row.id)}
-                            />
-                            <span className="checkbox-box">
-                              <Check size={12} className="check-icon" />
-                            </span>
-                          </label>
-                        </td>
-                      )}
                       <td>
                         <span className="record-id-badge">{row.id}</span>
                       </td>

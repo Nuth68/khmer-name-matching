@@ -11,6 +11,16 @@ export type AuthUser = {
   createdAt: string;
   organization?: string | null;
   profileImageDataUrl?: string | null;
+  jobTitle?: string | null;
+  phone?: string | null;
+};
+
+export type ProfileUpdate = {
+  fullName: string;
+  email: string;
+  jobTitle: string;
+  phone: string;
+  profileImageDataUrl?: string | null;
 };
 
 export type AuthTokenData = {
@@ -156,6 +166,19 @@ export async function fetchCurrentUser(accessToken: string): Promise<AuthUser> {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+  });
+  return parseJsonOrThrow<AuthUser>(response);
+}
+
+export async function updateCurrentUser(accessToken: string, profile: ProfileUpdate): Promise<AuthUser> {
+  const response = await fetch("/api/v1/users/me", {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(profile),
   });
   return parseJsonOrThrow<AuthUser>(response);
 }

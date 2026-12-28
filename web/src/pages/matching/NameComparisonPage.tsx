@@ -650,7 +650,6 @@ export default function NameComparisonPage({ language = "en" }: { language?: "en
             <GitCompareArrows size={22} aria-hidden="true" />
             <div>
               <h2>{km ? "លទ្ធផលប្រៀបធៀប" : "Comparison Result"}</h2>
-              <p>{km ? "ចុចប្រៀបធៀបឈ្មោះ ដើម្បីវាយតម្លៃទិន្នន័យបញ្ចូល។" : "Click Compare Names to evaluate the current inputs."}</p>
             </div>
           </div>
         ) : (

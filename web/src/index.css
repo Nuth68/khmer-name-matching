@@ -9283,67 +9283,6 @@ tbody tr:hover {
   width: 210px;
 }
 
-.table-sort-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: none;
-  padding: 4px 6px;
-  margin: -4px -6px;
-  border-radius: 6px;
-  color: #475467;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.table-sort-btn:hover {
-  background: rgba(15, 23, 42, 0.05);
-  color: #0f172a;
-}
-
-.dark .table-sort-btn {
-  color: #94a3b8;
-}
-
-.dark .table-sort-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
-}
-
-.table-sort-btn.is-active {
-  color: #0f172a;
-  font-weight: 650;
-}
-
-.dark .table-sort-btn.is-active {
-  color: #f1f5f9;
-}
-
-.table-sort-icon {
-  display: none;
-  color: #98a2b3;
-  transition:
-    color 0.15s ease,
-    opacity 0.15s ease;
-}
-
-.table-head-sort-icon {
-  display: none;
-}
-
-.table-sort-btn:hover .table-sort-icon {
-  color: #475467;
-}
-
-.table-sort-icon.is-active {
-  color: var(--primary);
-}
-
 .records-table td {
   height: 60px;
   padding: 0 16px;
@@ -13222,9 +13161,9 @@ tbody tr:hover {
   --step-gap: clamp(18px, 2vw, 40px);
   --step-circle-size: 68px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--step-gap);
-  min-width: 760px;
+  min-width: 900px;
 }
 
 .step-item {
@@ -15055,8 +14994,8 @@ tbody tr:hover {
 
 @media (max-width: 768px) {
   .import-stepper {
-    grid-template-columns: repeat(4, minmax(150px, 1fr));
-    min-width: 680px;
+    grid-template-columns: repeat(5, minmax(150px, 1fr));
+    min-width: 900px;
   }
 
   .import-stepper-card {
@@ -15996,6 +15935,12 @@ tbody tr:hover {
   font-weight: 600;
   margin-right: auto;
   animation: fadeIn 0.2s ease-in;
+}
+
+.settings-profile-error {
+  color: #b42318;
+  font-size: 13px;
+  margin-right: auto;
 }
 
 @keyframes fadeIn {
@@ -20456,8 +20401,8 @@ body {
   z-index: 150;
   bottom: -4px;
   left: 60px;
-  width: min(380px, calc(100vw - 104px));
-  padding: 14px;
+  width: min(320px, calc(100vw - 80px));
+  padding: 12px;
   color: var(--text);
   text-align: left;
   background: var(--surface);
@@ -20792,55 +20737,13 @@ body {
   border-top: 1px solid var(--border);
 }
 
-.km-profile-language {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 0 12px;
-  border-top: 1px solid var(--border);
-}
-
-.km-profile-language > span {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.km-profile-language > div {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--surface-subtle);
-}
-
-.km-profile-language button {
-  min-height: 28px;
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--muted);
-  background: transparent;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.km-profile-language button.is-active {
-  color: var(--primary);
-  background: var(--surface);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-  font-weight: 700;
-}
-
 .km-profile-actions :is(a, button) {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 46px;
-  padding: 8px 12px;
+  min-height: 38px;
+  padding: 6px 9px;
   color: var(--text);
   background: transparent;
   border: 1px solid var(--border);
@@ -20858,7 +20761,7 @@ body {
 }
 
 .km-profile-actions .km-logout-button {
-  min-height: 48px;
+  min-height: 38px;
   color: #c62828;
   border-color: #efc3c3;
 }
@@ -20937,8 +20840,8 @@ body {
     position: fixed;
     right: 16px;
     bottom: 16px;
-    left: 16px;
-    width: auto;
+    left: auto;
+    width: min(320px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     overflow-y: auto;
   }
@@ -20951,63 +20854,66 @@ body {
     width: auto;
   }
 
+}
+
+@media (max-width: 360px) {
   .km-profile-actions {
     grid-template-columns: 1fr;
   }
 }
 
-/* Wide profile/workspace switcher on desktop. */
+/* Compact profile/workspace menu on desktop. */
 @media (min-width: 721px) {
   .km-profile-popover {
-    width: min(420px, calc(100vw - 104px));
-    padding: 14px 16px 16px;
-    border-radius: 18px;
+    width: min(320px, calc(100vw - 104px));
+    padding: 12px;
+    border-radius: 16px;
   }
 
   .km-profile-popover-head {
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 12px;
-    padding: 8px 8px 14px;
+    grid-template-columns: 46px minmax(0, 1fr);
+    gap: 10px;
+    padding: 4px 4px 12px;
   }
 
   .km-profile-avatar,
   .km-profile-avatar img {
-    width: 64px;
-    height: 64px;
+    width: 46px;
+    height: 46px;
   }
 
   .km-profile-popover-head strong {
-    font-size: 18px;
+    font-size: 14px;
   }
 
   .km-profile-popover-head small {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: 3px;
+    font-size: 10px;
   }
 
   .km-workspace-section {
-    padding: 12px 0 10px;
+    padding: 10px 0 8px;
   }
 
   .km-workspace-label {
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 12px;
+    gap: 6px;
+    margin-bottom: 7px;
+    font-size: 10px;
   }
 
   .km-workspace-trigger {
-    grid-template-columns: 48px minmax(0, 1fr) 18px;
-    gap: 10px;
-    min-height: 76px;
-    padding: 10px 12px;
-    border-radius: 14px;
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 9px;
+    min-height: 58px;
+    padding: 7px 9px;
+    border-radius: 11px;
   }
 
   .km-workspace-trigger > span {
-    width: 48px;
-    height: 48px;
-    border-radius: 11px;
-    font-size: 12px;
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    font-size: 10px;
   }
 
   .km-workspace-trigger > span img {
@@ -21017,13 +20923,13 @@ body {
 
   .km-workspace-trigger strong,
   .km-workspace-list strong {
-    font-size: 14px;
+    font-size: 12px;
   }
 
   .km-workspace-trigger small,
   .km-workspace-list small {
-    margin-top: 4px;
-    font-size: 11px;
+    margin-top: 2px;
+    font-size: 9px;
   }
 
   .km-workspace-trigger > svg {
@@ -21059,14 +20965,14 @@ body {
   }
 
   .km-profile-actions {
-    gap: 8px;
-    padding-top: 12px;
+    gap: 7px;
+    padding-top: 10px;
   }
 
   .km-profile-actions :is(a, button) {
-    min-height: 44px;
-    border-radius: 11px;
-    font-size: 13px;
+    min-height: 36px;
+    border-radius: 9px;
+    font-size: 11px;
   }
 }
 
@@ -23872,7 +23778,7 @@ body {
 }
 
 /* Duplicate comparison dossier — mirrors the Identity Records side panel. */
-.duplicate-detection-page .records-table tbody tr:not(.is-select-mode) {
+.duplicate-detection-page .records-table tbody tr {
   cursor: pointer;
 }
 
