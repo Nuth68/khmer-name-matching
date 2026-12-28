@@ -21,6 +21,7 @@ import {
 import { SidebarLanguage, sidebarNavigation, UserRole } from "./sidebarConfig";
 import { settingsNavigation, type SettingsSection } from "../../pages/settings/settingsNavigation";
 import type { BackendUserRole } from "../../utils/authApi";
+import { useAuth } from "../../context/AuthContext";
 
 const NOTIFICATIONS = [
   {
@@ -70,13 +71,6 @@ const NOTIFICATIONS = [
   },
 ];
 
-const CURRENT_WORKSPACE = {
-  name: "National Identity Registry",
-  code: "NIR",
-  initials: "NI",
-  logo: "/assets/Logo.png",
-};
-
 const ROLE_META: Record<UserRole, { label: string; icon: typeof ShieldCheck; className: string }> = {
   admin: { label: "Organization Admin", icon: ShieldCheck, className: "role-admin" },
   reviewer: { label: "Reviewer", icon: ClipboardCheck, className: "role-reviewer" },
@@ -96,7 +90,6 @@ type Props = {
   role?: UserRole;
   backendRole?: BackendUserRole;
   language: SidebarLanguage;
-  onLanguageChange: (language: SidebarLanguage) => void;
   dark: boolean;
   onDarkChange: (dark: boolean) => void;
   duplicatePendingCount?: number;
@@ -114,11 +107,11 @@ export default function AppSidebar({
   role = "admin",
   backendRole,
   language,
-  onLanguageChange,
   dark,
   onDarkChange,
   duplicatePendingCount,
 }: Props) {
+  const { user, logout, refreshUser } = useAuth();
   const availableGroups = useMemo(
     () =>
       sidebarNavigation
@@ -160,8 +153,20 @@ export default function AppSidebar({
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const avatarRef = useRef<HTMLButtonElement>(null);
-  const currentWorkspace = CURRENT_WORKSPACE;
-  const roleMeta = ROLE_META[role];
+  const organizationName = user?.organization?.trim() || "Organization unavailable";
+  const organizationInitials = organizationName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+  const avatarUrl = user?.profileImageDataUrl || "/assets/default-avatar.svg";
+  const profileRole: UserRole = backendRole === "REVIEWER"
+    ? "reviewer"
+    : backendRole === "VIEWER"
+      ? "analyst"
+      : role;
+  const roleMeta = ROLE_META[profileRole];
   const RoleIcon = roleMeta.icon;
 
   // Close on outside click
@@ -358,15 +363,16 @@ export default function AppSidebar({
               ref={avatarRef}
               className={`km-rail-avatar ${profileOpen ? "is-open" : ""}`}
               onClick={() => {
+                if (!profileOpen) void refreshUser().catch(() => {});
                 setProfileOpen((open) => !open);
                 setNotifOpen(false);
               }}
               aria-label="Open profile and workspace menu"
               aria-haspopup="dialog"
               aria-expanded={profileOpen}
-              title={`Chenda Sok — ${roleMeta.label}`}
+              title={`${user?.fullName || "Profile"} — ${roleMeta.label}`}
             >
-              <img src="/assets/default-avatar.svg" alt="" />
+              <img src={avatarUrl} alt="" />
               <span className={`km-rail-role-icon ${roleMeta.className}`} aria-label={roleMeta.label}>
                 <RoleIcon size={11} />
               </span>
@@ -380,14 +386,14 @@ export default function AppSidebar({
               >
                 <div className="km-profile-popover-head">
                   <div className="km-profile-avatar">
-                    <img src="/assets/default-avatar.svg" alt="" />
+                    <img src={avatarUrl} alt="" />
                     <span className={`km-profile-role-icon ${roleMeta.className}`} title={roleMeta.label} aria-label={roleMeta.label}>
                       <RoleIcon size={13} />
                     </span>
                   </div>
                   <div>
-                    <strong>Chenda Sok</strong>
-                    <small>chenda.sok@registry.gov.kh</small>
+                    <strong>{user?.fullName || "Profile"}</strong>
+                    <small>{user?.email || ""}</small>
                   </div>
                 </div>
 
@@ -398,49 +404,25 @@ export default function AppSidebar({
                   </div>
                   <div className="km-workspace-trigger">
                     <span>
-                      {currentWorkspace.logo ? (
-                        <img src={currentWorkspace.logo} alt="" />
-                      ) : (
-                        currentWorkspace.initials
-                      )}
+                      {organizationInitials}
                     </span>
                     <div>
-                      <strong>{currentWorkspace.name}</strong>
-                      <small>{currentWorkspace.code} workspace</small>
+                      <strong>{organizationName}</strong>
+                      <small>Workspace</small>
                     </div>
                   </div>
                 </div>
 
-                <div className="km-profile-language" aria-label="Language">
-                  <span>{language === "km" ? "ភាសា" : "Language"}</span>
-                  <div role="group" aria-label="Select language">
-                    <button
-                      type="button"
-                      className={language === "en" ? "is-active" : ""}
-                      onClick={() => onLanguageChange("en")}
-                    >
-                      English
-                    </button>
-                    <button
-                      type="button"
-                      className={language === "km" ? "is-active" : ""}
-                      onClick={() => onLanguageChange("km")}
-                    >
-                      ខ្មែរ
-                    </button>
-                  </div>
-                </div>
-
                 <div className="km-profile-actions">
-                  <a className="km-login-link" href="/login">
+                  <button className="km-login-link" type="button" onClick={() => void logout()}>
                     <LogIn size={16} /> Login page
-                  </a>
+                  </button>
                   <button
                     className="km-logout-button"
                     type="button"
                     onClick={() => {
                       setProfileOpen(false);
-                      window.dispatchEvent(new CustomEvent("k-id:logout"));
+                      void logout();
                     }}
                   >
                     <LogOut size={16} /> Logout

@@ -1,14 +1,4 @@
-import React, { createContext, useContext } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import type { SortDescriptor } from "../../../types/react-aria-components";
-
-// Context for sorting
-interface TableContextValue {
-  sortDescriptor?: SortDescriptor;
-  onSortChange?: (descriptor: SortDescriptor) => void;
-}
-
-const TableContext = createContext<TableContextValue>({});
+import React from "react";
 
 // ==========================================
 // TableCard Components
@@ -68,26 +58,20 @@ export interface TableProps {
   children: React.ReactNode;
   "aria-label"?: string;
   selectionMode?: "none" | "single" | "multiple";
-  sortDescriptor?: SortDescriptor;
-  onSortChange?: (descriptor: SortDescriptor) => void;
   className?: string;
 }
 
 export const TableRoot: React.FC<TableProps> = ({
   children,
-  sortDescriptor,
-  onSortChange,
   className = "",
   ...props
 }) => {
   return (
-    <TableContext.Provider value={{ sortDescriptor, onSortChange }}>
-      <div className="w-full overflow-x-auto">
-        <table className={`w-full text-left border-collapse ${className}`} {...props}>
-          {children}
-        </table>
-      </div>
-    </TableContext.Provider>
+    <div className="w-full overflow-x-auto">
+      <table className={`w-full text-left border-collapse ${className}`} {...props}>
+        {children}
+      </table>
+    </div>
   );
 };
 
@@ -110,53 +94,21 @@ export interface TableHeadProps {
   id?: string;
   label?: React.ReactNode;
   isRowHeader?: boolean;
-  allowsSorting?: boolean;
   className?: string;
   children?: React.ReactNode;
 }
 
 export const TableHead: React.FC<TableHeadProps> = ({
-  id,
   label,
-  allowsSorting = false,
   className = "",
   children,
 }) => {
-  const { sortDescriptor, onSortChange } = useContext(TableContext);
-
-  const isSorted = id && sortDescriptor?.column === id;
-  const isAsc = isSorted && sortDescriptor?.direction === "ascending";
-
-  const handleClick = () => {
-    if (!allowsSorting || !id || !onSortChange) return;
-    onSortChange({
-      column: id,
-      direction: isSorted && isAsc ? "descending" : "ascending",
-    });
-  };
-
   return (
     <th
       scope="col"
-      className={`px-4 py-3 md:px-6 select-none ${allowsSorting ? "cursor-pointer hover:text-slate-900 dark:hover:text-slate-100" : ""} ${className}`}
-      onClick={handleClick}
+      className={`px-4 py-3 md:px-6 select-none ${className}`}
     >
-      <div className="flex items-center gap-1.5">
-        <span>{label ?? children}</span>
-        {allowsSorting && id && (
-          <span className="table-head-sort-icon inline-flex text-slate-400">
-            {isSorted ? (
-              isAsc ? (
-                <ArrowUp size={14} />
-              ) : (
-                <ArrowDown size={14} />
-              )
-            ) : (
-              <span className="w-3.5 h-3.5 inline-block opacity-0 group-hover:opacity-100" />
-            )}
-          </span>
-        )}
-      </div>
+      {label ?? children}
     </th>
   );
 };

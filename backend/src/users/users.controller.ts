@@ -25,6 +25,20 @@ import { UsersService } from './users.service.js';
 export class UsersController {
   constructor(private readonly users: UsersService) {}
 
+  @Patch('me')
+  @Roles('SUPERADMIN', 'ADMIN', 'REVIEWER', 'VIEWER')
+  @ApiOperation({ summary: 'Update the signed-in account profile' })
+  @ApiBody({ schema: { type: 'object', required: ['fullName', 'email'], properties: {
+    fullName: { type: 'string', maxLength: 120 },
+    email: { type: 'string', format: 'email' },
+    jobTitle: { type: 'string', maxLength: 120, nullable: true },
+    phone: { type: 'string', maxLength: 32, nullable: true },
+    profileImageDataUrl: { type: 'string', nullable: true },
+  } } })
+  async updateMe(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return { success: true, data: await this.users.updateOwnProfile(req.user.id, req.user.organizationId, body) };
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPERADMIN')

@@ -1,6 +1,3 @@
-import { useMemo, useState } from "react";
-
-import type { SortDescriptor } from "react-aria-components";
 import customers from "@/components/application/table/customers.json";
 import { Table, TableCard } from "@/components/application/table/table";
 import { Avatar } from "@/components/base/avatar/avatar";
@@ -9,39 +6,6 @@ import { DropdownIconSimple } from "@/components/base/dropdown/dropdown-icon-sim
 import { ProgressBar } from "@/components/base/progress-indicators/progress-indicators";
 
 export const Table02AlternatingFills = () => {
-  const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
-    column: "status",
-    direction: "ascending",
-  });
-
-  const sortedItems = useMemo(() => {
-    return [...customers.items].sort((a, b) => {
-      const first = a[sortDescriptor.column as keyof typeof a];
-      const second = b[sortDescriptor.column as keyof typeof b];
-
-      // Compare numbers or booleans
-      if (
-        (typeof first === "number" && typeof second === "number") ||
-        (typeof first === "boolean" && typeof second === "boolean")
-      ) {
-        return sortDescriptor.direction === "descending"
-          ? (second as number) - (first as number)
-          : (first as number) - (second as number);
-      }
-
-      // Compare strings
-      if (typeof first === "string" && typeof second === "string") {
-        let cmp = first.localeCompare(second);
-        if (sortDescriptor.direction === "descending") {
-          cmp *= -1;
-        }
-        return cmp;
-      }
-
-      return 0;
-    });
-  }, [sortDescriptor]);
-
   return (
     <TableCard.Root>
       <TableCard.Header
@@ -56,18 +20,16 @@ export const Table02AlternatingFills = () => {
       <Table
         aria-label="Team members"
         selectionMode="none"
-        sortDescriptor={sortDescriptor}
-        onSortChange={setSortDescriptor}
       >
         <Table.Header className="bg-primary">
-          <Table.Head id="name" label="Company" isRowHeader allowsSorting />
-          <Table.Head id="status" label="Status" allowsSorting />
-          <Table.Head id="aboutTitle" label="About" allowsSorting />
+          <Table.Head id="name" label="Company" isRowHeader />
+          <Table.Head id="status" label="Status" />
+          <Table.Head id="aboutTitle" label="About" />
           <Table.Head id="users" label="Users" className="md:hidden xl:table-cell" />
-          <Table.Head id="licenseUse" label="License use" allowsSorting className="min-w-55" />
+          <Table.Head id="licenseUse" label="License use" className="min-w-55" />
           <Table.Head id="actions" />
         </Table.Header>
-        <Table.Body items={sortedItems}>
+        <Table.Body items={customers.items}>
           {(item) => (
             <Table.Row id={item.name} key={item.name} className="odd:bg-secondary">
               <Table.Cell>

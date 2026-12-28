@@ -4,9 +4,6 @@ import { useAuth } from "../../context/AuthContext";
 import { fetchAllIdentityRecords } from "../../utils/identityWorkspaceApi";
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   Calendar,
   Check,
   CheckCheck,
@@ -96,16 +93,6 @@ function mapApiIdentityToRecord(row: ApiIdentityRow): ListedIdentityRecord {
   };
 }
 
-type SortField =
-  | "id"
-  | "khmer"
-  | "latin"
-  | "dob"
-  | "gender"
-  | "phone"
-  | "province"
-  | "status";
-
 export default function RecordsPage({
   onViewRecord,
   language = "en",
@@ -167,10 +154,6 @@ export default function RecordsPage({
   const [isDetailClosing, setIsDetailClosing] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sorting
-  const [sortField, setSortField] = useState<SortField>("id");
-  const [sortAsc, setSortAsc] = useState(false);
-
   // Column visibility
   const [visibleCols, setVisibleCols] = useState({
     dob: true,
@@ -230,7 +213,7 @@ export default function RecordsPage({
     };
   }, [records]);
 
-  // Filtered & sorted records
+  // Filtered records
   const filteredRecords = useMemo(() => {
     return records
       .filter((row) => {
@@ -249,15 +232,8 @@ export default function RecordsPage({
           if (!match) return false;
         }
         return true;
-      })
-      .sort((a, b) => {
-        let valA = a[sortField];
-        let valB = b[sortField];
-        if (valA < valB) return sortAsc ? -1 : 1;
-        if (valA > valB) return sortAsc ? 1 : -1;
-        return 0;
       });
-  }, [records, statusTab, query, sortField, sortAsc]);
+  }, [records, statusTab, query]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const page = Math.min(requestedPage, totalPages);
@@ -372,15 +348,6 @@ export default function RecordsPage({
       setDeleteError(`Delete failed: ${error instanceof Error ? error.message : "Unable to reach the API."}`);
     } finally {
       setIsDeleting(false);
-    }
-  };
-
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortAsc(!sortAsc);
-    } else {
-      setSortField(field);
-      setSortAsc(true);
     }
   };
 
@@ -733,143 +700,23 @@ export default function RecordsPage({
           <table className="records-table">
             <thead>
               <tr>
-                <th>
-                  <button
-                    className={`table-sort-btn ${sortField === "id" ? "is-active" : ""}`}
-                    onClick={() => handleSort("id")}
-                    type="button"
-                  >
-                    <span>RECORD ID</span>
-                    <span className={`table-sort-icon ${sortField === "id" ? "is-active" : ""}`}>
-                      {sortField === "id" ? (
-                        sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                      ) : (
-                        <ArrowUpDown size={13} />
-                      )}
-                    </span>
-                  </button>
-                </th>
-                <th>
-                  <button
-                    className={`table-sort-btn ${sortField === "khmer" ? "is-active" : ""}`}
-                    onClick={() => handleSort("khmer")}
-                    type="button"
-                  >
-                    <span>KHMER NAME</span>
-                    <span className={`table-sort-icon ${sortField === "khmer" ? "is-active" : ""}`}>
-                      {sortField === "khmer" ? (
-                        sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                      ) : (
-                        <ArrowUpDown size={13} />
-                      )}
-                    </span>
-                  </button>
-                </th>
-                <th>
-                  <button
-                    className={`table-sort-btn ${sortField === "latin" ? "is-active" : ""}`}
-                    onClick={() => handleSort("latin")}
-                    type="button"
-                  >
-                    <span>LATIN NAME</span>
-                    <span className={`table-sort-icon ${sortField === "latin" ? "is-active" : ""}`}>
-                      {sortField === "latin" ? (
-                        sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                      ) : (
-                        <ArrowUpDown size={13} />
-                      )}
-                    </span>
-                  </button>
-                </th>
+                <th>RECORD ID</th>
+                <th>KHMER NAME</th>
+                <th>LATIN NAME</th>
                 {visibleCols.dob && (
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "dob" ? "is-active" : ""}`}
-                      onClick={() => handleSort("dob")}
-                      type="button"
-                    >
-                      <span>DATE OF BIRTH</span>
-                      <span className={`table-sort-icon ${sortField === "dob" ? "is-active" : ""}`}>
-                        {sortField === "dob" ? (
-                          sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
+                  <th>DATE OF BIRTH</th>
                 )}
                 {visibleCols.gender && (
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "gender" ? "is-active" : ""}`}
-                      onClick={() => handleSort("gender")}
-                      type="button"
-                    >
-                      <span>GENDER</span>
-                      <span className={`table-sort-icon ${sortField === "gender" ? "is-active" : ""}`}>
-                        {sortField === "gender" ? (
-                          sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
+                  <th>GENDER</th>
                 )}
                 {visibleCols.phone && (
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "phone" ? "is-active" : ""}`}
-                      onClick={() => handleSort("phone")}
-                      type="button"
-                    >
-                      <span>PHONE NUMBER</span>
-                      <span className={`table-sort-icon ${sortField === "phone" ? "is-active" : ""}`}>
-                        {sortField === "phone" ? (
-                          sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
+                  <th>PHONE NUMBER</th>
                 )}
                 {visibleCols.province && (
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "province" ? "is-active" : ""}`}
-                      onClick={() => handleSort("province")}
-                      type="button"
-                    >
-                      <span>PROVINCE</span>
-                      <span className={`table-sort-icon ${sortField === "province" ? "is-active" : ""}`}>
-                        {sortField === "province" ? (
-                          sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
+                  <th>PROVINCE</th>
                 )}
                 {visibleCols.status && (
-                  <th>
-                    <button
-                      className={`table-sort-btn ${sortField === "status" ? "is-active" : ""}`}
-                      onClick={() => handleSort("status")}
-                      type="button"
-                    >
-                      <span>STATUS</span>
-                      <span className={`table-sort-icon ${sortField === "status" ? "is-active" : ""}`}>
-                        {sortField === "status" ? (
-                          sortAsc ? <ArrowUp size={13} /> : <ArrowDown size={13} />
-                        ) : (
-                          <ArrowUpDown size={13} />
-                        )}
-                      </span>
-                    </button>
-                  </th>
+                  <th>STATUS</th>
                 )}
                 <th
                   className="records-sticky-actions"

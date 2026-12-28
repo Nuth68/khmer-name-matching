@@ -22,6 +22,8 @@ interface UserRow {
   organization_name: string | null;
   created_at: Date | string;
   profile_image_data_url?: string | null;
+  job_title?: string | null;
+  phone_number?: string | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,6 +83,57 @@ export class UsersService {
   private assertUuid(id: string): void {
     if (!UUID_RE.test(id)) {
       throw new BadRequestException({ message: 'Invalid user ID format.', details: [] });
+    }
+  }
+
+  async updateOwnProfile(id: string, organizationId: string, body: unknown): Promise<PublicUserDto> {
+    this.assertUuid(id);
+    if (!isRecord(body)) throw new BadRequestException('Request body must be a JSON object.');
+    const allowed = new Set(['fullName', 'email', 'jobTitle', 'phone', 'profileImageDataUrl']);
+    if (Object.keys(body).some((field) => !allowed.has(field))) {
+      throw new BadRequestException('Unexpected field(s) in request body.');
+    }
+
+    const fullName = typeof body.fullName === 'string' ? body.fullName.trim().replace(/\s+/gu, ' ') : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const jobTitle = typeof body.jobTitle === 'string' ? body.jobTitle.trim() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const hasProfileImage = Object.prototype.hasOwnProperty.call(body, 'profileImageDataUrl');
+    const profileImageDataUrl = hasProfileImage ? parseProfileImage(body.profileImageDataUrl) : null;
+
+    if (!fullName || Array.from(fullName).length > 120 || /[<>\p{Cc}]/u.test(fullName)) {
+      throw new BadRequestException('Full name must be 1 to 120 characters without markup or control characters.');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      throw new BadRequestException('A valid email address is required.');
+    }
+    if (jobTitle.length > 120 || /[<>\p{Cc}]/u.test(jobTitle)) {
+      throw new BadRequestException('Job title must be 120 characters or fewer without markup or control characters.');
+    }
+    if (phone.length > 32 || /[^+\d\s().-]/u.test(phone)) {
+      throw new BadRequestException('Phone number must be 32 characters or fewer and contain only phone characters.');
+    }
+
+    try {
+      const { rows } = await this.pool.query<UserRow>(
+        `UPDATE app_users
+         SET display_name = $3, email = $4, job_title = $5, phone_number = $6
+             ${hasProfileImage ? ', profile_image_data_url = $7' : ''}
+         WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE' AND deleted_at IS NULL
+         RETURNING id, organization_id, display_name, email, password_hash, role, status,
+                   COALESCE(organization_name, (SELECT display_name FROM organizations WHERE id = app_users.organization_id)) AS organization_name,
+                   created_at, profile_image_data_url, job_title, phone_number`,
+        [id, organizationId, fullName, email, jobTitle || null, phone || null,
+          ...(hasProfileImage ? [profileImageDataUrl] : [])],
+      );
+      if (!rows[0]) throw new NotFoundException('Active account not found.');
+      this.logger.log(JSON.stringify({ event: 'USER_PROFILE_UPDATED', userId: id }));
+      return toPublicUserDto(rows[0]);
+    } catch (error) {
+      if (isRecord(error) && error.code === '23505') {
+        throw new ConflictException('An account with this email already exists.');
+      }
+      throw error;
     }
   }
 

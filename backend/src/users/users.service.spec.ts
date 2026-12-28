@@ -6,6 +6,34 @@ import type { Pool } from 'pg';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 
+describe('Signed-in profile update', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+
+  it('updates only the authenticated account in its organization without changing its role', async () => {
+    const query = vi.fn().mockImplementation(async (_sql: string, params: unknown[]) => ({ rows: [{
+      id, organization_id: params[1], display_name: params[2], email: params[3],
+      role: 'SUPERADMIN', status: 'ACTIVE', organization_name: 'Registry',
+      created_at: '2026-12-23T00:00:00Z', job_title: params[4], phone_number: params[5],
+    }] }));
+    const service = new UsersService({ query } as unknown as Pool);
+    const result = await service.updateOwnProfile(id, 'org-1', {
+      fullName: ' Sok Dara ', email: 'SOK@example.org', jobTitle: 'Administrator', phone: '+855 12 345 678',
+    });
+
+    expect(result).toMatchObject({ fullName: 'Sok Dara', email: 'sok@example.org', role: 'SUPERADMIN', jobTitle: 'Administrator', phone: '+855 12 345 678' });
+    expect(query.mock.calls[0][0]).toContain("WHERE id = $1 AND organization_id = $2 AND status = 'ACTIVE'");
+    expect(query.mock.calls[0][1]).toEqual([id, 'org-1', 'Sok Dara', 'sok@example.org', 'Administrator', '+855 12 345 678']);
+  });
+
+  it('rejects role changes and duplicate email addresses', async () => {
+    const query = vi.fn().mockRejectedValue({ code: '23505' });
+    const service = new UsersService({ query } as unknown as Pool);
+    const profile = { fullName: 'Sok Dara', email: 'sok@example.org', jobTitle: '', phone: '' };
+    await expect(service.updateOwnProfile(id, 'org-1', { ...profile, role: 'ADMIN' })).rejects.toThrow(BadRequestException);
+    await expect(service.updateOwnProfile(id, 'org-1', profile)).rejects.toThrow(ConflictException);
+  });
+});
+
 describe('Super Admin account creation', () => {
   const pngDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
   it('restricts the create route to Super Admin', () => {

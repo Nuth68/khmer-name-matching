@@ -275,7 +275,6 @@ function AuthenticatedWorkspace() {
         role={sidebarRole}
         backendRole={currentRole}
         language={language}
-        onLanguageChange={setLanguage}
         dark={dark}
         onDarkChange={(enabled) => setThemeMode(enabled ? "dark" : "light")}
         duplicatePendingCount={duplicatePendingCount}

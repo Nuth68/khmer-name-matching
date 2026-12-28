@@ -8,11 +8,14 @@ import {
   type ReactNode,
 } from "react";
 import {
+  fetchCurrentUser,
   loginAccount,
   logoutSession,
   refreshSession,
+  updateCurrentUser,
   type AuthUser,
   type LoginPayload,
+  type ProfileUpdate,
 } from "../utils/authApi";
 
 type AuthContextValue = {
@@ -23,6 +26,8 @@ type AuthContextValue = {
   login: (payload: LoginPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refresh: () => Promise<boolean>;
+  refreshUser: () => Promise<void>;
+  updateProfile: (profile: ProfileUpdate) => Promise<AuthUser>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -88,6 +93,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data.user;
   }, []);
 
+  const refreshUser = useCallback(async (): Promise<void> => {
+    if (!accessToken) return;
+    setUser(await fetchCurrentUser(accessToken));
+  }, [accessToken]);
+
+  const updateProfile = useCallback(async (profile: ProfileUpdate): Promise<AuthUser> => {
+    if (!accessToken) throw new Error("Sign in to update your profile.");
+    const updated = await updateCurrentUser(accessToken, profile);
+    setUser(updated);
+    return updated;
+  }, [accessToken]);
+
   const logout = useCallback(async (): Promise<void> => {
     try {
       await logoutSession();
@@ -99,14 +116,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  useEffect(() => {
-    const handleSidebarLogout = () => {
-      void logout();
-    };
-    window.addEventListener("k-id:logout", handleSidebarLogout);
-    return () => window.removeEventListener("k-id:logout", handleSidebarLogout);
-  }, [logout]);
-
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -116,8 +125,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refresh,
+      refreshUser,
+      updateProfile,
     }),
-    [user, accessToken, isInitializing, login, logout, refresh],
+    [user, accessToken, isInitializing, login, logout, refresh, refreshUser, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

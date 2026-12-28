@@ -54,6 +54,7 @@ import {
 import Button from "../../components/common/Button";
 import type { UserRole } from "../../components/navigation/sidebarConfig";
 import ChangePasswordForm from "./ChangePasswordForm";
+import { useAuth } from "../../context/AuthContext";
 import { settingsNavigation, type SettingsSection } from "./settingsNavigation";
 
 type Props = {
@@ -72,12 +73,7 @@ const ROLE_META: Record<UserRole, { label: string; icon: typeof ShieldCheck; cla
   developer: { label: "Viewer", icon: Eye, className: "role-viewer" },
 };
 
-const defaultProfile = {
-  name: "Chenda Sok",
-  email: "chenda@registry.gov.kh",
-  job: "Identity Administrator",
-  phone: "+855 23 888 999",
-};
+const emptyProfile = { name: "", email: "", job: "", phone: "" };
 
 export default function SettingsPage({
   section,
@@ -87,41 +83,68 @@ export default function SettingsPage({
   themeMode,
   onThemeModeChange,
 }: Props) {
+  const { user, updateProfile } = useAuth();
   const roleMeta = ROLE_META[role];
   const isKhmer = language === "km";
   const RoleIcon = roleMeta.icon;
   const [saved, setSaved] = useState(false);
   const [threshold, setThreshold] = useState("85");
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const [profilePhotoChanged, setProfilePhotoChanged] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileSaving, setProfileSaving] = useState(false);
   const [profileEditing, setProfileEditing] = useState(false);
-  const [profileDraft, setProfileDraft] = useState(defaultProfile);
-  const [profileSaved, setProfileSaved] = useState(defaultProfile);
+  const [profileDraft, setProfileDraft] = useState(emptyProfile);
   const [passwordPanel, setPasswordPanel] = useState<"security" | null>(null);
 
-  useEffect(
-    () => () => {
-      if (profilePhoto) URL.revokeObjectURL(profilePhoto);
-    },
-    [profilePhoto],
-  );
+  useEffect(() => {
+    if (!profileEditing) {
+      setProfileDraft({
+        name: user?.fullName ?? "",
+        email: user?.email ?? "",
+        job: user?.jobTitle ?? "",
+        phone: user?.phone ?? "",
+      });
+    }
+  }, [user, profileEditing]);
 
   const handleSave = () => {
     setSaved(true);
     setTimeout(() => setSaved(false), 2400);
   };
 
-  const updateProfile = (field: keyof typeof defaultProfile, value: string) => {
+  const updateDraft = (field: keyof typeof emptyProfile, value: string) => {
     setProfileDraft((current) => ({ ...current, [field]: value }));
+    setProfileError("");
   };
 
-  const saveProfile = () => {
-    setProfileSaved({ ...profileDraft });
-    setProfileEditing(false);
-    handleSave();
+  const saveProfile = async () => {
+    setProfileSaving(true);
+    setProfileError("");
+    try {
+      await updateProfile({
+        fullName: profileDraft.name,
+        email: profileDraft.email,
+        jobTitle: profileDraft.job,
+        phone: profileDraft.phone,
+        ...(profilePhotoChanged ? { profileImageDataUrl: profilePhoto } : {}),
+      });
+      setProfilePhoto(null);
+      setProfilePhotoChanged(false);
+      setProfileEditing(false);
+      handleSave();
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Could not save profile.");
+    } finally {
+      setProfileSaving(false);
+    }
   };
 
   const discardProfile = () => {
-    setProfileDraft({ ...profileSaved });
+    setProfileDraft({ name: user?.fullName ?? "", email: user?.email ?? "", job: user?.jobTitle ?? "", phone: user?.phone ?? "" });
+    setProfilePhoto(null);
+    setProfilePhotoChanged(false);
+    setProfileError("");
     setProfileEditing(false);
   };
 
@@ -142,8 +165,8 @@ export default function SettingsPage({
                 <label className="settings-avatar-upload" title="Upload profile picture">
                   <span className="settings-avatar-circle">
                     <img
-                      src={profilePhoto || "/assets/default-avatar.svg"}
-                      alt={profilePhoto ? "Profile preview" : "Default profile avatar"}
+                      src={profilePhoto || user?.profileImageDataUrl || "/assets/default-avatar.svg"}
+                      alt={profilePhoto || user?.profileImageDataUrl ? "Profile photo" : "Default profile avatar"}
                     />
                   </span>
                   <span
@@ -155,20 +178,33 @@ export default function SettingsPage({
                   </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     aria-label="Upload profile picture"
                     onChange={(event) => {
                       const file = event.currentTarget.files?.[0];
-                      if (file) setProfilePhoto(URL.createObjectURL(file));
+                      if (!file) return;
+                      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                        setProfileError("Choose a PNG, JPEG, or WebP image up to 2 MB.");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        setProfilePhoto(String(reader.result));
+                        setProfilePhotoChanged(true);
+                        setProfileEditing(true);
+                        setProfileError("");
+                      };
+                      reader.onerror = () => setProfileError("Could not read the profile photo.");
+                      reader.readAsDataURL(file);
                     }}
                   />
                 </label>
                 <div className="settings-profile-meta">
                   <div className="settings-profile-name-row">
-                    <span className="settings-profile-name">{profileSaved.name}</span>
+                    <span className="settings-profile-name">{user?.fullName ?? ""}</span>
                   </div>
                   <div className="settings-profile-email">
-                    {profileSaved.email} • {isKhmer ? "បញ្ជីអត្តសញ្ញាណជាតិកម្ពុជា" : "National Registry of Cambodia"}
+                    {user?.email ?? ""}{user?.organization ? ` • ${user.organization}` : ""}
                   </div>
                 </div>
                 {!profileEditing && (
@@ -181,24 +217,24 @@ export default function SettingsPage({
               <div className="settings-form">
                 <div className="settings-field">
                   <label htmlFor="pf-fullname">{isKhmer ? "ឈ្មោះពេញ" : "Full name"}</label>
-                  <input id="pf-fullname" value={profileDraft.name} disabled={!profileEditing} onChange={(event) => updateProfile("name", event.target.value)} />
+                  <input id="pf-fullname" value={profileDraft.name} disabled={!profileEditing} onChange={(event) => updateDraft("name", event.target.value)} />
                 </div>
                 <div className="settings-field">
                   <label htmlFor="pf-email">{isKhmer ? "អាសយដ្ឋានអ៊ីមែល" : "Email address"}</label>
-                  <input id="pf-email" type="email" value={profileDraft.email} disabled={!profileEditing} onChange={(event) => updateProfile("email", event.target.value)} />
+                  <input id="pf-email" type="email" value={profileDraft.email} disabled={!profileEditing} onChange={(event) => updateDraft("email", event.target.value)} />
                 </div>
                 <div className="settings-field">
                   <label htmlFor="pf-job">{isKhmer ? "មុខតំណែង" : "Job title"}</label>
                   <input
                     id="pf-job"
-                    value={isKhmer && !profileEditing ? "អ្នកគ្រប់គ្រងអត្តសញ្ញាណ" : profileDraft.job}
+                    value={profileDraft.job}
                     disabled={!profileEditing}
-                    onChange={(event) => updateProfile("job", event.target.value)}
+                    onChange={(event) => updateDraft("job", event.target.value)}
                   />
                 </div>
                 <div className="settings-field">
                   <label htmlFor="pf-phone">{isKhmer ? "លេខទូរស័ព្ទ" : "Phone number"}</label>
-                  <input id="pf-phone" type="tel" value={profileDraft.phone} disabled={!profileEditing} onChange={(event) => updateProfile("phone", event.target.value)} />
+                  <input id="pf-phone" type="tel" value={profileDraft.phone} disabled={!profileEditing} onChange={(event) => updateDraft("phone", event.target.value)} />
                 </div>
               </div>
 
@@ -580,45 +616,6 @@ export default function SettingsPage({
                 </div>
               </div>
 
-              <div className="settings-list-item">
-                <div className="settings-list-item-info">
-                    <strong>{isKhmer ? "ស៊ុមតារាងកម្រិតពណ៌ខ្ពស់" : "High contrast table borders"}</strong>
-                  <span>
-                    {isKhmer
-                      ? "បង្កើនស៊ុម និងកម្រិតពណ៌សម្រាប់តារាងកំណត់ត្រា និងលទ្ធផលប្រៀបធៀប។"
-                      : "Increase border definitions and contrast for record tables and comparison diffs."}
-                  </span>
-                </div>
-                <label className="settings-switch">
-                  <input type="checkbox" defaultChecked />
-                  <span className="settings-slider" />
-                </label>
-              </div>
-
-              <div className="settings-list-item">
-                <div className="settings-list-item-info">
-                    <strong>{isKhmer ? "ដង់ស៊ីតេតារាងបង្រួម" : "Compact table density"}</strong>
-                  <span>
-                    {isKhmer
-                      ? "កាត់បន្ថយចន្លោះជួរដេក ដើម្បីបង្ហាញកំណត់ត្រាច្រើនក្នុងអេក្រង់ធំ។"
-                      : "Reduce row padding to display more records simultaneously on large monitors."}
-                  </span>
-                </div>
-                <label className="settings-switch">
-                  <input type="checkbox" />
-                  <span className="settings-slider" />
-                </label>
-              </div>
-              <div className="settings-list-item">
-                <div className="settings-list-item-info">
-                  <strong>Display density</strong>
-                  <span>Choose the spacing used in tables and data lists.</span>
-                </div>
-                <select className="settings-select" defaultValue="comfortable" aria-label="Display density">
-                  <option value="comfortable">Comfortable</option>
-                  <option value="compact">Compact</option>
-                </select>
-              </div>
             </div>
           )}
 
@@ -737,13 +734,21 @@ export default function SettingsPage({
           )}
 
           <div className="settings-footer-actions">
+            {section === "Profile" && profileError && (
+              <span className="settings-profile-error" role="alert">{profileError}</span>
+            )}
+            {section === "Profile" && saved && !profileEditing && (
+              <span className="settings-save-toast" role="status">
+                <CheckCircle2 size={16} /> {isKhmer ? "បានរក្សាទុកប្រវត្តិរូប" : "Profile saved"}
+              </span>
+            )}
             {section === "Profile" && profileEditing ? (
               <>
-                <button className="settings-btn-outline" type="button" onClick={discardProfile}>
+                <button className="settings-btn-outline" type="button" onClick={discardProfile} disabled={profileSaving}>
                   {isKhmer ? "បោះបង់" : "Discard"}
                 </button>
-                <Button onClick={saveProfile}>
-                  <Check size={16} /> {isKhmer ? "រក្សាទុកប្រវត្តិរូប" : "Save profile"}
+                <Button onClick={() => void saveProfile()} disabled={profileSaving}>
+                  <Check size={16} /> {profileSaving ? (isKhmer ? "កំពុងរក្សាទុក..." : "Saving...") : (isKhmer ? "រក្សាទុកប្រវត្តិរូប" : "Save profile")}
                 </Button>
               </>
             ) : null}
