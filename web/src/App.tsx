@@ -16,6 +16,7 @@ import {
   DataQualityPage,
   SettingsPage,
   OperationalPage,
+  LiveScanPage,
 } from "./pages";
 import { initialCases } from "./pages/matching/DuplicateDetectionPage";
 import type { DuplicateCase } from "./pages/matching/DuplicateDetectionPage";
@@ -254,6 +255,7 @@ function AuthenticatedWorkspace() {
     // Intelligent Tools
     if (active === "Name Comparison") return <NameComparisonPage language={language} />;
     if (active === "Khmer Romanisation") return <RomanisationPage language={language} />;
+    if (active === "Live Scan") return <LiveScanPage />;
     // Data Management
     if (active === "Import & Export") return null;
     if (active === "Data Quality") return <DataQualityPage />;

@@ -8,6 +8,7 @@ export { default as ReviewMergePage } from "./matching/ReviewMergePage";
 export { default as PhoneticMatchingPage } from "./matching/PhoneticMatchingPage";
 export { default as KeyboardDetectionPage } from "./tools/KeyboardDetectionPage";
 export { default as DocumentScannerPage } from "./tools/DocumentScannerPage";
+export { default as LiveScanPage } from "./tools/LiveScanPage";
 export { default as RomanisationPage } from "./tools/RomanisationPage";
 export { default as RomanisationDictionaryPage } from "./tools/RomanisationDictionaryPage";
 export { default as DataQualityPage } from "./quality/DataQualityPage";
