@@ -3,7 +3,7 @@ name: Deploy K-ID to Heroku
 on:
   push:
     branches:
-      - vinuth
+      - main
 
 permissions:
   contents: read
