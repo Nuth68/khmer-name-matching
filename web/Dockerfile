@@ -10,10 +10,15 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV PORT=80 API_UPSTREAM_URL=http://backend:3000
+COPY nginx.conf /etc/nginx/k-id.conf.template
+COPY start-nginx.sh /usr/local/bin/start-nginx
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=6 \
-  CMD wget -q -O /dev/null http://127.0.0.1/healthz || exit 1
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/healthz" || exit 1
+
+ENTRYPOINT []
+CMD ["sh", "/usr/local/bin/start-nginx"]
