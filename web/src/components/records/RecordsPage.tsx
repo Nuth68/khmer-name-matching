@@ -1,5 +1,6 @@
-import { useMemo, useState, useRef, useEffect, type FormEvent } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import SearchInput from "../common/SearchInput";
+import IdentityRecordDrawer, { type IdentityRecordFormValues } from "./IdentityRecordDrawer";
 import { useAuth } from "../../context/AuthContext";
 import { fetchAllIdentityRecords } from "../../utils/identityWorkspaceApi";
 import {
@@ -301,10 +302,8 @@ export default function RecordsPage({
     setCreateError(null);
   };
 
-  const handleCreateRecord = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleCreateRecord = async (fields: IdentityRecordFormValues) => {
     if (!canManageRecords || isCreating) return;
-    const fields = Object.fromEntries(new FormData(event.currentTarget));
     setCreateError(null);
     setIsCreating(true);
     try {
@@ -1034,69 +1033,13 @@ export default function RecordsPage({
         </div>
       </dialog>
 
-      {/* Create New Record Modal */}
-      {showCreateModal && (
-        <div className="modal-backdrop identity-create-overlay" onClick={closeCreateModal}>
-          <button
-            className="identity-create-close"
-            type="button"
-            aria-label="Close Create Identity Record"
-            onClick={closeCreateModal}
-            disabled={isCreating}
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-          <div
-            className="form-modal identity-create-dialog"
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <form className="modal-form identity-create-form" onSubmit={handleCreateRecord}>
-              <label>
-                <span>Khmer full name (ឈ្មោះពេញ)</span>
-                <span className="identity-create-field">
-                  <Languages size={19} aria-hidden="true" />
-                  <input name="khmer_name" className="khmer" placeholder="សុខ ចាន់ដា" required />
-                </span>
-              </label>
-              <label>
-                <span>Latin full name</span>
-                <span className="identity-create-field">
-                  <UserRound size={19} aria-hidden="true" />
-                  <input name="latin_name" placeholder="Sok Chanda" />
-                </span>
-              </label>
-              <label>
-                <span>Date of birth</span>
-                <span className="identity-create-field">
-                  <Calendar size={19} aria-hidden="true" />
-                  <input name="date_of_birth" type="date" />
-                </span>
-              </label>
-              <label>
-                <span>Gender</span>
-                <span className="identity-create-field">
-                  <Users size={19} aria-hidden="true" />
-                  <select name="gender">
-                    <option value="">Select gender</option>
-                    <option value="female">Female</option>
-                    <option value="male">Male</option>
-                    <option value="other">Other</option>
-                    <option value="unknown">Unknown</option>
-                  </select>
-                </span>
-              </label>
-              <div className="modal-actions identity-create-actions">
-                {createError && <span role="alert">{createError}</span>}
-                <button className="btn btn-primary" type="submit" disabled={isCreating}>
-                  <CheckCircle2 size={16} /> {isCreating ? "Saving…" : "Save Record"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <IdentityRecordDrawer
+        open={showCreateModal}
+        onClose={closeCreateModal}
+        onSubmit={(values) => void handleCreateRecord(values)}
+        isSubmitting={isCreating}
+        error={createError}
+      />
 
       {/* Citizen Identity Dossier Right Side Drawer */}
       {detailModalRecord && (
