@@ -699,7 +699,7 @@ export default function RecordsPage({
           <table className="records-table">
             <thead>
               <tr>
-                <th>RECORD ID</th>
+                <th className="record-secondary-column">RECORD ID</th>
                 <th>KHMER NAME</th>
                 <th>LATIN NAME</th>
                 {visibleCols.dob && (
@@ -709,13 +709,13 @@ export default function RecordsPage({
                   <th>GENDER</th>
                 )}
                 {visibleCols.phone && (
-                  <th>PHONE NUMBER</th>
+                  <th className="record-secondary-column">PHONE NUMBER</th>
                 )}
                 {visibleCols.province && (
-                  <th>PROVINCE</th>
+                  <th className="record-secondary-column">PROVINCE</th>
                 )}
                 {visibleCols.status && (
-                  <th>STATUS</th>
+                  <th className="record-secondary-column">STATUS</th>
                 )}
                 <th
                   className="records-sticky-actions"
@@ -742,7 +742,7 @@ export default function RecordsPage({
                       }
                     }}
                   >
-                    <td>
+                    <td className="record-secondary-column">
                       <span className="record-id-badge">{row.id}</span>
                     </td>
                     <td>
@@ -753,10 +753,10 @@ export default function RecordsPage({
                     </td>
                     {visibleCols.dob && <td className="record-cell-muted">{row.dob}</td>}
                     {visibleCols.gender && <td className="record-cell-muted">{row.gender}</td>}
-                    {visibleCols.phone && <td className="record-cell-mono">{row.phone}</td>}
-                    {visibleCols.province && <td className="record-cell-muted">{row.province}</td>}
+                    {visibleCols.phone && <td className="record-cell-mono record-secondary-column">{row.phone}</td>}
+                    {visibleCols.province && <td className="record-cell-muted record-secondary-column">{row.province}</td>}
                     {visibleCols.status && (
-                      <td>
+                      <td className="record-secondary-column">
                         <span
                           className={`record-status-pill ${
                             row.status === "Verified"
