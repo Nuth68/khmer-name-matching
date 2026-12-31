@@ -436,16 +436,16 @@ export default function AppSidebar({
 
       <div className="km-context-panel">
         <header className="km-context-header">
+          <div className="km-context-title">
+            {selectedGroup === "settings"
+              ? localize("Settings", "ការកំណត់")
+              : localize(group.label, group.labelKm)}
+          </div>
           <button className="km-mobile-close" onClick={onMobileClose} aria-label="Close navigation">
             <X size={20} />
           </button>
         </header>
 
-        <div className="km-context-title">
-          {selectedGroup === "settings"
-            ? localize("Settings", "ការកំណត់")
-            : localize(group.label, group.labelKm)}
-        </div>
         <nav className="km-context-items">
           {selectedGroup === "settings" ? settingsNavigation.map((item) => {
             const Icon = item.icon;

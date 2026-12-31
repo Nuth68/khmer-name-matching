@@ -256,6 +256,13 @@ export default function RecordsPage({
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
   }, [page, pageSize, query, statusTab]);
 
+  const changeRecordsPage = (nextPage: number) => {
+    setPage(nextPage);
+    if (window.matchMedia("(max-width: 700px)").matches) {
+      tableScrollRef.current?.closest(".records-card")?.scrollIntoView({ block: "start" });
+    }
+  };
+
   useEffect(() => {
     const dialog = deleteDialogRef.current;
     if (!dialog) return;
@@ -369,6 +376,15 @@ export default function RecordsPage({
     }
   };
 
+  const selectRowsLabel = selectedIds.length > 0
+    ? `${km ? "បានជ្រើសរើស" : "Selected"} (${selectedIds.length})`
+    : isSelectMode
+      ? (km ? "បោះបង់ការជ្រើសរើស" : "Cancel Selection")
+      : (km ? "ជ្រើសរើសជួរដេក" : "Select Rows");
+  const filterLabel = km ? "តម្រង" : "Filter";
+  const exportLabel = km ? "នាំចេញ" : "Export";
+  const newRecordLabel = km ? "កំណត់ត្រាថ្មី" : "New record";
+
   return (
     <div className="records-page-container identity-records-page">
       {/* Page Header */}
@@ -379,21 +395,23 @@ export default function RecordsPage({
         <div className="page-actions">
           <button
             className="btn btn-secondary"
+            aria-label={exportLabel}
             disabled={!canManageRecords || isExporting || filteredRecords.length === 0}
             onClick={() => void exportCSV(filteredRecords.map((record) => record.recordId))}
             type="button"
           >
-            <Download size={16} />
-            <span>{km ? "នាំចេញ" : "Export"}</span>
+            <Download size={16} aria-hidden="true" />
+            <span>{exportLabel}</span>
           </button>
           <button
             className="btn btn-primary"
+            aria-label={newRecordLabel}
             disabled={!canManageRecords}
             onClick={() => setShowCreateModal(true)}
             type="button"
           >
-            <UserPlus size={16} />
-            <span>{km ? "កំណត់ត្រាថ្មី" : "New record"}</span>
+            <UserPlus size={16} aria-hidden="true" />
+            <span>{newRecordLabel}</span>
           </button>
         </div>
       </div>
@@ -421,6 +439,7 @@ export default function RecordsPage({
               <button
                 className={`btn btn-secondary select-toggle-btn ${isSelectMode || selectedIds.length > 0 ? "active" : ""}`}
                 ref={selectRowsButtonRef}
+                aria-label={selectRowsLabel}
                 onClick={() => {
                   if (selectedIds.length > 0) {
                     setSelectedIds([]);
@@ -431,14 +450,8 @@ export default function RecordsPage({
                 }}
                 type="button"
               >
-                <CheckSquare size={15} />
-                <span>
-                  {selectedIds.length > 0
-                    ? `${km ? "បានជ្រើសរើស" : "Selected"} (${selectedIds.length})`
-                    : isSelectMode
-                      ? (km ? "បោះបង់ការជ្រើសរើស" : "Cancel Selection")
-                      : (km ? "ជ្រើសរើសជួរដេក" : "Select Rows")}
-                </span>
+                <CheckSquare size={15} aria-hidden="true" />
+                <span className="records-toolbar-label">{selectRowsLabel}</span>
               </button>
 
               <button
@@ -518,14 +531,16 @@ export default function RecordsPage({
             <div className="records-popover-anchor">
               <button
                 className={`btn btn-secondary ${showFilterPopover || statusTab !== "All" ? "active" : ""}`}
+                aria-label={filterLabel}
+                aria-expanded={showFilterPopover}
                 onClick={() => {
                   setShowFilterPopover(!showFilterPopover);
                   setShowColumnsPopover(false);
                 }}
                 type="button"
               >
-                <Filter size={15} />
-                <span>{km ? "តម្រង" : "Filter"}</span>
+                <Filter size={15} aria-hidden="true" />
+                <span className="records-toolbar-label">{filterLabel}</span>
                 {statusTab !== "All" && <span className="filter-badge">1</span>}
               </button>
               {showFilterPopover && (
@@ -616,14 +631,16 @@ export default function RecordsPage({
             <div className="records-popover-anchor">
               <button
                 className={`btn btn-secondary ${showColumnsPopover ? "active" : ""}`}
+                aria-label="Columns"
+                aria-expanded={showColumnsPopover}
                 onClick={() => {
                   setShowColumnsPopover(!showColumnsPopover);
                   setShowFilterPopover(false);
                 }}
                 type="button"
               >
-                <SlidersHorizontal size={15} />
-                <span>Columns</span>
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                <span className="records-toolbar-label">Columns</span>
               </button>
               {showColumnsPopover && (
                 <div className="records-popover columns-popover">
@@ -666,29 +683,35 @@ export default function RecordsPage({
             <div className="bulk-actions">
               <button
                 className="btn btn-secondary btn-sm"
+                aria-label="Export Selected"
                 disabled={!canManageRecords || isExporting || isDeleting}
                 onClick={() => void exportCSV(selectedIds)}
                 type="button"
               >
-                <Download size={14} /> Export Selected
+                <Download size={14} aria-hidden="true" />
+                <span>Export Selected</span>
               </button>
               <button
                 className="btn btn-secondary btn-sm danger"
+                aria-label="Delete"
                 disabled={!canManageRecords || isDeleting || isExporting}
                 onClick={(event) => openDeleteDialog({ ids: selectedIds }, event.currentTarget)}
                 type="button"
               >
-                <Trash2 size={14} /> Delete
+                <Trash2 size={14} aria-hidden="true" />
+                <span>Delete</span>
               </button>
               <button
                 className="btn btn-ghost btn-sm"
+                aria-label="Cancel selection"
                 onClick={() => {
                   setSelectedIds([]);
                   setIsSelectMode(false);
                 }}
                 type="button"
               >
-                Cancel
+                <X className="bulk-cancel-icon" size={14} aria-hidden="true" />
+                <span>Cancel</span>
               </button>
             </div>
           </div>
@@ -948,7 +971,7 @@ export default function RecordsPage({
                         className={`custom-rows-item ${pageSize === size ? "is-selected" : ""}`}
                         onClick={() => {
                           setPageSize(size);
-                          setPage(1);
+                          changeRecordsPage(1);
                           setShowRowsDropdown(false);
                         }}
                       >
@@ -968,7 +991,7 @@ export default function RecordsPage({
             <button
               className="pagination-btn"
               disabled={page === 1}
-              onClick={() => setPage(page - 1)}
+              onClick={() => changeRecordsPage(page - 1)}
               aria-label="Previous page"
               type="button"
             >
@@ -983,7 +1006,7 @@ export default function RecordsPage({
                   key={pageNumber}
                   className={`pagination-num ${page === pageNumber ? "active" : ""}`}
                   aria-current={page === pageNumber ? "page" : undefined}
-                  onClick={() => setPage(pageNumber)}
+                  onClick={() => changeRecordsPage(pageNumber)}
                   type="button"
                 >
                   {pageNumber}
@@ -994,7 +1017,7 @@ export default function RecordsPage({
             <button
               className="pagination-btn"
               disabled={page === totalPages}
-              onClick={() => setPage(page + 1)}
+              onClick={() => changeRecordsPage(page + 1)}
               aria-label="Next page"
               type="button"
             >
