@@ -17,9 +17,7 @@ import {
   Eye,
   EyeOff,
   Filter,
-  FileSearch,
   FileText,
-  Fingerprint,
   MapPin,
   Merge,
   Pencil,
@@ -37,7 +35,6 @@ import {
   Zap,
 } from "lucide-react";
 import SearchInput from "../../components/common/SearchInput";
-import MetricCard from "../../components/common/MetricCard";
 import { useAuth } from "../../context/AuthContext";
 import ReviewMergePage from "./ReviewMergePage";
 import { checkDuplicateNames } from "@/utils/duplicateCheckApi";
@@ -92,17 +89,6 @@ interface ApiIdentityRow {
   latin_name: string | null;
 }
 
-type DuplicateMetrics = {
-  potentialDuplicates: number;
-  highConfidence: number;
-  underReview: number;
-  resolvedThisMonth: number;
-};
-
-type DuplicateMetricsState =
-  | { status: "loading" | "unavailable" }
-  | { status: "loaded"; data: DuplicateMetrics };
-
 type DuplicateDetectionPageProps = {
   reviewCaseId?: string | null;
   importReviewCases?: DuplicateCase[];
@@ -137,8 +123,6 @@ export default function DuplicateDetectionPage({
   const [dismissedCaseIds, setDismissedCaseIds] = useState<string[]>(() =>
     readDismissedCaseIds(dismissedStorageKey),
   );
-  const [metricsState, setMetricsState] = useState<DuplicateMetricsState>({ status: "loading" });
-  const [metricsRefresh, setMetricsRefresh] = useState(0);
   const [query, setQuery] = useState("");
   const [statusTab, setStatusTab] = useState<"All" | "Pending" | "In review" | "Resolved">("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -170,33 +154,6 @@ export default function DuplicateDetectionPage({
   const listContentRef = useRef<HTMLDivElement>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const selectDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!accessToken || importReviewCases) return;
-
-    const controller = new AbortController();
-    setMetricsState({ status: "loading" });
-
-    void (async () => {
-      try {
-        const response = await fetch("/api/v1/duplicates/metrics", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const payload = (await response.json()) as { success: boolean; data?: DuplicateMetrics };
-        if (!payload.success || !payload.data)
-          throw new Error("Invalid duplicate metrics response");
-        if (!controller.signal.aborted) setMetricsState({ status: "loaded", data: payload.data });
-      } catch {
-        if (!controller.signal.aborted) setMetricsState({ status: "unavailable" });
-      }
-    })();
-
-    return () => controller.abort();
-  }, [accessToken, importReviewCases, metricsRefresh]);
-
-  const metrics = accessToken && metricsState.status === "loaded" ? metricsState.data : null;
 
   useEffect(() => {
     onPendingCountChange?.(
@@ -545,11 +502,6 @@ export default function DuplicateDetectionPage({
     void runRealScan(false);
   }, [importReviewCases]);
 
-  const triggerScan = () => {
-    setMetricsRefresh((count) => count + 1);
-    void runRealScan(true);
-  };
-
   if (importReviewCases && importReviewCompleted) {
     return (
       <div className="records-page-container duplicate-detection-page">
@@ -625,91 +577,64 @@ export default function DuplicateDetectionPage({
     );
   }
 
+  const exportResultsLabel = km ? "នាំចេញលទ្ធផល" : "Export results";
+  const scanLabel = isScanning
+    ? (km ? "កំពុងស្កេន..." : "Scanning...")
+    : (km ? "ស្កេនថ្មី" : "Run new scan");
+  const selectRowsLabel = selectedIds.length > 0
+    ? `Selected (${selectedIds.length})`
+    : isSelectMode ? "Cancel Selection" : "Select Rows";
+  const scoreLabel = `Score: ${scoreFilter === "all" ? "All" : scoreFilter.toUpperCase()}`;
+
   return (
     <div className="records-page-container duplicate-detection-page">
       <div className="duplicate-list-content" ref={listContentRef}>
         {/* Page Header */}
-        <div className="page-header">
+        <div className="page-header duplicate-list-header">
           <div>
             <h1>{km ? "ការរកឃើញទិន្នន័យស្ទួន" : "Duplicate Detection"}</h1>
           </div>
-          <div className="page-actions">
+          <div className="page-actions duplicate-header-actions">
             {!importReviewCases && cases.length > 0 && (
               <button
                 className="btn btn-secondary"
+                aria-label="Hide candidates"
                 onClick={() => dismissCases(cases.map((duplicateCase) => duplicateCase.id))}
                 disabled={isScanning}
                 type="button"
               >
-                <EyeOff size={15} />
+                <EyeOff size={15} aria-hidden="true" />
                 <span>Hide candidates</span>
               </button>
             )}
             {!importReviewCases && dismissedCaseIds.length > 0 && (
               <button
                 className="btn btn-secondary"
+                aria-label={`Show hidden (${dismissedCaseIds.length})`}
                 onClick={restoreDismissedCases}
                 disabled={isScanning}
                 type="button"
               >
-                <Eye size={15} />
+                <Eye size={15} aria-hidden="true" />
                 <span>Show hidden ({dismissedCaseIds.length})</span>
               </button>
             )}
-            <button className="btn btn-secondary" onClick={exportCSV} type="button">
-              <Download size={15} />
-              <span>{km ? "នាំចេញលទ្ធផល" : "Export results"}</span>
+            <button className="btn btn-secondary" aria-label={exportResultsLabel} onClick={exportCSV} type="button">
+              <Download size={15} aria-hidden="true" />
+              <span>{exportResultsLabel}</span>
             </button>
             <button
               className="btn btn-primary"
-              onClick={triggerScan}
+              aria-label={scanLabel}
+              onClick={() => void runRealScan()}
               disabled={isScanning}
               type="button"
             >
-              {isScanning ? <RefreshCw size={15} className="spin" /> : <Zap size={15} />}
-              <span>{isScanning ? (km ? "កំពុងស្កេន..." : "Scanning...") : (km ? "ស្កេនថ្មី" : "Run new scan")}</span>
+              {isScanning ? <RefreshCw size={15} className="spin" aria-hidden="true" /> : <Zap size={15} aria-hidden="true" />}
+              <span>{scanLabel}</span>
             </button>
           </div>
         </div>
-
-        {/* Metric Summary Cards */}
-        <div
-          className="metric-grid compact"
-          style={{ marginBottom: 20 }}
-          aria-busy={Boolean(accessToken) && metricsState.status === "loading"}
-        >
-          <MetricCard
-            label={km ? "ទិន្នន័យអាចស្ទួន" : "Potential duplicates"}
-            value={metrics?.potentialDuplicates.toLocaleString() ?? "—"}
-            trend=""
-            icon={Fingerprint}
-            tone="amber"
-          />
-          <MetricCard
-            label={km ? "ទំនុកចិត្តខ្ពស់" : "High confidence"}
-            value={metrics?.highConfidence.toLocaleString() ?? "—"}
-            trend=""
-            icon={AlertCircle}
-            tone="red"
-          />
-          <MetricCard
-            label={km ? "កំពុងពិនិត្យ" : "Under review"}
-            value={metrics?.underReview.toLocaleString() ?? "—"}
-            trend=""
-            icon={FileSearch}
-            tone="blue"
-          />
-          <MetricCard
-            label={km ? "បានដោះស្រាយខែនេះ" : "Resolved this month"}
-            value={metrics?.resolvedThisMonth.toLocaleString() ?? "—"}
-            trend=""
-            icon={CheckCircle2}
-            tone="green"
-          />
-        </div>
-        {(!accessToken || metricsState.status === "unavailable") && (
-          <p role="status">Saved duplicate metrics are unavailable.</p>
-        )}
 
         {/* Main Toolbar & Table Container */}
         <section className="card records-card">
@@ -798,6 +723,7 @@ export default function DuplicateDetectionPage({
                   className={`btn btn-secondary select-toggle-btn ${
                     isSelectMode || selectedIds.length > 0 ? "active" : ""
                   }`}
+                  aria-label={selectRowsLabel}
                   onClick={() => {
                     if (selectedIds.length > 0) {
                       setSelectedIds([]);
@@ -807,14 +733,8 @@ export default function DuplicateDetectionPage({
                     }
                   }}
                 >
-                  <CheckSquare size={15} />
-                  <span>
-                    {selectedIds.length > 0
-                      ? `Selected (${selectedIds.length})`
-                      : isSelectMode
-                        ? "Cancel Selection"
-                        : "Select Rows"}
-                  </span>
+                  <CheckSquare size={15} aria-hidden="true" />
+                  <span>{selectRowsLabel}</span>
                 </button>
 
                 <button
@@ -822,6 +742,7 @@ export default function DuplicateDetectionPage({
                   className={`btn btn-secondary select-arrow-btn ${showSelectPopover ? "active" : ""}`}
                   onClick={() => setShowSelectPopover(!showSelectPopover)}
                   aria-label="More selection options"
+                  aria-expanded={showSelectPopover}
                 >
                   <ChevronDown size={14} />
                 </button>
@@ -881,15 +802,17 @@ export default function DuplicateDetectionPage({
               {/* Filter Popover */}
               <div className="records-popover-anchor">
                 <button
-                  className={`btn btn-secondary ${showFilterPopover ? "active" : ""}`}
+                  className={`btn btn-secondary ${showFilterPopover || scoreFilter !== "all" ? "active" : ""}`}
+                  aria-label={scoreLabel}
+                  aria-expanded={showFilterPopover}
                   onClick={() => {
                     setShowFilterPopover(!showFilterPopover);
                     setShowColumnsPopover(false);
                   }}
                   type="button"
                 >
-                  <Filter size={15} />
-                  <span>Score: {scoreFilter === "all" ? "All" : scoreFilter.toUpperCase()}</span>
+                  <Filter size={15} aria-hidden="true" />
+                  <span>{scoreLabel}</span>
                 </button>
                 {showFilterPopover && (
                   <div className="records-popover filter-popover">
@@ -929,13 +852,15 @@ export default function DuplicateDetectionPage({
               <div className="records-popover-anchor">
                 <button
                   className={`btn btn-secondary ${showColumnsPopover ? "active" : ""}`}
+                  aria-label="Columns"
+                  aria-expanded={showColumnsPopover}
                   onClick={() => {
                     setShowColumnsPopover(!showColumnsPopover);
                     setShowFilterPopover(false);
                   }}
                   type="button"
                 >
-                  <SlidersHorizontal size={15} />
+                  <SlidersHorizontal size={15} aria-hidden="true" />
                   <span>Columns</span>
                 </button>
                 {showColumnsPopover && (
