@@ -27,8 +27,11 @@ jobs:
       - name: Deploy matcher
         run: |
           heroku container:login
-          docker buildx build --platform linux/amd64 --provenance=false --load -t registry.heroku.com/name-khmer-matching-nlp/web ./matching-algorithm
-          docker push registry.heroku.com/name-khmer-matching-nlp/web
+          docker buildx build \
+            --platform linux/amd64 \
+            --provenance=false \
+            --output type=image,name=registry.heroku.com/name-khmer-matching-nlp/web:latest,push=true,oci-mediatypes=false \
+            ./matching-algorithm
           heroku container:release web --app name-khmer-matching-nlp
 
       - name: Deploy API and run database migrations
