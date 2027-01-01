@@ -12,3 +12,13 @@ package-lock.json
 .env
 .env.*
 !.env.example
+
+# OCR dataset and large model weights
+ocr-service/data/images/*
+!ocr-service/data/images/.gitkeep
+ocr-service/data/raw/
+ocr-service/data/benchmarks/
+ocr-service/data/khmer_name_matching_splits/
+ocr-service/data/train_labels.txt
+ocr-service/data/val_labels.txt
+ocr-service/weights/*.pth
