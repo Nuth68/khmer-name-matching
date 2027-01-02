@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   Camera,
-  Check,
-  Clock3,
-  FileText,
-  History,
   IdCard,
   ImagePlus,
   RefreshCw,
@@ -15,17 +11,64 @@ import {
 import Button from "../../components/common/Button";
 import Badge from "../../components/common/Badge";
 import PageHeader from "../../components/common/PageHeader";
+import { useAuth } from "../../context/AuthContext";
 
 type ScanState = "idle" | "starting" | "live" | "captured" | "error";
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
+const MAX_OCR_PIXELS = 8_000_000;
+
+async function preparePhoto(file: File): Promise<File> {
+  if (!["image/jpeg", "image/png"].includes(file.type) || file.size > MAX_SOURCE_BYTES) {
+    throw new Error("Choose a PNG or JPEG photo up to 25 MB.");
+  }
+
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("Could not open this photo. Choose a valid PNG or JPEG image.");
+  }
+  try {
+    if (file.size <= MAX_UPLOAD_BYTES && bitmap.width * bitmap.height <= MAX_OCR_PIXELS) return file;
+
+    const scale = Math.min(1, Math.sqrt(MAX_OCR_PIXELS / (bitmap.width * bitmap.height)));
+    let width = Math.max(1, Math.floor(bitmap.width * scale));
+    let height = Math.max(1, Math.floor(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not prepare this photo for scanning.");
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      canvas.width = width;
+      canvas.height = height;
+      context.fillStyle = "white";
+      context.fillRect(0, 0, width, height);
+      context.drawImage(bitmap, 0, 0, width, height);
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (blob && blob.size <= MAX_UPLOAD_BYTES) {
+        return new File([blob], "scan.jpg", { type: "image/jpeg" });
+      }
+      width = Math.max(1, Math.floor(width * 0.75));
+      height = Math.max(1, Math.floor(height * 0.75));
+    }
+    throw new Error("Could not reduce this photo below 5 MB. Try another image.");
+  } finally {
+    bitmap.close();
+  }
+}
 
 export default function LiveScanPage() {
+  const { accessToken } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
   const [scanState, setScanState] = useState<ScanState>("idle");
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [ocrText, setOcrText] = useState<string | null>(null);
+  const [isRecognizing, setIsRecognizing] = useState(false);
 
   const releaseCamera = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -40,6 +83,7 @@ export default function LiveScanPage() {
   };
 
   useEffect(() => () => {
+    requestRef.current?.abort();
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
@@ -93,6 +137,50 @@ export default function LiveScanPage() {
     }
   };
 
+  const recognize = async (file: File) => {
+    if (file.size > MAX_SOURCE_BYTES || !["image/jpeg", "image/png"].includes(file.type)) {
+      setError("Choose a PNG or JPEG photo up to 25 MB.");
+      return;
+    }
+    if (!accessToken) {
+      setError("Sign in to scan a document.");
+      return;
+    }
+    requestRef.current?.abort();
+    releaseCamera();
+    setPreview(URL.createObjectURL(file));
+    setScanState("captured");
+    setOcrText(null);
+    setError("");
+    setIsRecognizing(true);
+    const controller = new AbortController();
+    requestRef.current = controller;
+    try {
+      const prepared = await preparePhoto(file);
+      if (controller.signal.aborted) return;
+      const form = new FormData();
+      form.append("file", prepared);
+      const response = await fetch("/api/v1/scans/ocr", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: form,
+        signal: controller.signal,
+      });
+      const body = await response.json().catch(() => null) as { data?: { text?: string }; error?: { message?: string } } | null;
+      if (!response.ok || typeof body?.data?.text !== "string") {
+        throw new Error(body?.error?.message ?? "Text recognition failed. Try another photo.");
+      }
+      if (requestRef.current === controller) setOcrText(body.data.text);
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Text recognition failed.");
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsRecognizing(false);
+      }
+    }
+  };
+
   const captureDocument = () => {
     const video = videoRef.current;
     if (scanState !== "live" || !video) return;
@@ -105,30 +193,36 @@ export default function LiveScanPage() {
       return;
     }
     context.drawImage(video, 0, 0);
-    setPreview(frame.toDataURL("image/jpeg", 0.9));
-    setError("");
-    releaseCamera();
-    setScanState("captured");
+    frame.toBlob(blob => {
+      if (blob) void recognize(new File([blob], "capture.jpg", { type: "image/jpeg" }));
+      else setError("Could not capture the image. Try again.");
+    }, "image/jpeg", 0.9);
   };
 
   const uploadImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) return;
-    releaseCamera();
-    setError("");
-    setPreview(URL.createObjectURL(file));
-    setScanState("captured");
+    void recognize(file);
   };
 
   const handlePreviewError = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setIsRecognizing(false);
+    setOcrText(null);
     setPreview("");
     setError("Could not open this image. Try a JPG, PNG, or WebP file.");
     setScanState("error");
   };
 
   const resetScan = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    releaseCamera();
     setPreview("");
+    setOcrText(null);
+    setIsRecognizing(false);
     setError("");
     setScanState("idle");
   };
@@ -136,16 +230,44 @@ export default function LiveScanPage() {
   const isLive = scanState === "live";
   const isStarting = scanState === "starting";
   const isCaptured = scanState === "captured";
+  const showResult = isCaptured && !isRecognizing;
   const shutterLabel = isLive
     ? "Capture"
     : isCaptured ? "Scan again" : isStarting ? "Starting camera…" : "Start camera";
 
   return (
     <>
-      <PageHeader title="Live Scan" description="Capture or upload a photo of an identity document.">
-        <Button variant="secondary" onClick={() => setHistoryOpen(true)}><History size={16} /> Scan history</Button>
-      </PageHeader>
+      <PageHeader title={showResult ? "Scan result" : "Live Scan"} description="Capture or upload a photo of an identity document." />
 
+      {showResult ? (
+        <section className="card live-result-page" aria-label="Scan result">
+          <div className="live-result-page-header">
+            <div>
+              <h2>Document review</h2>
+              <p>Review recognized text against the photo.</p>
+            </div>
+            <div className="live-result-page-actions">
+              <Badge>{error ? "OCR failed" : "OCR complete"}</Badge>
+              <Button variant="secondary" onClick={resetScan}><RefreshCw size={16} /> New scan</Button>
+            </div>
+          </div>
+          <div className="live-result-page-content">
+            <div className="live-result-photo">
+              <img src={preview} alt="Scanned document" onError={handlePreviewError} />
+            </div>
+            <div className="live-result-text">
+              {error && <div className="live-scan-error" role="alert"><X size={16} /> {error}</div>}
+              {ocrText !== null && (
+                <div className="live-ocr-result">
+                  <label htmlFor="live-ocr-text">Recognized text</label>
+                  <textarea id="live-ocr-text" value={ocrText} readOnly rows={16} className="khmer" />
+                  <p>{ocrText ? "Check every detail against the image before using it." : "No readable text was found. Try a clearer photo of printed Khmer or English text; handwriting may not be recognized."}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : (
       <div className="live-scan-layout">
         <section className="live-camera-card" aria-label="Document camera">
           <div className={`live-camera-view ${isLive ? "is-live" : ""}`}>
@@ -153,7 +275,7 @@ export default function LiveScanPage() {
               <span className="live-document-chip"><IdCard size={16} aria-hidden="true" /> Document</span>
               <span className="live-camera-status" role="status">
                 {isLive && <span className="live-camera-dot" />}
-                {isLive ? "Live" : isCaptured ? "Preview" : isStarting ? "Connecting" : "Camera off"}
+                {isLive ? "Live" : isRecognizing ? "Recognizing text" : isCaptured ? "Preview" : isStarting ? "Connecting" : "Camera off"}
               </span>
             </div>
 
@@ -173,12 +295,12 @@ export default function LiveScanPage() {
             </div>
 
             <div className="live-camera-actions">
-              <input ref={fileInputRef} type="file" accept="image/*" onChange={uploadImage} hidden />
-              <button className="live-camera-control live-camera-upload" type="button" onClick={() => fileInputRef.current?.click()} disabled={isStarting}>
+              <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" onChange={uploadImage} hidden />
+              <button className="live-camera-control live-camera-upload" type="button" onClick={() => fileInputRef.current?.click()} disabled={isStarting || isRecognizing}>
                 <span><ImagePlus size={20} aria-hidden="true" /></span>
                 Upload photo
               </button>
-              <button className="live-camera-control live-shutter" type="button" onClick={isLive ? captureDocument : isCaptured ? resetScan : startCamera} disabled={isStarting}>
+              <button className="live-camera-control live-shutter" type="button" onClick={isLive ? captureDocument : isCaptured ? resetScan : startCamera} disabled={isStarting || isRecognizing}>
                 <span>
                   {isLive ? <ScanLine size={27} aria-hidden="true" /> : isCaptured || isStarting ? (
                     <RefreshCw size={24} className={isStarting ? "spin" : undefined} aria-hidden="true" />
@@ -196,63 +318,11 @@ export default function LiveScanPage() {
           </div>
 
           {error && <div className="live-scan-error" role="alert"><X size={16} /> {error}</div>}
-          <div className="live-camera-privacy"><ShieldCheck size={16} aria-hidden="true" /> Photos stay in this browser.</div>
+          <div className="live-camera-privacy"><ShieldCheck size={16} aria-hidden="true" /> Photo is sent to the OCR service for this scan and is not saved.</div>
         </section>
 
-        <section className="card live-result-card">
-          <div className="card-head">
-            <div><h2>Scan result</h2><p>{isCaptured ? "Example fields for identity review." : "Review identity fields here."}</p></div>
-            <Badge>{isCaptured ? "Sample data" : "Awaiting photo"}</Badge>
-          </div>
-          {scanState === "captured" ? (
-            <div className="live-result-fields">
-              {[["Khmer name", "សុខ ដារ៉ា"], ["Latin name", "SOK DARA"], ["Date of birth", "12 MAR 1992"], ["Document number", "KH09184276"]].map(([label, value]) => (
-                <label key={label}><span>{label}</span><input className={label === "Khmer name" ? "khmer" : ""} defaultValue={value} /></label>
-              ))}
-              <div className="live-match-summary"><Check size={16} /><div><strong>Example scan result</strong><span>Text recognition is unavailable in this preview.</span></div></div>
-              <Button className="full-btn" disabled><FileText size={16} /> Find matching identities</Button>
-            </div>
-          ) : (
-            <div className="empty-state live-result-empty">
-              <span className="live-result-icon"><FileText size={26} aria-hidden="true" /></span>
-              <strong>No document yet</strong>
-              <span>Capture or upload a photo to continue.</span>
-            </div>
-          )}
-        </section>
       </div>
-
-      {historyOpen && (
-        <div className="live-history-backdrop" onClick={() => setHistoryOpen(false)}>
-          <aside
-            className="live-history-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Scan history"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="live-history-header">
-              <div><Clock3 size={22} /><div><h2>Scan history</h2><p>Recent document scans</p></div></div>
-              <button className="live-history-close" type="button" onClick={() => setHistoryOpen(false)} aria-label="Close scan history">×</button>
-            </div>
-            <div className="live-history-list">
-              {[
-                ["SOK DARA", "Today, 10:42 AM", "98% confidence"],
-                ["CHAN SOPHEAK", "Yesterday, 3:18 PM", "96% confidence"],
-                ["KHEM RITHY", "12 Jun 2025, 9:05 AM", "94% confidence"],
-              ].map(([name, date, confidence]) => (
-                <button className="live-history-item" type="button" key={`${name}-${date}`}>
-                  <span className="live-history-file"><FileText size={18} /></span>
-                  <span><strong>{name}</strong><small>{date}</small></span>
-                  <Badge tone="success">{confidence}</Badge>
-                </button>
-              ))}
-            </div>
-            <div className="live-history-footer"><span>Showing the last 3 scans</span></div>
-          </aside>
-        </div>
       )}
-
     </>
   );
 }

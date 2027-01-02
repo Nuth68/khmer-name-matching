@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from ocr import MAX_IMAGE_BYTES, router as ocr_router
 
 from khmer_nlp import detect_script, phonetic_key, romanize_khmer, to_latin_representation
 from name_similarity import (
@@ -32,6 +33,7 @@ from schemas import (
 )
 
 MAX_REQUEST_BYTES = 16_384
+MAX_OCR_REQUEST_BYTES = MAX_IMAGE_BYTES + 16_384
 
 app = FastAPI(
     title="Khmer Name Matching API",
@@ -49,6 +51,7 @@ app = FastAPI(
         413: {"model": ErrorResponse, "description": "Request too large."},
     },
 )
+app.include_router(ocr_router)
 
 
 def _validation_error_response(exc: RequestValidationError) -> JSONResponse:
@@ -167,10 +170,17 @@ async def validation_exception_handler(
 
 @app.middleware("http")
 async def limit_request_size(request: Request, call_next):
+    max_bytes = (
+        MAX_OCR_REQUEST_BYTES
+        if request.url.path == "/api/ocr/extract"
+        else MAX_REQUEST_BYTES
+    )
     content_length = request.headers.get("content-length")
+    if request.url.path == "/api/ocr/extract" and not content_length:
+        return JSONResponse(status_code=411, content={"error": "Content-Length is required"})
     if content_length:
         try:
-            if int(content_length) > MAX_REQUEST_BYTES:
+            if int(content_length) > max_bytes:
                 return JSONResponse(
                     status_code=413, content={"error": "Request body is too large"}
                 )
