@@ -68,6 +68,7 @@ export default function LiveScanPage() {
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
   const [ocrText, setOcrText] = useState<string | null>(null);
+  const [storedAssetId, setStoredAssetId] = useState<string | null>(null);
   const [isRecognizing, setIsRecognizing] = useState(false);
 
   const releaseCamera = () => {
@@ -151,6 +152,7 @@ export default function LiveScanPage() {
     setPreview(URL.createObjectURL(file));
     setScanState("captured");
     setOcrText(null);
+    setStoredAssetId(null);
     setError("");
     setIsRecognizing(true);
     const controller = new AbortController();
@@ -166,11 +168,18 @@ export default function LiveScanPage() {
         body: form,
         signal: controller.signal,
       });
-      const body = await response.json().catch(() => null) as { data?: { text?: string }; error?: { message?: string } } | null;
-      if (!response.ok || typeof body?.data?.text !== "string") {
-        throw new Error(body?.error?.message ?? "Text recognition failed. Try another photo.");
+      const body = await response.json().catch(() => null) as {
+        data?: { text?: string | null; ocrError?: string | null; scanAssetId?: string };
+        error?: { message?: string };
+      } | null;
+      if (!response.ok || !body?.data?.scanAssetId) {
+        throw new Error(body?.error?.message ?? "Could not save the photo. Try again.");
       }
-      if (requestRef.current === controller) setOcrText(body.data.text);
+      if (requestRef.current !== controller) return;
+      setStoredAssetId(body.data.scanAssetId);
+      if (body.data.ocrError) throw new Error(body.data.ocrError);
+      if (typeof body.data.text !== "string") throw new Error("Text recognition failed. Try another photo.");
+      setOcrText(body.data.text);
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Text recognition failed.");
     } finally {
@@ -211,6 +220,7 @@ export default function LiveScanPage() {
     requestRef.current = null;
     setIsRecognizing(false);
     setOcrText(null);
+    setStoredAssetId(null);
     setPreview("");
     setError("Could not open this image. Try a JPG, PNG, or WebP file.");
     setScanState("error");
@@ -222,6 +232,7 @@ export default function LiveScanPage() {
     releaseCamera();
     setPreview("");
     setOcrText(null);
+    setStoredAssetId(null);
     setIsRecognizing(false);
     setError("");
     setScanState("idle");
@@ -247,6 +258,7 @@ export default function LiveScanPage() {
               <p>Review recognized text against the photo.</p>
             </div>
             <div className="live-result-page-actions">
+              {storedAssetId && <Badge>Saved privately</Badge>}
               <Badge>{error ? "OCR failed" : "OCR complete"}</Badge>
               <Button variant="secondary" onClick={resetScan}><RefreshCw size={16} /> New scan</Button>
             </div>
@@ -318,7 +330,7 @@ export default function LiveScanPage() {
           </div>
 
           {error && <div className="live-scan-error" role="alert"><X size={16} /> {error}</div>}
-          <div className="live-camera-privacy"><ShieldCheck size={16} aria-hidden="true" /> Photo is sent to the OCR service for this scan and is not saved.</div>
+          <div className="live-camera-privacy"><ShieldCheck size={16} aria-hidden="true" /> Scanned photos are stored privately in Cloudinary.</div>
         </section>
 
       </div>

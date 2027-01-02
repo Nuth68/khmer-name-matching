@@ -21,4 +21,5 @@ ocr-service/data/benchmarks/
 ocr-service/data/khmer_name_matching_splits/
 ocr-service/data/train_labels.txt
 ocr-service/data/val_labels.txt
+ocr-service/data/cloudinary_manifest.ndjson
 ocr-service/weights/*.pth

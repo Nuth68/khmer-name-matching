@@ -16,3 +16,20 @@ python -m training.import_local_archives \
 ```
 
 Run the command from `ocr-service/` with Pillow installed. The importer validates image paths and PNGs, checks existing images and labels for conflicts, and can be rerun without duplicating label entries. Images and label files are git-ignored because they may contain personal data.
+
+## Private Cloudinary backup
+
+Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the repository root `.env` (or `backend/.env`). Then run:
+
+```bash
+cd backend
+npm run build
+node scripts/upload-ocr-dataset.mjs --dry-run \
+  --archive /path/to/khmer_name_matching_splits.zip \
+  --archive /path/to/datasets.zip
+node scripts/upload-ocr-dataset.mjs \
+  --archive /path/to/khmer_name_matching_splits.zip \
+  --archive /path/to/datasets.zip
+```
+
+The command uploads all local OCR images, the two label files, and the two optional source archives as **authenticated** Cloudinary assets. Archives over 10 MiB are stored as ordered 8 MiB parts with a `.parts.json` integrity index. A local, git-ignored `data/cloudinary_manifest.ndjson` records asset IDs and hashes so reruns skip already uploaded content. Keep this manifest with your dataset backups. The script never sends the API secret to the browser. It does not train the OCR model or mark unlabeled images as supervised examples.
