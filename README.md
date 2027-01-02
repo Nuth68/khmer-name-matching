@@ -80,6 +80,7 @@ rotation.
 | API | `NLP_BASE_URL` | Matcher's HTTPS origin from Heroku Settings, with no `/api` suffix |
 | API | `JWT_SECRET` | Unique random secret, for example generated with `openssl rand -hex 32` |
 | API | `NLP_TIMEOUT_MS` | Optional, defaults to `10000` |
+| API | `CLOUDINARY_URL` | Optional Cloudinary add-on credential for private Live Scan photos; set only on the API app. See [Cloudinary setup](docs/storage/cloudinary-setup.md). |
 | Matcher | — | Heroku provides the runtime port |
 
 Heroku sets `PORT` for all three web processes. The API image sets
