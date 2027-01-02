@@ -6,10 +6,11 @@ import { HealthController } from './health.controller.js';
 import { IdentitiesController } from './identities.controller.js';
 import { IdentitySearchService } from './identity-search.service.js';
 import { NamesController } from './names.controller.js';
+import { OcrController } from './ocr.controller.js';
 
 @Module({
   imports: [NlpModule],
-  controllers: [NamesController, HealthController, IdentitiesController, DuplicateMetricsController, DashboardController],
+  controllers: [NamesController, HealthController, IdentitiesController, DuplicateMetricsController, DashboardController, OcrController],
   providers: [IdentitySearchService],
 })
 export class IntegrationModule {}

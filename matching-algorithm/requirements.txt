@@ -7,3 +7,5 @@ pandas>=2.2.0
 numpy>=1.26.0
 rapidfuzz>=3.9.0
 joblib>=1.4.0
+Pillow>=11.0.0
+python-multipart>=0.0.20

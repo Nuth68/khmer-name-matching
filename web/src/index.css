@@ -5341,18 +5341,26 @@ tbody tr:hover {
 
 /* Live scan */
 .live-scan-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  align-items: start;
-  gap: 18px;
+  width: 100%;
 }
 
+.live-result-page { min-height: clamp(560px, calc(100dvh - 210px), 920px); padding: 28px; }
+.live-result-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.live-result-page-header h2 { margin: 0; color: var(--text); font-size: 24px; }
+.live-result-page-header p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.live-result-page-actions { display: flex; align-items: center; gap: 12px; }
+.live-result-page-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.live-result-photo { display: grid; place-items: center; min-height: 440px; overflow: hidden; border-radius: 14px; background: #101c19; }
+.live-result-photo img { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
+.live-result-text { min-width: 0; }
+.live-result-text .live-ocr-result { margin-top: 0; }
+.live-result-text .live-ocr-result textarea { min-height: clamp(350px, 52vh, 650px); }
 .live-result-card { padding: 20px; }
 .live-camera-view {
   --viewfinder-accent: #b6f1dd;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  min-height: clamp(430px, 62vh, 650px);
+  min-height: clamp(560px, calc(100dvh - 210px), 920px);
   overflow: hidden;
   border: 1px solid #324740;
   border-radius: 20px;
@@ -5420,7 +5428,7 @@ tbody tr:hover {
 
 .live-camera-target {
   position: relative;
-  width: min(100%, 420px);
+  width: min(100%, 720px);
   text-align: center;
 }
 
@@ -5540,13 +5548,19 @@ tbody tr:hover {
 .live-result-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
 .live-result-fields label span { color: var(--muted); margin-bottom: 5px; font-size: 9px; display: block; }
 .live-result-fields input { border: 1px solid var(--border); background: var(--surface); width: 100%; height: 38px; color: var(--text); border-radius: 6px; padding: 0 9px; font-size: 11px; }
+.live-ocr-result { display: grid; gap: 9px; margin-top: 20px; }
+.live-ocr-result label { color: var(--text); font-size: 12px; font-weight: 600; }
+.live-ocr-result textarea { box-sizing: border-box; width: 100%; min-height: 260px; resize: vertical; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.6; }
+.live-ocr-result p { margin: 0; color: var(--muted); font-size: 12px; }
 .live-match-summary { grid-column: 1 / -1; display: flex; gap: 9px; align-items: flex-start; color: #15803d; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 11px; }
 .dark .live-match-summary { background: #142a20; border-color: #166534; color: #86efac; }
 .live-match-summary div { display: flex; flex-direction: column; gap: 3px; }
 .live-match-summary strong { font-size: 11px; }
 .live-match-summary span { font-size: 10px; color: var(--muted); }
 @media (max-width: 1100px) {
-  .live-scan-layout { grid-template-columns: minmax(0, 1fr); }
+  .live-result-page-content { grid-template-columns: minmax(0, 1fr); }
+  .live-result-photo { min-height: 280px; }
+  .live-result-photo img { max-height: 50vh; }
   .live-result-empty { min-height: 190px; }
 }
 .live-history-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(15, 23, 42, .28); display: flex; align-items: stretch; justify-content: flex-end; padding: 0; animation: liveHistoryFadeIn .18s ease; }
@@ -24781,6 +24795,14 @@ body {
   .live-result-card {
     padding: 14px;
   }
+
+  .live-result-page { min-height: 0; padding: 16px; }
+  .live-result-page-header { flex-direction: column; gap: 14px; }
+  .live-result-page-actions { width: 100%; justify-content: space-between; }
+  .live-result-page-content { gap: 16px; }
+  .live-result-photo { min-height: 220px; }
+  .live-result-photo img { max-height: 45vh; }
+  .live-camera-view { min-height: max(500px, calc(100dvh - 185px)); }
 
   .live-camera-top {
     padding-inline: 12px;

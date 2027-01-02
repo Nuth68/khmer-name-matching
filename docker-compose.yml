@@ -49,6 +49,8 @@ services:
     build:
       context: ./matching-algorithm
     image: khmer-name-matching-nlp:local
+    environment:
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:-}
     restart: unless-stopped
     expose:
       - "8000"
@@ -88,6 +90,7 @@ services:
       PORT: "3000"
       NLP_BASE_URL: http://nlp:8000
       NLP_TIMEOUT_MS: ${NLP_TIMEOUT_MS:-10000}
+      OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:-}
       OBSERVE_APP_KEY: ${OBSERVE_APP_KEY:-}
       OBSERVE_APP_SECRET: ${OBSERVE_APP_SECRET:-}
     ports:

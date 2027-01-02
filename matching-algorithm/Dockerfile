@@ -12,7 +12,7 @@ WORKDIR /app
 
 # xgboost needs the OpenMP runtime even when the CPU wheel is used.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 \
+    && apt-get install -y --no-install-recommends libgomp1 tesseract-ocr tesseract-ocr-eng tesseract-ocr-khm \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./
